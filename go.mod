@@ -3,7 +3,7 @@ module github.com/bnema/purego-sqlite
 go 1.26.1
 
 require (
-	github.com/bnema/purego v0.11.0-bnema.2
+	github.com/bnema/purego v0.11.0-bnema.3
 	github.com/stretchr/testify v1.11.1
 )
 
