@@ -157,6 +157,31 @@ func (_c *MockDB_Exec_Call) RunAndReturn(run func(sql string, args ...any) (in.R
 	return _c
 }
 
+// Interrupt provides a mock function for the type MockDB.
+func (_mock *MockDB) Interrupt() {
+	_mock.Called()
+}
+
+// MockDB_Interrupt_Call is a type-safe expectation for Interrupt.
+type MockDB_Interrupt_Call struct {
+	*mock.Call
+}
+
+// Interrupt is a helper method to define an Interrupt expectation.
+func (_e *MockDB_Expecter) Interrupt() *MockDB_Interrupt_Call {
+	return &MockDB_Interrupt_Call{Call: _e.mock.On("Interrupt")}
+}
+
+func (_c *MockDB_Interrupt_Call) Run(run func()) *MockDB_Interrupt_Call {
+	_c.Call.Run(func(args mock.Arguments) { run() })
+	return _c
+}
+
+func (_c *MockDB_Interrupt_Call) Return() *MockDB_Interrupt_Call {
+	_c.Call.Return()
+	return _c
+}
+
 // Prepare provides a mock function for the type MockDB
 func (_mock *MockDB) Prepare(sql string) (in.Stmt, error) {
 	ret := _mock.Called(sql)
