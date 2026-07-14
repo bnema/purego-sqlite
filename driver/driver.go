@@ -204,9 +204,9 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 	}
 	declTypes, err := rows.ColumnDeclTypes()
 	if err != nil {
-		_ = rows.Close()
+		closeErr := rows.Close()
 		c.finishOperation(op)
-		return nil, err
+		return nil, errors.Join(err, closeErr)
 	}
 	return &driverRows{rows: rows, declTypes: declTypes, ctx: ctx, release: func() { c.finishOperation(op) }}, nil
 }
@@ -278,11 +278,11 @@ func (s *stmt) query(args []any, ctx context.Context, release func()) (driver.Ro
 	}
 	declTypes, err := rows.ColumnDeclTypes()
 	if err != nil {
-		_ = rows.Close()
+		closeErr := rows.Close()
 		if release != nil {
 			release()
 		}
-		return nil, err
+		return nil, errors.Join(err, closeErr)
 	}
 	return &driverRows{rows: rows, declTypes: declTypes, ctx: ctx, release: release}, nil
 }
@@ -317,12 +317,12 @@ func (r *driverRows) Close() error {
 func (r *driverRows) Next(dest []driver.Value) error {
 	if !r.rows.Next() {
 		err := r.rows.Err()
-		_ = r.Close()
+		closeErr := r.Close()
 		if r.ctx != nil && r.ctx.Err() != nil {
-			return r.ctx.Err()
+			return errors.Join(r.ctx.Err(), err, closeErr)
 		}
-		if err != nil {
-			return err
+		if err != nil || closeErr != nil {
+			return errors.Join(err, closeErr)
 		}
 		return io.EOF
 	}
@@ -335,7 +335,7 @@ func (r *driverRows) Next(dest []driver.Value) error {
 		}
 	}
 	if err := r.rows.Scan(r.ptrs...); err != nil {
-		return err
+		return errors.Join(err, r.Close())
 	}
 	for i := range dest {
 		dest[i] = maybeParseDeclaredTime(r.declTypes, i, r.values[i])

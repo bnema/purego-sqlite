@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql/driver"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/bnema/purego-sqlite/sqlite"
 	"github.com/bnema/purego-sqlite/sqlite/mocks"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -109,4 +112,165 @@ func TestPreCanceledStatementContextDoesNotCallSQLite(t *testing.T) {
 	require.True(t, errors.Is(err, context.Canceled))
 	_, err = s.QueryContext(ctx, nil)
 	require.True(t, errors.Is(err, context.Canceled))
+}
+
+func TestConcurrentOperationsSerializeAndCanceledWaiterCannotInterrupt(t *testing.T) {
+	db := newControlledOperationDB()
+	c := &conn{db: db}
+
+	ownerDone := make(chan error, 1)
+	go func() {
+		_, err := c.ExecContext(context.Background(), "owner", nil)
+		ownerDone <- err
+	}()
+	<-db.ownerStarted
+
+	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
+	waiterAttempted := make(chan struct{})
+	waiterDone := make(chan error, 1)
+	go func() {
+		close(waiterAttempted)
+		_, err := c.ExecContext(waiterCtx, "waiter", nil)
+		waiterDone <- err
+	}()
+	<-waiterAttempted
+	cancelWaiter()
+
+	// The owner remains in SQLite while the canceled operation waits for opMu.
+	require.Never(t, func() bool {
+		select {
+		case <-waiterDone:
+			return true
+		default:
+			return db.interrupts.Load() != 0
+		}
+	}, 20*time.Millisecond, time.Millisecond)
+	close(db.ownerRelease)
+	require.NoError(t, <-ownerDone)
+	require.ErrorIs(t, <-waiterDone, context.Canceled)
+
+	// A non-owner cancellation also cannot reach a later reused operation.
+	reusedDone := make(chan error, 1)
+	go func() {
+		_, err := c.ExecContext(context.Background(), "reused", nil)
+		reusedDone <- err
+	}()
+	<-db.reusedStarted
+	require.Zero(t, db.interrupts.Load())
+	close(db.reusedRelease)
+	require.NoError(t, <-reusedDone)
+	require.Zero(t, db.interrupts.Load())
+}
+
+func TestDriverRowsScanErrorClosesAndReleasesExactlyOnce(t *testing.T) {
+	scanErr := errors.New("scan failed")
+	closeErr := errors.New("close failed")
+	rows := mocks.NewMockRows(t)
+	rows.EXPECT().Next().Return(true).Once()
+	rows.EXPECT().Scan(mock.Anything).Return(scanErr).Once()
+	rows.EXPECT().Close().Return(closeErr).Once()
+
+	var releases atomic.Int32
+	r := &driverRows{rows: rows, release: func() { releases.Add(1) }}
+	err := r.Next(make([]driver.Value, 1))
+	require.ErrorIs(t, err, scanErr)
+	require.ErrorIs(t, err, closeErr)
+	require.EqualValues(t, 1, releases.Load())
+	require.ErrorIs(t, r.Close(), closeErr)
+	require.EqualValues(t, 1, releases.Load())
+}
+
+func TestContextQueryColumnDeclTypesCleanupJoinsErrorAndReleases(t *testing.T) {
+	declErr := errors.New("declaration types failed")
+	closeErr := errors.New("close failed")
+	db := mocks.NewMockDB(t)
+	rows := mocks.NewMockRows(t)
+	db.EXPECT().Query("SELECT 1").Return(rows, nil).Once()
+	rows.EXPECT().ColumnDeclTypes().Return(nil, declErr).Once()
+	rows.EXPECT().Close().Return(closeErr).Once()
+	c := &conn{db: db}
+
+	_, err := c.QueryContext(context.Background(), "SELECT 1", nil)
+	require.ErrorIs(t, err, declErr)
+	require.ErrorIs(t, err, closeErr)
+	assertOperationReleased(t, c)
+}
+
+func TestContextStatementQueryColumnDeclTypesCleanupJoinsErrorAndReleases(t *testing.T) {
+	declErr := errors.New("declaration types failed")
+	closeErr := errors.New("close failed")
+	sqliteStmt := mocks.NewMockStmt(t)
+	rows := mocks.NewMockRows(t)
+	sqliteStmt.EXPECT().Query().Return(rows, nil).Once()
+	rows.EXPECT().ColumnDeclTypes().Return(nil, declErr).Once()
+	rows.EXPECT().Close().Return(closeErr).Once()
+	c := &conn{db: mocks.NewMockDB(t)}
+	s := &stmt{s: sqliteStmt, conn: c}
+
+	_, err := s.QueryContext(context.Background(), nil)
+	require.ErrorIs(t, err, declErr)
+	require.ErrorIs(t, err, closeErr)
+	assertOperationReleased(t, c)
+}
+
+func TestDriverRowsEOFJoinsCleanupErrorAndReleasesExactlyOnce(t *testing.T) {
+	rowsErr := errors.New("rows failed")
+	closeErr := errors.New("close failed")
+	rows := mocks.NewMockRows(t)
+	rows.EXPECT().Next().Return(false).Once()
+	rows.EXPECT().Err().Return(rowsErr).Once()
+	rows.EXPECT().Close().Return(closeErr).Once()
+
+	var releases atomic.Int32
+	r := &driverRows{rows: rows, release: func() { releases.Add(1) }}
+	err := r.Next(nil)
+	require.ErrorIs(t, err, rowsErr)
+	require.ErrorIs(t, err, closeErr)
+	require.EqualValues(t, 1, releases.Load())
+	require.ErrorIs(t, r.Close(), closeErr)
+	require.EqualValues(t, 1, releases.Load())
+}
+
+func assertOperationReleased(t *testing.T, c *conn) {
+	t.Helper()
+	op, err := c.beginOperation(context.Background())
+	require.NoError(t, err)
+	c.finishOperation(op)
+}
+
+type controlledOperationDB struct {
+	ownerStarted, ownerRelease   chan struct{}
+	reusedStarted, reusedRelease chan struct{}
+	interrupts                   atomic.Int64
+}
+
+func newControlledOperationDB() *controlledOperationDB {
+	return &controlledOperationDB{
+		ownerStarted:  make(chan struct{}),
+		ownerRelease:  make(chan struct{}),
+		reusedStarted: make(chan struct{}),
+		reusedRelease: make(chan struct{}),
+	}
+}
+
+func (d *controlledOperationDB) Prepare(string) (sqlite.Stmt, error) {
+	return nil, errors.New("unexpected Prepare")
+}
+func (d *controlledOperationDB) Query(string, ...any) (sqlite.Rows, error) {
+	return nil, errors.New("unexpected Query")
+}
+func (d *controlledOperationDB) Close() error { return nil }
+func (d *controlledOperationDB) Interrupt()   { d.interrupts.Add(1) }
+func (d *controlledOperationDB) Exec(query string, _ ...any) (sqlite.Result, error) {
+	switch query {
+	case "owner":
+		close(d.ownerStarted)
+		<-d.ownerRelease
+	case "reused":
+		close(d.reusedStarted)
+		<-d.reusedRelease
+	default:
+		return nil, errors.New("non-owner reached SQLite")
+	}
+	return contextBenchmarkResult{}, nil
 }
