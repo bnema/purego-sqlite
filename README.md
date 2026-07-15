@@ -35,6 +35,10 @@ import (
 db, err := sql.Open("sqlite3", "./my.db")
 ```
 
+`QueryContext`, `ExecContext`, `PrepareContext`, and `BeginTx` use direct
+SQLite paths. Cancelling a context interrupts only its active operation; the
+connection remains safe to reuse after rows are closed or exhausted.
+
 ### Direct API
 
 ```go
@@ -123,7 +127,7 @@ func TestGetName(t *testing.T) {
 
 | Mock | Interface | Key methods |
 |---|---|---|
-| `MockDB` | `sqlite.DB` | `Prepare`, `Exec`, `Query`, `Close` |
+| `MockDB` | `sqlite.DB` | `Prepare`, `Exec`, `Query`, `Interrupt`, `Close` |
 | `MockStmt` | `sqlite.Stmt` | `Exec`, `Query`, `NumInput`, `Close` |
 | `MockRows` | `sqlite.Rows` | `Next`, `Scan`, `Columns`, `Err`, `Close` |
 | `MockResult` | `sqlite.Result` | `LastInsertId`, `RowsAffected` |
