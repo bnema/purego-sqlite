@@ -152,6 +152,13 @@ Integration tests need `libsqlite3.so`:
 go test -tags integration ./integration/
 ```
 
+### Row decoding
+
+The `database/sql` driver returns `time.Time` values only for result columns
+whose SQLite declared type is `DATE`, `DATETIME`, or `TIMESTAMP`.
+Date-shaped values in ordinary `TEXT` columns remain strings. Expressions and
+columns without a declared type likewise remain their SQLite storage type.
+
 ## Regenerating bindings
 
 ```

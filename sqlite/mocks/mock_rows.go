@@ -79,6 +79,61 @@ func (_c *MockRows_Close_Call) RunAndReturn(run func() error) *MockRows_Close_Ca
 	return _c
 }
 
+// ColumnDeclTypes provides a mock function for the type MockRows
+func (_mock *MockRows) ColumnDeclTypes() ([]string, error) {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for ColumnDeclTypes")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func() ([]string, error)); ok {
+		return returnFunc()
+	}
+	if returnFunc, ok := ret.Get(0).(func() []string); ok {
+		r0 = returnFunc()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func() error); ok {
+		r1 = returnFunc()
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockRows_ColumnDeclTypes_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ColumnDeclTypes'
+type MockRows_ColumnDeclTypes_Call struct {
+	*mock.Call
+}
+
+// ColumnDeclTypes is a helper method to define mock.On call
+func (_e *MockRows_Expecter) ColumnDeclTypes() *MockRows_ColumnDeclTypes_Call {
+	return &MockRows_ColumnDeclTypes_Call{Call: _e.mock.On("ColumnDeclTypes")}
+}
+
+func (_c *MockRows_ColumnDeclTypes_Call) Run(run func()) *MockRows_ColumnDeclTypes_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockRows_ColumnDeclTypes_Call) Return(strings []string, err error) *MockRows_ColumnDeclTypes_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockRows_ColumnDeclTypes_Call) RunAndReturn(run func() ([]string, error)) *MockRows_ColumnDeclTypes_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Columns provides a mock function for the type MockRows
 func (_mock *MockRows) Columns() ([]string, error) {
 	ret := _mock.Called()

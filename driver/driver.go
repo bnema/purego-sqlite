@@ -3,6 +3,7 @@ package driver
 import (
 	"database/sql/driver"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/bnema/purego-sqlite/sqlite"
@@ -110,12 +111,20 @@ func (s *stmt) Query(args []driver.Value) (driver.Rows, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &driverRows{rows: rows}, nil
+	declTypes, err := rows.ColumnDeclTypes()
+	if err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	return &driverRows{rows: rows, declTypes: declTypes}, nil
 }
 
 // driverRows implements database/sql/driver.Rows.
 type driverRows struct {
-	rows sqlite.Rows
+	rows      sqlite.Rows
+	declTypes []string
+	values    []any
+	ptrs      []any
 }
 
 // Columns returns the column names.
@@ -140,24 +149,31 @@ func (r *driverRows) Next(dest []driver.Value) error {
 	}
 	// We cannot pass *driver.Value to core.Scan because driver.Value is a
 	// distinct named type (not a type alias) in Go 1.22+, so *driver.Value
-	// does not match *any in a type switch. Use intermediate *any variables.
-	vals := make([]any, len(dest))
-	ptrs := make([]any, len(dest))
-	for i := range dest {
-		ptrs[i] = &vals[i]
+	// does not match *any in a type switch. Keep intermediate values and
+	// pointers for the Rows lifetime to avoid allocating them per row.
+	if len(r.values) != len(dest) {
+		r.values = make([]any, len(dest))
+		r.ptrs = make([]any, len(dest))
+		for i := range dest {
+			r.ptrs[i] = &r.values[i]
+		}
 	}
-	if err := r.rows.Scan(ptrs...); err != nil {
+	if err := r.rows.Scan(r.ptrs...); err != nil {
 		return err
 	}
 	for i := range dest {
-		dest[i] = maybeParseTime(vals[i])
+		dest[i] = maybeParseDeclaredTime(r.declTypes, i, r.values[i])
 	}
 	return nil
 }
 
-// maybeParseTime converts a string value to time.Time if it matches a known
-// SQLite datetime format. Non-string values and non-matching strings pass through.
-func maybeParseTime(v any) any {
+// maybeParseDeclaredTime converts values only for SQLite columns declared as
+// DATE, DATETIME, or TIMESTAMP. Ordinary TEXT, including date-shaped text,
+// remains a string.
+func maybeParseDeclaredTime(declTypes []string, index int, v any) any {
+	if index >= len(declTypes) || !isDateTimeDeclType(declTypes[index]) {
+		return v
+	}
 	s, ok := v.(string)
 	if !ok || len(s) < 10 { // "2006-01-02" is the shortest format
 		return v
@@ -168,6 +184,15 @@ func maybeParseTime(v any) any {
 		}
 	}
 	return v
+}
+
+func isDateTimeDeclType(declType string) bool {
+	switch strings.ToUpper(strings.TrimSpace(declType)) {
+	case "DATE", "DATETIME", "TIMESTAMP":
+		return true
+	default:
+		return false
+	}
 }
 
 // driverValuesToAny converts a []driver.Value to []any, formatting time.Time
