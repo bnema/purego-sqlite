@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/bnema/purego"
+	"bnema.dev/purego"
 )
 
 var dlopen = purego.Dlopen

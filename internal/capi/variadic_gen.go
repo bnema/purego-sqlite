@@ -2,7 +2,7 @@
 package capi
 
 import (
-	"github.com/bnema/purego"
+	"bnema.dev/purego"
 )
 
 // Sqlite3ConfigAddr symbol address, loaded by Register.

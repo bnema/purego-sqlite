@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bnema/purego-sqlite/sqlite"
-	"github.com/bnema/purego-sqlite/sqlite/mocks"
+	"bnema.dev/purego-sqlite/sqlite"
+	"bnema.dev/purego-sqlite/sqlite/mocks"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )

@@ -3,7 +3,7 @@ package core
 import (
 	"testing"
 
-	portin "github.com/bnema/purego-sqlite/internal/ports/in"
+	portin "bnema.dev/purego-sqlite/internal/ports/in"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

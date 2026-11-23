@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bnema/purego-sqlite/sqlite/mocks"
+	"bnema.dev/purego-sqlite/sqlite/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

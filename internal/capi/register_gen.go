@@ -2,7 +2,7 @@
 package capi
 
 import (
-	"github.com/bnema/purego"
+	"bnema.dev/purego"
 )
 
 // tryRegisterLibFunc registers a C function symbol if it exists in the library.

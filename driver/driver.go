@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bnema/purego-sqlite/sqlite"
+	"bnema.dev/purego-sqlite/sqlite"
 )
 
 // sqliteTimeFormats are the datetime formats SQLite's date/time functions produce.

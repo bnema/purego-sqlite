@@ -5,7 +5,7 @@
 package mocks
 
 import (
-	"github.com/bnema/purego-sqlite/internal/ports/in"
+	"bnema.dev/purego-sqlite/internal/ports/in"
 	mock "github.com/stretchr/testify/mock"
 )
 

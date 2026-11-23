@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/bnema/purego-sqlite/cmd/sqlitegen/internal/model"
+	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
 )
 
 // model_Function is a local alias used in tests.

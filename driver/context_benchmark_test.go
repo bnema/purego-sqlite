@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/bnema/purego-sqlite/sqlite"
+	"bnema.dev/purego-sqlite/sqlite"
 )
 
 type contextBenchmarkDB struct {

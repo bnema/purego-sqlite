@@ -3,7 +3,7 @@ package capi
 import (
 	"unsafe"
 
-	portout "github.com/bnema/purego-sqlite/internal/ports/out"
+	portout "bnema.dev/purego-sqlite/internal/ports/out"
 )
 
 // Compile-time check that Bridge implements portout.CAPI.

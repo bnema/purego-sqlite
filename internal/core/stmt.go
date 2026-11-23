@@ -5,7 +5,7 @@ import (
 	"math"
 	"unsafe"
 
-	portin "github.com/bnema/purego-sqlite/internal/ports/in"
+	portin "bnema.dev/purego-sqlite/internal/ports/in"
 )
 
 // Compile-time interface check.

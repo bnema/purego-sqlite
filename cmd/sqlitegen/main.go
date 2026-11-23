@@ -11,10 +11,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/bnema/purego-sqlite/cmd/sqlitegen/internal/emitter"
-	"github.com/bnema/purego-sqlite/cmd/sqlitegen/internal/model"
-	"github.com/bnema/purego-sqlite/cmd/sqlitegen/internal/overrides"
-	"github.com/bnema/purego-sqlite/cmd/sqlitegen/internal/parser"
+	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/emitter"
+	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
+	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/overrides"
+	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/parser"
 )
 
 func main() {

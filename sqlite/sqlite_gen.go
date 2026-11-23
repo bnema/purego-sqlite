@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/bnema/purego-sqlite/internal/capi"
-	"github.com/bnema/purego-sqlite/internal/core"
-	"github.com/bnema/purego-sqlite/internal/loader"
-	portin "github.com/bnema/purego-sqlite/internal/ports/in"
-	portout "github.com/bnema/purego-sqlite/internal/ports/out"
+	"bnema.dev/purego-sqlite/internal/capi"
+	"bnema.dev/purego-sqlite/internal/core"
+	"bnema.dev/purego-sqlite/internal/loader"
+	portin "bnema.dev/purego-sqlite/internal/ports/in"
+	portout "bnema.dev/purego-sqlite/internal/ports/out"
 )
 
 // DB is the public database interface.
