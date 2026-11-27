@@ -156,3 +156,25 @@ func TestParseRealHeader(t *testing.T) {
 	assert.Len(t, openV2.Params, 4)
 	assert.False(t, openV2.IsVariadic)
 }
+
+func TestParseFunctions_DoubleParams(t *testing.T) {
+	input := []byte(`
+SQLITE_API int sqlite3_bind_double(sqlite3_stmt*, int, double);
+SQLITE_API void sqlite3_test_double(double value);
+`)
+	h, err := Parse("test.h", input)
+	require.NoError(t, err)
+	require.Len(t, h.Functions, 2)
+	require.Len(t, h.Functions[0].Params, 3)
+	require.Len(t, h.Functions[1].Params, 1)
+
+	unnamed := h.Functions[0].Params[2]
+	assert.Empty(t, unnamed.CName)
+	assert.Equal(t, "double", unnamed.CType)
+	assert.Equal(t, "float64", unnamed.GoType)
+
+	named := h.Functions[1].Params[0]
+	assert.Equal(t, "value", named.CName)
+	assert.Equal(t, "double", named.CType)
+	assert.Equal(t, "float64", named.GoType)
+}

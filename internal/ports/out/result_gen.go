@@ -9,7 +9,7 @@ var _ unsafe.Pointer
 type Result interface {
 	Sqlite3ResultBlob(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
 	Sqlite3ResultBlob64(arg0 unsafe.Pointer, arg1 unsafe.Pointer, sqlite3Uint64 uintptr, arg2 unsafe.Pointer)
-	Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 uintptr)
+	Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 float64)
 	Sqlite3ResultError(arg0 unsafe.Pointer, arg1 string, arg2 uintptr)
 	Sqlite3ResultError16(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
 	Sqlite3ResultErrorToobig(arg0 unsafe.Pointer)
@@ -28,4 +28,5 @@ type Result interface {
 	Sqlite3ResultZeroblob(arg0 unsafe.Pointer, n int32)
 	Sqlite3ResultZeroblob64(arg0 unsafe.Pointer, n uint64) int32
 	Sqlite3ResultSubtype(arg0 unsafe.Pointer, arg1 uintptr)
+	Sqlite3ResultStr(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
 }

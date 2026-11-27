@@ -12,6 +12,7 @@ type Misc interface {
 	Sqlite3LibversionNumber() int32
 	Sqlite3Complete(sQL string) int32
 	Sqlite3Complete16(sQL unsafe.Pointer) int32
+	Sqlite3Incomplete(sQL string) int64
 	Sqlite3BusyHandler(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 	Sqlite3BusyTimeout(arg0 unsafe.Pointer, ms int32) int32
 	Sqlite3SetlkTimeout(arg0 unsafe.Pointer, ms int32, flags int32) int32
@@ -148,4 +149,12 @@ type Misc interface {
 	Sqlite3changegroupOutputStrm(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 	Sqlite3rebaserRebaseStrm(pRebaser unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 	Sqlite3sessionConfig(op int32, pArg unsafe.Pointer) int32
+	Sqlite3changegroupConfig(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32
+	Sqlite3changegroupChangeBegin(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32
+	Sqlite3changegroupChangeInt64(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32
+	Sqlite3changegroupChangeNull(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32
+	Sqlite3changegroupChangeDouble(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32
+	Sqlite3changegroupChangeText(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32
+	Sqlite3changegroupChangeBlob(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32
+	Sqlite3changegroupChangeFinish(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32
 }

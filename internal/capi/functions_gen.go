@@ -31,6 +31,7 @@ var Sqlite3Interrupt func(arg0 unsafe.Pointer)
 var Sqlite3IsInterrupted func(arg0 unsafe.Pointer) int32
 var Sqlite3Complete func(sQL string) int32
 var Sqlite3Complete16 func(sQL unsafe.Pointer) int32
+var Sqlite3Incomplete func(sQL string) int64
 var Sqlite3BusyHandler func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3BusyTimeout func(arg0 unsafe.Pointer, ms int32) int32
 var Sqlite3SetlkTimeout func(arg0 unsafe.Pointer, ms int32, flags int32) int32
@@ -166,7 +167,7 @@ var Sqlite3GetClientdata func(arg0 unsafe.Pointer, arg1 string) unsafe.Pointer
 var Sqlite3SetClientdata func(arg0 unsafe.Pointer, arg1 string, arg2 unsafe.Pointer, arg3 unsafe.Pointer) int32
 var Sqlite3ResultBlob func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
 var Sqlite3ResultBlob64 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, sqlite3Uint64 uintptr, arg2 unsafe.Pointer)
-var Sqlite3ResultDouble func(arg0 unsafe.Pointer, arg1 uintptr)
+var Sqlite3ResultDouble func(arg0 unsafe.Pointer, arg1 float64)
 var Sqlite3ResultError func(arg0 unsafe.Pointer, arg1 string, arg2 uintptr)
 var Sqlite3ResultError16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
 var Sqlite3ResultErrorToobig func(arg0 unsafe.Pointer)
@@ -247,6 +248,7 @@ var Sqlite3KeywordCheck func(arg0 string, arg1 uintptr) int32
 var Sqlite3StrNew func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3StrFinish func(arg0 unsafe.Pointer) string
 var Sqlite3StrFree func(arg0 unsafe.Pointer)
+var Sqlite3ResultStr func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
 var Sqlite3StrVappendf func(arg0 unsafe.Pointer, zFormat string, vaList uintptr)
 var Sqlite3StrAppend func(arg0 unsafe.Pointer, zIn string, n int32)
 var Sqlite3StrAppendall func(arg0 unsafe.Pointer, zIn string)
@@ -356,3 +358,11 @@ var Sqlite3changegroupAddStrm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pIn
 var Sqlite3changegroupOutputStrm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3rebaserRebaseStrm func(pRebaser unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3sessionConfig func(op int32, pArg unsafe.Pointer) int32
+var Sqlite3changegroupConfig func(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32
+var Sqlite3changegroupChangeBegin func(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32
+var Sqlite3changegroupChangeInt64 func(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32
+var Sqlite3changegroupChangeNull func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32
+var Sqlite3changegroupChangeDouble func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32
+var Sqlite3changegroupChangeText func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32
+var Sqlite3changegroupChangeBlob func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32
+var Sqlite3changegroupChangeFinish func(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32

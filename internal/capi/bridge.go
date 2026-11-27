@@ -512,7 +512,7 @@ func (b *Bridge) Sqlite3ResultBlob64(arg0 unsafe.Pointer, arg1 unsafe.Pointer, s
 	Sqlite3ResultBlob64(arg0, arg1, sqlite3Uint64, arg2)
 }
 
-func (b *Bridge) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 uintptr) {
+func (b *Bridge) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 float64) {
 	Sqlite3ResultDouble(arg0, arg1)
 }
 
@@ -586,6 +586,10 @@ func (b *Bridge) Sqlite3ResultZeroblob64(arg0 unsafe.Pointer, n uint64) int32 {
 
 func (b *Bridge) Sqlite3ResultSubtype(arg0 unsafe.Pointer, arg1 uintptr) {
 	Sqlite3ResultSubtype(arg0, arg1)
+}
+
+func (b *Bridge) Sqlite3ResultStr(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr) {
+	Sqlite3ResultStr(arg0, arg1, arg2)
 }
 
 // --- VFS ---
@@ -914,6 +918,10 @@ func (b *Bridge) Sqlite3Complete(sQL string) int32 {
 
 func (b *Bridge) Sqlite3Complete16(sQL unsafe.Pointer) int32 {
 	return Sqlite3Complete16(sQL)
+}
+
+func (b *Bridge) Sqlite3Incomplete(sQL string) int64 {
+	return Sqlite3Incomplete(sQL)
 }
 
 func (b *Bridge) Sqlite3BusyHandler(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32 {
@@ -1458,4 +1466,36 @@ func (b *Bridge) Sqlite3rebaserRebaseStrm(pRebaser unsafe.Pointer, arg0 unsafe.P
 
 func (b *Bridge) Sqlite3sessionConfig(op int32, pArg unsafe.Pointer) int32 {
 	return Sqlite3sessionConfig(op, pArg)
+}
+
+func (b *Bridge) Sqlite3changegroupConfig(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32 {
+	return Sqlite3changegroupConfig(arg0, arg1, pArg)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeBegin(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32 {
+	return Sqlite3changegroupChangeBegin(arg0, eOp, zTab, bIndirect, pzErr)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeInt64(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32 {
+	return Sqlite3changegroupChangeInt64(arg0, bNew, iCol, iVal)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeNull(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32 {
+	return Sqlite3changegroupChangeNull(arg0, arg1, arg2)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeDouble(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32 {
+	return Sqlite3changegroupChangeDouble(arg0, arg1, arg2, arg3)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeText(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32 {
+	return Sqlite3changegroupChangeText(arg0, arg1, arg2, pVal, nVal)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeBlob(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32 {
+	return Sqlite3changegroupChangeBlob(arg0, arg1, arg2, pVal, nVal)
+}
+
+func (b *Bridge) Sqlite3changegroupChangeFinish(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32 {
+	return Sqlite3changegroupChangeFinish(arg0, bDiscard, pzErr)
 }

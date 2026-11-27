@@ -69,6 +69,11 @@ const (
 	SQLITE_CARRAY_BLOB   = 4
 )
 
+// Changegroup constants.
+const (
+	SQLITE_CHANGEGROUP_CONFIG_PATCHSET = 1
+)
+
 // Changeset constants.
 const (
 	SQLITE_CHANGESET_DATA        = 1
@@ -83,10 +88,11 @@ const (
 
 // Changesetapply constants.
 const (
-	SQLITE_CHANGESETAPPLY_NOSAVEPOINT = 0x0001
-	SQLITE_CHANGESETAPPLY_INVERT      = 0x0002
-	SQLITE_CHANGESETAPPLY_IGNORENOOP  = 0x0004
-	SQLITE_CHANGESETAPPLY_FKNOACTION  = 0x0008
+	SQLITE_CHANGESETAPPLY_NOSAVEPOINT  = 0x0001
+	SQLITE_CHANGESETAPPLY_INVERT       = 0x0002
+	SQLITE_CHANGESETAPPLY_IGNORENOOP   = 0x0004
+	SQLITE_CHANGESETAPPLY_FKNOACTION   = 0x0008
+	SQLITE_CHANGESETAPPLY_NOUPDATELOOP = 0x0010
 )
 
 // Changesetstart constants.
@@ -333,6 +339,11 @@ const (
 	SQLITE_FCNTL_FILESTAT              = 45
 )
 
+// Finish constants.
+const (
+	SQLITE_FINISH = 2
+)
+
 // Float constants.
 const (
 	SQLITE_FLOAT = 2
@@ -471,6 +482,8 @@ const (
 	SQLITE_LIMIT_TRIGGER_DEPTH       = 10
 	SQLITE_LIMIT_WORKER_THREADS      = 11
 	SQLITE_LIMIT_PARSER_DEPTH        = 12
+	SQLITE_LIMIT_SCHEMA              = 13
+	SQLITE_LIMIT_TRIGGER_STEPS       = 14
 )
 
 // Lock constants.
@@ -659,9 +672,9 @@ const (
 
 // Scm constants.
 const (
-	SQLITE_SCM_BRANCH   = "trunk"
-	SQLITE_SCM_TAGS     = "release major-release version-3.52.0"
-	SQLITE_SCM_DATETIME = "2026-03-06T16:01:44.367Z"
+	SQLITE_SCM_BRANCH   = "branch-3.54"
+	SQLITE_SCM_TAGS     = "release version-3.54.1"
+	SQLITE_SCM_DATETIME = "2026-10-16T14:45:20.546Z"
 )
 
 // Select constants.
@@ -707,7 +720,7 @@ const (
 
 // Source constants.
 const (
-	SQLITE_SOURCE_ID = "2026-03-06 16:01:44 557aeb43869d3585137b17690cb3b64f7de6921774daae9e56403c3717dcalt1"
+	SQLITE_SOURCE_ID = "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1"
 )
 
 // Status constants.
@@ -787,6 +800,7 @@ const (
 	SQLITE_TESTCTRL_TUNE                 = 32
 	SQLITE_TESTCTRL_LOGEST               = 33
 	SQLITE_TESTCTRL_USELONGDOUBLE        = 34
+	SQLITE_TESTCTRL_ATOF                 = 34
 	SQLITE_TESTCTRL_LAST                 = 34
 )
 
@@ -839,8 +853,8 @@ const (
 
 // Version constants.
 const (
-	SQLITE_VERSION        = "3.52.0"
-	SQLITE_VERSION_NUMBER = 3052000
+	SQLITE_VERSION        = "3.54.1"
+	SQLITE_VERSION_NUMBER = 3054001
 )
 
 // Vtab constants.
@@ -860,4 +874,9 @@ const (
 const (
 	SQLITE_WIN32_DATA_DIRECTORY_TYPE = 1
 	SQLITE_WIN32_TEMP_DIRECTORY_TYPE = 2
+)
+
+// Xfer constants.
+const (
+	SQLITE_XFER = 1
 )

@@ -17,18 +17,30 @@ import (
 	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/parser"
 )
 
+const defaultHeader = "cmd/sqlitegen/sqlite3.h"
+
 func main() {
-	header := flag.String("header", "/usr/include/sqlite3.h", "path to sqlite3.h")
+	headerPath := os.Getenv("SQLITE_HEADER")
+	if headerPath == "" {
+		headerPath = defaultHeader
+	}
+	header := flag.String("header", headerPath, "path to sqlite3.h (or SQLITE_HEADER)")
 	outputDir := flag.String("output-dir", ".", "project root directory")
 	flag.Parse()
 
 	log.SetFlags(0)
 	log.SetPrefix("sqlitegen: ")
 
+	if err := run(*header, *outputDir); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(header, outDir string) error {
 	// 1. Parse the header file.
-	hdr, err := parser.ParseFile(*header)
+	hdr, err := parser.ParseFile(header)
 	if err != nil {
-		log.Fatalf("parse %s: %v", *header, err)
+		return fmt.Errorf("parse %s: %w", header, err)
 	}
 	log.Printf("parsed %d functions, %d defines, %d typedefs",
 		len(hdr.Functions), len(hdr.Defines), len(hdr.Typedefs))
@@ -87,51 +99,67 @@ func main() {
 	}
 
 	// 6. Emit generated files.
-	root := *outputDir
 
 	// -- internal/capi/functions_gen.go
-	emitFile(root, "internal/capi/functions_gen.go", "functions.tmpl", struct {
+	if err := emitFile(outDir, "internal/capi/functions_gen.go", "functions.tmpl", struct {
 		Functions []model.Function
-	}{Functions: regular})
+	}{Functions: regular}); err != nil {
+		return err
+	}
 
 	// -- internal/capi/enums_gen.go
-	emitFile(root, "internal/capi/enums_gen.go", "enums.tmpl", struct {
+	if err := emitFile(outDir, "internal/capi/enums_gen.go", "enums.tmpl", struct {
 		Groups []enumGroup
-	}{Groups: enumGroups})
+	}{Groups: enumGroups}); err != nil {
+		return err
+	}
 
 	// -- internal/capi/variadic_gen.go
-	emitFile(root, "internal/capi/variadic_gen.go", "variadic.tmpl", struct {
+	if err := emitFile(outDir, "internal/capi/variadic_gen.go", "variadic.tmpl", struct {
 		Functions []variadicFuncData
-	}{Functions: variadicData})
+	}{Functions: variadicData}); err != nil {
+		return err
+	}
 
 	// -- internal/capi/register_gen.go
-	emitFile(root, "internal/capi/register_gen.go", "register.tmpl", struct {
+	if err := emitFile(outDir, "internal/capi/register_gen.go", "register.tmpl", struct {
 		Functions         []model.Function
 		VariadicFunctions []model.Function
-	}{Functions: regular, VariadicFunctions: variadic})
+	}{Functions: regular, VariadicFunctions: variadic}); err != nil {
+		return err
+	}
 
 	// -- internal/ports/out/<group>_gen.go (one per group)
 	var groupNames []string
 	for _, g := range groups {
 		needsUnsafe := groupNeedsUnsafe(g)
-		emitFile(root, fmt.Sprintf("internal/ports/out/%s_gen.go", g.File), "port_out.tmpl", struct {
+		if err := emitFile(outDir, fmt.Sprintf("internal/ports/out/%s_gen.go", g.File), "port_out.tmpl", struct {
 			Name        string
 			Functions   []model.Function
 			NeedsUnsafe bool
-		}{Name: g.Name, Functions: g.Functions, NeedsUnsafe: needsUnsafe})
+		}{Name: g.Name, Functions: g.Functions, NeedsUnsafe: needsUnsafe}); err != nil {
+			return err
+		}
 		groupNames = append(groupNames, g.Name)
 	}
 
 	// -- internal/ports/out/capi_gen.go (composite interface)
-	emitCAPIInterface(root, groupNames)
+	if err := emitCAPIInterface(outDir, groupNames); err != nil {
+		return err
+	}
 
 	// -- internal/ports/in/ports_gen.go
-	emitFile(root, "internal/ports/in/ports_gen.go", "port_in.tmpl", nil)
+	if err := emitFile(outDir, "internal/ports/in/ports_gen.go", "port_in.tmpl", nil); err != nil {
+		return err
+	}
 
 	// -- sqlite/sqlite_gen.go
-	emitFile(root, "sqlite/sqlite_gen.go", "public_api.tmpl", nil)
+	if err := emitFile(outDir, "sqlite/sqlite_gen.go", "public_api.tmpl", nil); err != nil {
+		return err
+	}
 
 	log.Println("done")
+	return nil
 }
 
 // groupFunctions assigns regular functions to port groups based on prefix matching.
@@ -275,19 +303,24 @@ func groupNeedsUnsafe(g model.Group) bool {
 }
 
 // emitFile renders a template with data and writes the result to outPath.
-func emitFile(root, relPath, tmplName string, data any) {
+func emitFile(root, relPath, tmplName string, data any) error {
 	out, err := emitter.EmitTemplate(tmplName, data)
 	if err != nil {
-		log.Fatalf("emit %s: %v", relPath, err)
+		return fmt.Errorf("emit %s: %w", relPath, err)
 	}
+	return writeFile(root, relPath, out)
+}
+
+func writeFile(root, relPath, out string) error {
 	absPath := filepath.Join(root, relPath)
 	if err := os.MkdirAll(filepath.Dir(absPath), 0o755); err != nil {
-		log.Fatalf("mkdir %s: %v", filepath.Dir(absPath), err)
+		return fmt.Errorf("mkdir %s: %w", filepath.Dir(absPath), err)
 	}
 	if err := os.WriteFile(absPath, []byte(out), 0o644); err != nil {
-		log.Fatalf("write %s: %v", absPath, err)
+		return fmt.Errorf("write %s: %w", absPath, err)
 	}
 	log.Printf("wrote %s (%d bytes)", relPath, len(out))
+	return nil
 }
 
 // goKeywords contains Go keywords and predeclared identifiers that cannot
@@ -348,7 +381,7 @@ func lowerFirst(s string) string {
 }
 
 // emitCAPIInterface generates the composite CAPI interface via string builder.
-func emitCAPIInterface(root string, groupNames []string) {
+func emitCAPIInterface(root string, groupNames []string) error {
 	var sb strings.Builder
 	sb.WriteString("// Code generated by sqlitegen. DO NOT EDIT.\npackage out\n\n")
 	sb.WriteString("// CAPI composes all outbound port interfaces.\ntype CAPI interface {\n")
@@ -359,12 +392,5 @@ func emitCAPIInterface(root string, groupNames []string) {
 	}
 	sb.WriteString("}\n")
 
-	absPath := filepath.Join(root, "internal/ports/out/capi_gen.go")
-	if err := os.MkdirAll(filepath.Dir(absPath), 0o755); err != nil {
-		log.Fatalf("mkdir: %v", err)
-	}
-	if err := os.WriteFile(absPath, []byte(sb.String()), 0o644); err != nil {
-		log.Fatalf("write capi_gen.go: %v", err)
-	}
-	log.Printf("wrote internal/ports/out/capi_gen.go (%d bytes)", sb.Len())
+	return writeFile(root, "internal/ports/out/capi_gen.go", sb.String())
 }

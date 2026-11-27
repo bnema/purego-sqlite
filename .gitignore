@@ -1,4 +1,5 @@
 # Binaries
+/sqlitegen
 *.exe
 *.dll
 *.so

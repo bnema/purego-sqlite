@@ -163,7 +163,7 @@ func (_c *MockResult_Sqlite3ResultBlob64_Call) RunAndReturn(run func(arg0 unsafe
 }
 
 // Sqlite3ResultDouble provides a mock function for the type MockResult
-func (_mock *MockResult) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 uintptr) {
+func (_mock *MockResult) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 float64) {
 	_mock.Called(arg0, arg1)
 	return
 }
@@ -175,20 +175,20 @@ type MockResult_Sqlite3ResultDouble_Call struct {
 
 // Sqlite3ResultDouble is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-//   - arg1 uintptr
+//   - arg1 float64
 func (_e *MockResult_Expecter) Sqlite3ResultDouble(arg0 any, arg1 any) *MockResult_Sqlite3ResultDouble_Call {
 	return &MockResult_Sqlite3ResultDouble_Call{Call: _e.mock.On("Sqlite3ResultDouble", arg0, arg1)}
 }
 
-func (_c *MockResult_Sqlite3ResultDouble_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr)) *MockResult_Sqlite3ResultDouble_Call {
+func (_c *MockResult_Sqlite3ResultDouble_Call) Run(run func(arg0 unsafe.Pointer, arg1 float64)) *MockResult_Sqlite3ResultDouble_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 unsafe.Pointer
 		if args[0] != nil {
 			arg0 = args[0].(unsafe.Pointer)
 		}
-		var arg1 uintptr
+		var arg1 float64
 		if args[1] != nil {
-			arg1 = args[1].(uintptr)
+			arg1 = args[1].(float64)
 		}
 		run(
 			arg0,
@@ -203,7 +203,7 @@ func (_c *MockResult_Sqlite3ResultDouble_Call) Return() *MockResult_Sqlite3Resul
 	return _c
 }
 
-func (_c *MockResult_Sqlite3ResultDouble_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr)) *MockResult_Sqlite3ResultDouble_Call {
+func (_c *MockResult_Sqlite3ResultDouble_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 float64)) *MockResult_Sqlite3ResultDouble_Call {
 	_c.Run(run)
 	return _c
 }
@@ -624,6 +624,58 @@ func (_c *MockResult_Sqlite3ResultPointer_Call) Return() *MockResult_Sqlite3Resu
 }
 
 func (_c *MockResult_Sqlite3ResultPointer_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 string, arg3 unsafe.Pointer)) *MockResult_Sqlite3ResultPointer_Call {
+	_c.Run(run)
+	return _c
+}
+
+// Sqlite3ResultStr provides a mock function for the type MockResult
+func (_mock *MockResult) Sqlite3ResultStr(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr) {
+	_mock.Called(arg0, arg1, arg2)
+	return
+}
+
+// MockResult_Sqlite3ResultStr_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3ResultStr'
+type MockResult_Sqlite3ResultStr_Call struct {
+	*mock.Call
+}
+
+// Sqlite3ResultStr is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 unsafe.Pointer
+//   - arg2 uintptr
+func (_e *MockResult_Expecter) Sqlite3ResultStr(arg0 any, arg1 any, arg2 any) *MockResult_Sqlite3ResultStr_Call {
+	return &MockResult_Sqlite3ResultStr_Call{Call: _e.mock.On("Sqlite3ResultStr", arg0, arg1, arg2)}
+}
+
+func (_c *MockResult_Sqlite3ResultStr_Call) Run(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)) *MockResult_Sqlite3ResultStr_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 unsafe.Pointer
+		if args[1] != nil {
+			arg1 = args[1].(unsafe.Pointer)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockResult_Sqlite3ResultStr_Call) Return() *MockResult_Sqlite3ResultStr_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockResult_Sqlite3ResultStr_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)) *MockResult_Sqlite3ResultStr_Call {
 	_c.Run(run)
 	return _c
 }

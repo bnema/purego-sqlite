@@ -5,10 +5,21 @@ import (
 	"bnema.dev/purego"
 )
 
+// tryRegisterLibFunc registers a C function symbol if it exists in the library.
+// Unlike purego.RegisterLibFunc, it silently skips symbols not found in the
+// shared library, which is essential because optional SQLite APIs (e.g.
+// sqlite3_normalized_sql, sqlite3_snapshot_*) vary across builds and versions.
+func tryRegisterLibFunc(fptr any, handle uintptr, name string) {
+	if _, err := purego.Dlsym(handle, name); err != nil {
+		return // symbol not available in this build
+	}
+	purego.RegisterLibFunc(fptr, handle, name)
+}
+
 // Register loads all SQLite C API symbols from the shared library handle.
 func Register(handle uintptr) {
 {{- range .Functions}}{{if not .IsVariadic}}
-	purego.RegisterLibFunc(&{{.GoName}}, handle, "{{.CName}}")
+	tryRegisterLibFunc(&{{.GoName}}, handle, "{{.CName}}")
 {{- end}}{{end}}
 {{- range .VariadicFunctions}}
 	{{.GoName}}Addr, _ = purego.Dlsym(handle, "{{.CName}}")

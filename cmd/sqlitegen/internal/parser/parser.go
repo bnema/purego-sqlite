@@ -340,7 +340,8 @@ func splitTypeAndName(s string) (ctype, name string) {
 	// Strip leading stars from the last word to find the identifier part.
 	namePart := strings.TrimLeft(last, "*")
 
-	if namePart != "" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
+	// The C keyword double is a type specifier, never a parameter name.
+	if namePart != "" && namePart != "double" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
 		// Check that namePart does NOT itself end with '*' (e.g. "sqlite3*" where
 		// the star trails the type-name token). If it does, treat as anonymous.
 		if !strings.Contains(namePart, "*") {

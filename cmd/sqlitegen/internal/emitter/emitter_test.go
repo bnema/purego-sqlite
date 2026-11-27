@@ -228,16 +228,16 @@ func TestEmitRegisterTemplate(t *testing.T) {
 		t.Fatalf("EmitTemplate failed: %v", err)
 	}
 
-	// Verify RegisterLibFunc calls for non-variadic functions.
-	if !strings.Contains(out, `purego.RegisterLibFunc(&Sqlite3Close, handle, "sqlite3_close")`) {
-		t.Errorf("expected RegisterLibFunc call for Sqlite3Close, got:\n%s", out)
+	// Verify tryRegisterLibFunc calls for non-variadic functions.
+	if !strings.Contains(out, `tryRegisterLibFunc(&Sqlite3Close, handle, "sqlite3_close")`) {
+		t.Errorf("expected tryRegisterLibFunc call for Sqlite3Close, got:\n%s", out)
 	}
-	if !strings.Contains(out, `purego.RegisterLibFunc(&Sqlite3Open, handle, "sqlite3_open")`) {
-		t.Errorf("expected RegisterLibFunc call for Sqlite3Open, got:\n%s", out)
+	if !strings.Contains(out, `tryRegisterLibFunc(&Sqlite3Open, handle, "sqlite3_open")`) {
+		t.Errorf("expected tryRegisterLibFunc call for Sqlite3Open, got:\n%s", out)
 	}
 
 	// Verify Dlsym call for variadic function.
-	if !strings.Contains(out, `purego.Dlsym(handle, "sqlite3_config")`) {
+	if !strings.Contains(out, `Sqlite3ConfigAddr, _ = purego.Dlsym(handle, "sqlite3_config")`) {
 		t.Errorf("expected Dlsym call for sqlite3_config, got:\n%s", out)
 	}
 

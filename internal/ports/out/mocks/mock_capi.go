@@ -7344,6 +7344,57 @@ func (_c *MockCAPI_Sqlite3HardHeapLimit64_Call) RunAndReturn(run func(n int64) i
 	return _c
 }
 
+// Sqlite3Incomplete provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3Incomplete(sQL string) int64 {
+	ret := _mock.Called(sQL)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3Incomplete")
+	}
+
+	var r0 int64
+	if returnFunc, ok := ret.Get(0).(func(string) int64); ok {
+		r0 = returnFunc(sQL)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3Incomplete_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3Incomplete'
+type MockCAPI_Sqlite3Incomplete_Call struct {
+	*mock.Call
+}
+
+// Sqlite3Incomplete is a helper method to define mock.On call
+//   - sQL string
+func (_e *MockCAPI_Expecter) Sqlite3Incomplete(sQL any) *MockCAPI_Sqlite3Incomplete_Call {
+	return &MockCAPI_Sqlite3Incomplete_Call{Call: _e.mock.On("Sqlite3Incomplete", sQL)}
+}
+
+func (_c *MockCAPI_Sqlite3Incomplete_Call) Run(run func(sQL string)) *MockCAPI_Sqlite3Incomplete_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3Incomplete_Call) Return(n int64) *MockCAPI_Sqlite3Incomplete_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3Incomplete_Call) RunAndReturn(run func(sQL string) int64) *MockCAPI_Sqlite3Incomplete_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Sqlite3Initialize provides a mock function for the type MockCAPI
 func (_mock *MockCAPI) Sqlite3Initialize() int32 {
 	ret := _mock.Called()
@@ -10344,7 +10395,7 @@ func (_c *MockCAPI_Sqlite3ResultBlob64_Call) RunAndReturn(run func(arg0 unsafe.P
 }
 
 // Sqlite3ResultDouble provides a mock function for the type MockCAPI
-func (_mock *MockCAPI) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 uintptr) {
+func (_mock *MockCAPI) Sqlite3ResultDouble(arg0 unsafe.Pointer, arg1 float64) {
 	_mock.Called(arg0, arg1)
 	return
 }
@@ -10356,20 +10407,20 @@ type MockCAPI_Sqlite3ResultDouble_Call struct {
 
 // Sqlite3ResultDouble is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-//   - arg1 uintptr
+//   - arg1 float64
 func (_e *MockCAPI_Expecter) Sqlite3ResultDouble(arg0 any, arg1 any) *MockCAPI_Sqlite3ResultDouble_Call {
 	return &MockCAPI_Sqlite3ResultDouble_Call{Call: _e.mock.On("Sqlite3ResultDouble", arg0, arg1)}
 }
 
-func (_c *MockCAPI_Sqlite3ResultDouble_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr)) *MockCAPI_Sqlite3ResultDouble_Call {
+func (_c *MockCAPI_Sqlite3ResultDouble_Call) Run(run func(arg0 unsafe.Pointer, arg1 float64)) *MockCAPI_Sqlite3ResultDouble_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 unsafe.Pointer
 		if args[0] != nil {
 			arg0 = args[0].(unsafe.Pointer)
 		}
-		var arg1 uintptr
+		var arg1 float64
 		if args[1] != nil {
-			arg1 = args[1].(uintptr)
+			arg1 = args[1].(float64)
 		}
 		run(
 			arg0,
@@ -10384,7 +10435,7 @@ func (_c *MockCAPI_Sqlite3ResultDouble_Call) Return() *MockCAPI_Sqlite3ResultDou
 	return _c
 }
 
-func (_c *MockCAPI_Sqlite3ResultDouble_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr)) *MockCAPI_Sqlite3ResultDouble_Call {
+func (_c *MockCAPI_Sqlite3ResultDouble_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 float64)) *MockCAPI_Sqlite3ResultDouble_Call {
 	_c.Run(run)
 	return _c
 }
@@ -10805,6 +10856,58 @@ func (_c *MockCAPI_Sqlite3ResultPointer_Call) Return() *MockCAPI_Sqlite3ResultPo
 }
 
 func (_c *MockCAPI_Sqlite3ResultPointer_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 string, arg3 unsafe.Pointer)) *MockCAPI_Sqlite3ResultPointer_Call {
+	_c.Run(run)
+	return _c
+}
+
+// Sqlite3ResultStr provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3ResultStr(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr) {
+	_mock.Called(arg0, arg1, arg2)
+	return
+}
+
+// MockCAPI_Sqlite3ResultStr_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3ResultStr'
+type MockCAPI_Sqlite3ResultStr_Call struct {
+	*mock.Call
+}
+
+// Sqlite3ResultStr is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 unsafe.Pointer
+//   - arg2 uintptr
+func (_e *MockCAPI_Expecter) Sqlite3ResultStr(arg0 any, arg1 any, arg2 any) *MockCAPI_Sqlite3ResultStr_Call {
+	return &MockCAPI_Sqlite3ResultStr_Call{Call: _e.mock.On("Sqlite3ResultStr", arg0, arg1, arg2)}
+}
+
+func (_c *MockCAPI_Sqlite3ResultStr_Call) Run(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)) *MockCAPI_Sqlite3ResultStr_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 unsafe.Pointer
+		if args[1] != nil {
+			arg1 = args[1].(unsafe.Pointer)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3ResultStr_Call) Return() *MockCAPI_Sqlite3ResultStr_Call {
+	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3ResultStr_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)) *MockCAPI_Sqlite3ResultStr_Call {
 	_c.Run(run)
 	return _c
 }
@@ -17291,6 +17394,558 @@ func (_c *MockCAPI_Sqlite3changegroupAddStrm_Call) Return(n int32) *MockCAPI_Sql
 }
 
 func (_c *MockCAPI_Sqlite3changegroupAddStrm_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pIn unsafe.Pointer) int32) *MockCAPI_Sqlite3changegroupAddStrm_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeBegin provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeBegin(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32 {
+	ret := _mock.Called(arg0, eOp, zTab, bIndirect, pzErr)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeBegin")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32, string, int32, unsafe.Pointer) int32); ok {
+		r0 = returnFunc(arg0, eOp, zTab, bIndirect, pzErr)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeBegin_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeBegin'
+type MockCAPI_Sqlite3changegroupChangeBegin_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeBegin is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - eOp int32
+//   - zTab string
+//   - bIndirect int32
+//   - pzErr unsafe.Pointer
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeBegin(arg0 any, eOp any, zTab any, bIndirect any, pzErr any) *MockCAPI_Sqlite3changegroupChangeBegin_Call {
+	return &MockCAPI_Sqlite3changegroupChangeBegin_Call{Call: _e.mock.On("Sqlite3changegroupChangeBegin", arg0, eOp, zTab, bIndirect, pzErr)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBegin_Call) Run(run func(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer)) *MockCAPI_Sqlite3changegroupChangeBegin_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 int32
+		if args[3] != nil {
+			arg3 = args[3].(int32)
+		}
+		var arg4 unsafe.Pointer
+		if args[4] != nil {
+			arg4 = args[4].(unsafe.Pointer)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBegin_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeBegin_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBegin_Call) RunAndReturn(run func(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32) *MockCAPI_Sqlite3changegroupChangeBegin_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeBlob provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeBlob(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32 {
+	ret := _mock.Called(arg0, arg1, arg2, pVal, nVal)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeBlob")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr, uintptr, unsafe.Pointer, int32) int32); ok {
+		r0 = returnFunc(arg0, arg1, arg2, pVal, nVal)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeBlob_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeBlob'
+type MockCAPI_Sqlite3changegroupChangeBlob_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeBlob is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 uintptr
+//   - arg2 uintptr
+//   - pVal unsafe.Pointer
+//   - nVal int32
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeBlob(arg0 any, arg1 any, arg2 any, pVal any, nVal any) *MockCAPI_Sqlite3changegroupChangeBlob_Call {
+	return &MockCAPI_Sqlite3changegroupChangeBlob_Call{Call: _e.mock.On("Sqlite3changegroupChangeBlob", arg0, arg1, arg2, pVal, nVal)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBlob_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32)) *MockCAPI_Sqlite3changegroupChangeBlob_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 uintptr
+		if args[1] != nil {
+			arg1 = args[1].(uintptr)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		var arg3 unsafe.Pointer
+		if args[3] != nil {
+			arg3 = args[3].(unsafe.Pointer)
+		}
+		var arg4 int32
+		if args[4] != nil {
+			arg4 = args[4].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBlob_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeBlob_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeBlob_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32) *MockCAPI_Sqlite3changegroupChangeBlob_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeDouble provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeDouble(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32 {
+	ret := _mock.Called(arg0, arg1, arg2, arg3)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeDouble")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr, uintptr, float64) int32); ok {
+		r0 = returnFunc(arg0, arg1, arg2, arg3)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeDouble_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeDouble'
+type MockCAPI_Sqlite3changegroupChangeDouble_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeDouble is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 uintptr
+//   - arg2 uintptr
+//   - arg3 float64
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeDouble(arg0 any, arg1 any, arg2 any, arg3 any) *MockCAPI_Sqlite3changegroupChangeDouble_Call {
+	return &MockCAPI_Sqlite3changegroupChangeDouble_Call{Call: _e.mock.On("Sqlite3changegroupChangeDouble", arg0, arg1, arg2, arg3)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeDouble_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64)) *MockCAPI_Sqlite3changegroupChangeDouble_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 uintptr
+		if args[1] != nil {
+			arg1 = args[1].(uintptr)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		var arg3 float64
+		if args[3] != nil {
+			arg3 = args[3].(float64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeDouble_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeDouble_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeDouble_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32) *MockCAPI_Sqlite3changegroupChangeDouble_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeFinish provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeFinish(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32 {
+	ret := _mock.Called(arg0, bDiscard, pzErr)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeFinish")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32, unsafe.Pointer) int32); ok {
+		r0 = returnFunc(arg0, bDiscard, pzErr)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeFinish_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeFinish'
+type MockCAPI_Sqlite3changegroupChangeFinish_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeFinish is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - bDiscard int32
+//   - pzErr unsafe.Pointer
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeFinish(arg0 any, bDiscard any, pzErr any) *MockCAPI_Sqlite3changegroupChangeFinish_Call {
+	return &MockCAPI_Sqlite3changegroupChangeFinish_Call{Call: _e.mock.On("Sqlite3changegroupChangeFinish", arg0, bDiscard, pzErr)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeFinish_Call) Run(run func(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer)) *MockCAPI_Sqlite3changegroupChangeFinish_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 unsafe.Pointer
+		if args[2] != nil {
+			arg2 = args[2].(unsafe.Pointer)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeFinish_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeFinish_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeFinish_Call) RunAndReturn(run func(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32) *MockCAPI_Sqlite3changegroupChangeFinish_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeInt64 provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeInt64(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32 {
+	ret := _mock.Called(arg0, bNew, iCol, iVal)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeInt64")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32, int32, int64) int32); ok {
+		r0 = returnFunc(arg0, bNew, iCol, iVal)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeInt64_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeInt64'
+type MockCAPI_Sqlite3changegroupChangeInt64_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeInt64 is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - bNew int32
+//   - iCol int32
+//   - iVal int64
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeInt64(arg0 any, bNew any, iCol any, iVal any) *MockCAPI_Sqlite3changegroupChangeInt64_Call {
+	return &MockCAPI_Sqlite3changegroupChangeInt64_Call{Call: _e.mock.On("Sqlite3changegroupChangeInt64", arg0, bNew, iCol, iVal)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeInt64_Call) Run(run func(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64)) *MockCAPI_Sqlite3changegroupChangeInt64_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 int32
+		if args[1] != nil {
+			arg1 = args[1].(int32)
+		}
+		var arg2 int32
+		if args[2] != nil {
+			arg2 = args[2].(int32)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeInt64_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeInt64_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeInt64_Call) RunAndReturn(run func(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32) *MockCAPI_Sqlite3changegroupChangeInt64_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeNull provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeNull(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32 {
+	ret := _mock.Called(arg0, arg1, arg2)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeNull")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr, uintptr) int32); ok {
+		r0 = returnFunc(arg0, arg1, arg2)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeNull_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeNull'
+type MockCAPI_Sqlite3changegroupChangeNull_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeNull is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 uintptr
+//   - arg2 uintptr
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeNull(arg0 any, arg1 any, arg2 any) *MockCAPI_Sqlite3changegroupChangeNull_Call {
+	return &MockCAPI_Sqlite3changegroupChangeNull_Call{Call: _e.mock.On("Sqlite3changegroupChangeNull", arg0, arg1, arg2)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeNull_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr)) *MockCAPI_Sqlite3changegroupChangeNull_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 uintptr
+		if args[1] != nil {
+			arg1 = args[1].(uintptr)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeNull_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeNull_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeNull_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32) *MockCAPI_Sqlite3changegroupChangeNull_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupChangeText provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupChangeText(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32 {
+	ret := _mock.Called(arg0, arg1, arg2, pVal, nVal)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupChangeText")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr, uintptr, string, int32) int32); ok {
+		r0 = returnFunc(arg0, arg1, arg2, pVal, nVal)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupChangeText_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupChangeText'
+type MockCAPI_Sqlite3changegroupChangeText_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupChangeText is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 uintptr
+//   - arg2 uintptr
+//   - pVal string
+//   - nVal int32
+func (_e *MockCAPI_Expecter) Sqlite3changegroupChangeText(arg0 any, arg1 any, arg2 any, pVal any, nVal any) *MockCAPI_Sqlite3changegroupChangeText_Call {
+	return &MockCAPI_Sqlite3changegroupChangeText_Call{Call: _e.mock.On("Sqlite3changegroupChangeText", arg0, arg1, arg2, pVal, nVal)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeText_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32)) *MockCAPI_Sqlite3changegroupChangeText_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 uintptr
+		if args[1] != nil {
+			arg1 = args[1].(uintptr)
+		}
+		var arg2 uintptr
+		if args[2] != nil {
+			arg2 = args[2].(uintptr)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		var arg4 int32
+		if args[4] != nil {
+			arg4 = args[4].(int32)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeText_Call) Return(n int32) *MockCAPI_Sqlite3changegroupChangeText_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupChangeText_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32) *MockCAPI_Sqlite3changegroupChangeText_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Sqlite3changegroupConfig provides a mock function for the type MockCAPI
+func (_mock *MockCAPI) Sqlite3changegroupConfig(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32 {
+	ret := _mock.Called(arg0, arg1, pArg)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Sqlite3changegroupConfig")
+	}
+
+	var r0 int32
+	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr, unsafe.Pointer) int32); ok {
+		r0 = returnFunc(arg0, arg1, pArg)
+	} else {
+		r0 = ret.Get(0).(int32)
+	}
+	return r0
+}
+
+// MockCAPI_Sqlite3changegroupConfig_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Sqlite3changegroupConfig'
+type MockCAPI_Sqlite3changegroupConfig_Call struct {
+	*mock.Call
+}
+
+// Sqlite3changegroupConfig is a helper method to define mock.On call
+//   - arg0 unsafe.Pointer
+//   - arg1 uintptr
+//   - pArg unsafe.Pointer
+func (_e *MockCAPI_Expecter) Sqlite3changegroupConfig(arg0 any, arg1 any, pArg any) *MockCAPI_Sqlite3changegroupConfig_Call {
+	return &MockCAPI_Sqlite3changegroupConfig_Call{Call: _e.mock.On("Sqlite3changegroupConfig", arg0, arg1, pArg)}
+}
+
+func (_c *MockCAPI_Sqlite3changegroupConfig_Call) Run(run func(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer)) *MockCAPI_Sqlite3changegroupConfig_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 unsafe.Pointer
+		if args[0] != nil {
+			arg0 = args[0].(unsafe.Pointer)
+		}
+		var arg1 uintptr
+		if args[1] != nil {
+			arg1 = args[1].(uintptr)
+		}
+		var arg2 unsafe.Pointer
+		if args[2] != nil {
+			arg2 = args[2].(unsafe.Pointer)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupConfig_Call) Return(n int32) *MockCAPI_Sqlite3changegroupConfig_Call {
+	_c.Call.Return(n)
+	return _c
+}
+
+func (_c *MockCAPI_Sqlite3changegroupConfig_Call) RunAndReturn(run func(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32) *MockCAPI_Sqlite3changegroupConfig_Call {
 	_c.Call.Return(run)
 	return _c
 }
