@@ -2,6 +2,7 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
@@ -17,14 +18,11 @@ import (
 	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/parser"
 )
 
-const defaultHeader = "cmd/sqlitegen/sqlite3.h"
+//go:embed sqlite3.h
+var defaultHeader []byte
 
 func main() {
-	headerPath := os.Getenv("SQLITE_HEADER")
-	if headerPath == "" {
-		headerPath = defaultHeader
-	}
-	header := flag.String("header", headerPath, "path to sqlite3.h (or SQLITE_HEADER)")
+	header := flag.String("header", os.Getenv("SQLITE_HEADER"), "path to sqlite3.h (defaults to SQLITE_HEADER or the embedded header)")
 	outputDir := flag.String("output-dir", ".", "project root directory")
 	flag.Parse()
 
@@ -37,40 +35,23 @@ func main() {
 }
 
 func run(header, outDir string) error {
-	// 1. Parse the header file.
-	hdr, err := parser.ParseFile(header)
-	if err != nil {
-		return fmt.Errorf("parse %s: %w", header, err)
+	data := defaultHeader
+	if header != "" {
+		var err error
+		data, err = os.ReadFile(header)
+		if err != nil {
+			return fmt.Errorf("read header %s: %w", header, err)
+		}
 	}
-	log.Printf("parsed %d functions, %d defines, %d typedefs",
-		len(hdr.Functions), len(hdr.Defines), len(hdr.Typedefs))
+	hdr := parser.Parse(data)
+	log.Printf("parsed %d functions, %d defines", len(hdr.Functions), len(hdr.Defines))
 
-	// 2. Sanitize parameter names (assign synthetic names to anonymous params,
+	// Sanitize parameter names (assign synthetic names to anonymous params,
 	//    deduplicate, lowercase first letter for Go conventions).
 	for i := range hdr.Functions {
 		sanitizeParams(&hdr.Functions[i])
 	}
 
-	// 3. Apply overrides: separate regular, variadic, and skipped functions.
-	var regular, variadic []model.Function
-	for _, fn := range hdr.Functions {
-		ovr := overrides.LookupOverride(fn.CName)
-		if ovr != nil && ovr.Skip {
-			continue
-		}
-		if fn.IsVariadic {
-			variadic = append(variadic, fn)
-		} else {
-			regular = append(regular, fn)
-		}
-	}
-	log.Printf("regular: %d, variadic: %d", len(regular), len(variadic))
-
-	// 3. Group #define constants into enum categories.
-	enumGroups := groupDefines(hdr.Defines)
-	log.Printf("enum groups: %d", len(enumGroups))
-
-	// 4. Build variadic function data with arities.
 	type variadicAritySlot struct {
 		Arity int
 		Args  []struct{} // len == Arity
@@ -79,22 +60,31 @@ func run(header, outDir string) error {
 		model.Function
 		Arities []variadicAritySlot
 	}
-	var variadicData []variadicFuncData
-	for _, fn := range variadic {
+	// Separate regular functions from variadic functions with supported arities.
+	var regular []model.Function
+	var variadic []variadicFuncData
+	for _, fn := range hdr.Functions {
+		if !fn.IsVariadic {
+			regular = append(regular, fn)
+			continue
+		}
 		ovr := overrides.LookupOverride(fn.CName)
 		if ovr == nil || len(ovr.Arities) == 0 {
+			log.Printf("skipping variadic %s: no arity override", fn.CName)
 			continue
 		}
 		vd := variadicFuncData{Function: fn}
-		for _, a := range ovr.Arities {
-			slot := variadicAritySlot{Arity: a}
-			slot.Args = make([]struct{}, a)
-			vd.Arities = append(vd.Arities, slot)
+		for _, arity := range ovr.Arities {
+			vd.Arities = append(vd.Arities, variadicAritySlot{Arity: arity, Args: make([]struct{}, arity)})
 		}
-		variadicData = append(variadicData, vd)
+		variadic = append(variadic, vd)
 	}
+	log.Printf("regular: %d, variadic: %d", len(regular), len(variadic))
 
-	// 5. Emit generated files.
+	enumGroups := groupDefines(hdr.Defines)
+	log.Printf("enum groups: %d", len(enumGroups))
+
+	// Emit generated files.
 
 	// -- internal/capi/functions_gen.go
 	if err := emitFile(outDir, "internal/capi/functions_gen.go", "functions.tmpl", struct {
@@ -113,14 +103,14 @@ func run(header, outDir string) error {
 	// -- internal/capi/variadic_gen.go
 	if err := emitFile(outDir, "internal/capi/variadic_gen.go", "variadic.tmpl", struct {
 		Functions []variadicFuncData
-	}{Functions: variadicData}); err != nil {
+	}{Functions: variadic}); err != nil {
 		return err
 	}
 
 	// -- internal/capi/register_gen.go
 	if err := emitFile(outDir, "internal/capi/register_gen.go", "register.tmpl", struct {
 		Functions         []model.Function
-		VariadicFunctions []model.Function
+		VariadicFunctions []variadicFuncData
 	}{Functions: regular, VariadicFunctions: variadic}); err != nil {
 		return err
 	}
@@ -206,11 +196,6 @@ func defineCategory(name string) string {
 		return "Result"
 	}
 
-	// Extended result codes: SQLITE_IOERR_READ -> "Ioerr"
-	if resultCodes[first] && len(parts) == 2 {
-		return first[0:1] + strings.ToLower(first[1:])
-	}
-
 	return first[0:1] + strings.ToLower(first[1:])
 }
 
@@ -250,8 +235,6 @@ var goKeywords = map[string]bool{
 	"uintptr": true, "float32": true, "float64": true, "complex64": true, "complex128": true,
 	"string": true, "bool": true, "byte": true, "rune": true, "error": true,
 	"any": true, "comparable": true,
-	// C types that leak through as names.
-	"double": true,
 }
 
 // sanitizeParams ensures all params have valid Go names and no duplicates.

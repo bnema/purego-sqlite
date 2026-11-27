@@ -1,5 +1,5 @@
-// Package parser extracts SQLITE_API function declarations, #define constants,
-// and typedef structs from sqlite3.h.
+// Package parser extracts SQLITE_API function declarations and #define constants
+// from sqlite3.h.
 package parser
 
 import (
@@ -10,9 +10,6 @@ import (
 
 	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
 )
-
-// model_Function is a local alias used in tests.
-type model_Function = model.Function
 
 var (
 	// funcRE matches SQLITE_API [SQLITE_DEPRECATED] <return> [*] <name>(<params>);
@@ -27,9 +24,6 @@ var (
 	// Captures: simple tokens, parenthesized expressions, and quoted strings.
 	// Excludes: function-like macros (name followed by '(') and backslash continuations.
 	defineRE = regexp.MustCompile(`^#define\s+(SQLITE_\w+)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`)
-
-	// typedefRE matches typedef struct name name;
-	typedefRE = regexp.MustCompile(`^typedef\s+struct\s+(\w+)\s+(\w+)\s*;$`)
 )
 
 // ParseFile reads the file at path then calls Parse.
@@ -38,17 +32,17 @@ func ParseFile(path string) (*model.Header, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(path, data)
+	return Parse(data), nil
 }
 
-// Parse extracts functions, defines, and typedefs from sqlite3.h content.
-func Parse(path string, data []byte) (*model.Header, error) {
+// Parse extracts functions and defines from sqlite3.h content.
+func Parse(data []byte) *model.Header {
 	src := string(data)
 
 	src = stripComments(src)
 	lines := joinLines(src)
 
-	h := &model.Header{Path: path}
+	h := &model.Header{}
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -64,16 +58,10 @@ func Parse(path string, data []byte) (*model.Header, error) {
 		// Try define
 		if d, ok := parseDefine(line); ok {
 			h.Defines = append(h.Defines, d)
-			continue
-		}
-
-		// Try typedef
-		if td, ok := parseTypedef(line); ok {
-			h.Typedefs = append(h.Typedefs, td)
 		}
 	}
 
-	return h, nil
+	return h
 }
 
 // stripComments removes block /* */ and line // comments from src.
@@ -213,20 +201,6 @@ func parseDefine(line string) (model.Define, bool) {
 	}, true
 }
 
-// parseTypedef tries to parse a typedef struct declaration.
-func parseTypedef(line string) (model.Typedef, bool) {
-	m := typedefRE.FindStringSubmatch(line)
-	if m == nil {
-		return model.Typedef{}, false
-	}
-
-	cname := m[2]
-	return model.Typedef{
-		CName:  cname,
-		GoName: goName(cname),
-	}, true
-}
-
 // parseParams splits a raw parameter string into model.Param slices.
 // It handles nested parens (callback function pointers) and detects variadic.
 func parseParams(raw string) ([]model.Param, bool) {
@@ -289,9 +263,6 @@ func parseSingleParam(param string) model.Param {
 		}
 	}
 
-	// Count and strip stars
-	pointers := strings.Count(param, "*")
-
 	// Normalize: collapse multiple spaces
 	param = strings.Join(strings.Fields(param), " ")
 
@@ -299,7 +270,6 @@ func parseSingleParam(param string) model.Param {
 	// The name is the last word (if it's an identifier), otherwise anonymous
 	ctype, cname := splitTypeAndName(param)
 
-	isConst := strings.Contains(ctype, "const")
 	goType := mapType(ctype)
 
 	goN := ""
@@ -308,12 +278,10 @@ func parseSingleParam(param string) model.Param {
 	}
 
 	return model.Param{
-		CName:   cname,
-		GoName:  goN,
-		CType:   ctype,
-		GoType:  goType,
-		IsConst: isConst,
-		Pointer: pointers,
+		CName:  cname,
+		GoName: goN,
+		CType:  ctype,
+		GoType: goType,
 	}
 }
 
@@ -331,7 +299,10 @@ func splitTypeAndName(s string) (ctype, name string) {
 	s = strings.TrimSpace(s)
 
 	words := strings.Fields(s)
-	if len(words) == 0 {
+	// A single token must be the type, including opaque typedefs. A
+	// complete known type can also contain several tokens (unsigned int).
+	_, knownType := cTypes[normalizeType(s)]
+	if len(words) <= 1 || knownType {
 		return s, ""
 	}
 
@@ -340,8 +311,7 @@ func splitTypeAndName(s string) (ctype, name string) {
 	// Strip leading stars from the last word to find the identifier part.
 	namePart := strings.TrimLeft(last, "*")
 
-	// The C keyword double is a type specifier, never a parameter name.
-	if namePart != "" && namePart != "double" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
+	if namePart != "" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
 		// Check that namePart does NOT itself end with '*' (e.g. "sqlite3*" where
 		// the star trails the type-name token). If it does, treat as anonymous.
 		if !strings.Contains(namePart, "*") {
@@ -357,40 +327,39 @@ func splitTypeAndName(s string) (ctype, name string) {
 	}
 
 	// Anonymous param (e.g. "sqlite3*", "void *", "int"): the whole thing is the type.
-	// Normalize stars: strip trailing spaces before them and collapse.
 	return s, ""
+}
+
+// cTypes contains the ABI mappings for recognized C types.
+var cTypes = map[string]string{
+	"void":                 "",
+	"int":                  "int32",
+	"int*":                 "*int32",
+	"unsigned int":         "uint32",
+	"char*":                "string",
+	"const char*":          "string",
+	"unsigned char":        "uint8",
+	"unsigned char*":       "*byte",
+	"const unsigned char*": "*byte",
+	"sqlite3_int64":        "int64",
+	"sqlite_int64":         "int64",
+	"sqlite3_int64*":       "*int64",
+	"sqlite_int64*":        "*int64",
+	"sqlite3_uint64":       "uint64",
+	"sqlite_uint64":        "uint64",
+	"double":               "float64",
+	"size_t":               "uintptr",
+}
+
+func normalizeType(ctype string) string {
+	return strings.ReplaceAll(strings.Join(strings.Fields(ctype), " "), " *", "*")
 }
 
 // mapType maps a C type string to a Go type string.
 func mapType(ctype string) string {
-	ctype = strings.TrimSpace(ctype)
-
-	// Normalize spaces
-	ctype = strings.Join(strings.Fields(ctype), " ")
-
-	switch ctype {
-	case "void":
-		return ""
-	case "void*", "void *", "const void*", "const void *":
-		return "unsafe.Pointer"
-	case "int":
-		return "int32"
-	case "unsigned int":
-		return "uint32"
-	case "const char*", "const char *", "char*", "char *":
-		return "string"
-	case "const unsigned char*", "const unsigned char *", "unsigned char*", "unsigned char *":
-		return "*byte"
-	case "sqlite3_int64", "sqlite3_int64*":
-		return "int64"
-	case "sqlite3_uint64":
-		return "uint64"
-	case "double":
-		return "float64"
-	case "size_t":
-		return "uintptr"
-	case "sqlite3_int64 *", "*sqlite3_int64":
-		return "unsafe.Pointer"
+	ctype = normalizeType(ctype)
+	if goType, ok := cTypes[ctype]; ok {
+		return goType
 	}
 
 	// Any pointer type -> unsafe.Pointer

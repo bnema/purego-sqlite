@@ -12,7 +12,7 @@ import (
 func TestGeneratedFiles(t *testing.T) {
 	root := filepath.Join("..", "..")
 	out := t.TempDir()
-	if err := run(filepath.Join(root, defaultHeader), out); err != nil {
+	if err := run("", out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,6 +48,32 @@ func TestGeneratedFiles(t *testing.T) {
 		path := dir + "/" + entry.Name()
 		if !entry.IsDir() && strings.HasSuffix(path, "_gen.go") && !generated[path] {
 			t.Errorf("%s was not emitted by the generator", path)
+		}
+	}
+}
+
+func TestVariadicOverrides(t *testing.T) {
+	out := t.TempDir()
+	header := filepath.Join(out, "test.h")
+	if err := os.WriteFile(header, []byte(`
+SQLITE_API int sqlite3_config(int, ...);
+SQLITE_API int sqlite3_unknown(int, ...);
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(header, out); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"variadic_gen.go", "register_gen.go"} {
+		data, err := os.ReadFile(filepath.Join(out, "internal/capi", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(data), "Sqlite3Unknown") || strings.Contains(string(data), "sqlite3_unknown") {
+			t.Errorf("%s emitted a variadic function without an arity override", name)
+		}
+		if !strings.Contains(string(data), "Sqlite3ConfigAddr") {
+			t.Errorf("%s omitted the variadic function with an arity override", name)
 		}
 	}
 }

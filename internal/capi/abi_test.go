@@ -1,0 +1,26 @@
+package capi
+
+import (
+	"reflect"
+	"testing"
+	"unsafe"
+)
+
+func TestFunctionSignatures(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		got  any
+		want reflect.Type
+	}{
+		{"Sqlite3BindInt64", Sqlite3BindInt64, reflect.TypeFor[func(unsafe.Pointer, int32, int64) int32]()},
+		{"Sqlite3BindInt", Sqlite3BindInt, reflect.TypeFor[func(unsafe.Pointer, int32, int32) int32]()},
+		{"Sqlite3BindDouble", Sqlite3BindDouble, reflect.TypeFor[func(unsafe.Pointer, int32, float64) int32]()},
+		{"Sqlite3Status64", Sqlite3Status64, reflect.TypeFor[func(int32, *int64, *int64, int32) int32]()},
+		{"Sqlite3Serialize", Sqlite3Serialize, reflect.TypeFor[func(unsafe.Pointer, string, *int64, uint32) *byte]()},
+		{"Sqlite3ColumnInt64", Sqlite3ColumnInt64, reflect.TypeFor[func(unsafe.Pointer, int32) int64]()},
+	} {
+		if got := reflect.TypeOf(tc.got); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

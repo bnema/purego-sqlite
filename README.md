@@ -186,12 +186,15 @@ columns without a declared type likewise remain their SQLite storage type.
 go generate ./...
 ```
 
-Or manually:
+This uses `cmd/sqlitegen/sqlite3.h` and Mockery v3.9.2. To regenerate
+against a different header, set `SQLITE_HEADER`:
 
 ```
-go run ./cmd/sqlitegen
-mockery
+SQLITE_HEADER=/path/to/sqlite3.h go generate ./...
 ```
+
+When invoked directly, `sqlitegen` defaults to the embedded header, so the
+binary works from any directory. Pass `--header` to override it explicitly.
 
 ## Project layout
 

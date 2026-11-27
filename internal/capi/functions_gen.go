@@ -22,7 +22,7 @@ var Sqlite3OsInit func() int32
 var Sqlite3OsEnd func() int32
 var Sqlite3ExtendedResultCodes func(arg0 unsafe.Pointer, onoff int32) int32
 var Sqlite3LastInsertRowid func(arg0 unsafe.Pointer) int64
-var Sqlite3SetLastInsertRowid func(arg0 unsafe.Pointer, sqlite3Int64 uintptr)
+var Sqlite3SetLastInsertRowid func(arg0 unsafe.Pointer, arg1 int64)
 var Sqlite3Changes func(arg0 unsafe.Pointer) int32
 var Sqlite3Changes64 func(arg0 unsafe.Pointer) int64
 var Sqlite3TotalChanges func(arg0 unsafe.Pointer) int32
@@ -35,14 +35,14 @@ var Sqlite3Incomplete func(sQL string) int64
 var Sqlite3BusyHandler func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3BusyTimeout func(arg0 unsafe.Pointer, ms int32) int32
 var Sqlite3SetlkTimeout func(arg0 unsafe.Pointer, ms int32, flags int32) int32
-var Sqlite3GetTable func(dB unsafe.Pointer, zSql string, pazResult unsafe.Pointer, pnRow unsafe.Pointer, pnColumn unsafe.Pointer, pzErrmsg unsafe.Pointer) int32
+var Sqlite3GetTable func(dB unsafe.Pointer, zSql string, pazResult unsafe.Pointer, pnRow *int32, pnColumn *int32, pzErrmsg unsafe.Pointer) int32
 var Sqlite3FreeTable func(result unsafe.Pointer)
-var Sqlite3Vmprintf func(arg0 string, vaList uintptr) string
-var Sqlite3Vsnprintf func(arg0 uintptr, arg1 string, arg2 string, vaList uintptr) string
-var Sqlite3Malloc func(arg0 uintptr) unsafe.Pointer
-var Sqlite3Malloc64 func(sqlite3Uint64 uintptr) unsafe.Pointer
-var Sqlite3Realloc func(arg0 unsafe.Pointer, arg1 uintptr) unsafe.Pointer
-var Sqlite3Realloc64 func(arg0 unsafe.Pointer, sqlite3Uint64 uintptr) unsafe.Pointer
+var Sqlite3Vmprintf func(arg0 string, arg1 uintptr) string
+var Sqlite3Vsnprintf func(arg0 int32, arg1 string, arg2 string, arg3 uintptr) string
+var Sqlite3Malloc func(arg0 int32) unsafe.Pointer
+var Sqlite3Malloc64 func(arg0 uint64) unsafe.Pointer
+var Sqlite3Realloc func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
+var Sqlite3Realloc64 func(arg0 unsafe.Pointer, arg1 uint64) unsafe.Pointer
 var Sqlite3Free func(arg0 unsafe.Pointer)
 var Sqlite3Msize func(arg0 unsafe.Pointer) uint64
 var Sqlite3MemoryUsed func() int64
@@ -52,25 +52,25 @@ var Sqlite3SetAuthorizer func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pUserDat
 var Sqlite3Trace func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3Profile func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3TraceV2 func(arg0 unsafe.Pointer, uMask uintptr, arg1 unsafe.Pointer, pCtx unsafe.Pointer) int32
-var Sqlite3ProgressHandler func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer, arg3 unsafe.Pointer)
+var Sqlite3ProgressHandler func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, arg3 unsafe.Pointer)
 var Sqlite3Open func(filename string, ppDb unsafe.Pointer) int32
 var Sqlite3Open16 func(filename unsafe.Pointer, ppDb unsafe.Pointer) int32
 var Sqlite3OpenV2 func(filename string, ppDb unsafe.Pointer, flags int32, zVfs string) int32
 var Sqlite3UriParameter func(z uintptr, zParam string) string
 var Sqlite3UriBoolean func(z uintptr, zParam string, bDefault int32) int32
-var Sqlite3UriInt64 func(sqlite3Filename uintptr, arg0 string, sqlite3Int64 uintptr) int64
+var Sqlite3UriInt64 func(arg0 uintptr, arg1 string, arg2 int64) int64
 var Sqlite3UriKey func(z uintptr, n int32) string
-var Sqlite3FilenameDatabase func(sqlite3Filename uintptr) string
-var Sqlite3FilenameJournal func(sqlite3Filename uintptr) string
-var Sqlite3FilenameWAL func(sqlite3Filename uintptr) string
+var Sqlite3FilenameDatabase func(arg0 uintptr) string
+var Sqlite3FilenameJournal func(arg0 uintptr) string
+var Sqlite3FilenameWAL func(arg0 uintptr) string
 var Sqlite3DatabaseFileObject func(arg0 string) unsafe.Pointer
 var Sqlite3CreateFilename func(zDatabase string, zJournal string, zWal string, nParam int32, azParam unsafe.Pointer) uintptr
-var Sqlite3FreeFilename func(sqlite3Filename uintptr)
+var Sqlite3FreeFilename func(arg0 uintptr)
 var Sqlite3Errcode func(dB unsafe.Pointer) int32
 var Sqlite3ExtendedErrcode func(dB unsafe.Pointer) int32
 var Sqlite3Errmsg func(arg0 unsafe.Pointer) string
 var Sqlite3Errmsg16 func(arg0 unsafe.Pointer) unsafe.Pointer
-var Sqlite3Errstr func(arg0 uintptr) string
+var Sqlite3Errstr func(arg0 int32) string
 var Sqlite3ErrorOffset func(dB unsafe.Pointer) int32
 var Sqlite3SetErrmsg func(dB unsafe.Pointer, errcode int32, zErrMsg string) int32
 var Sqlite3Limit func(arg0 unsafe.Pointer, iD int32, newVal int32) int32
@@ -87,34 +87,34 @@ var Sqlite3StmtReadonly func(pStmt unsafe.Pointer) int32
 var Sqlite3StmtIsexplain func(pStmt unsafe.Pointer) int32
 var Sqlite3StmtExplain func(pStmt unsafe.Pointer, eMode int32) int32
 var Sqlite3StmtBusy func(arg0 unsafe.Pointer) int32
-var Sqlite3BindBlob func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer, n int32, arg3 unsafe.Pointer) int32
-var Sqlite3BindBlob64 func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer, sqlite3Uint64 uintptr, arg3 unsafe.Pointer) int32
-var Sqlite3BindDouble func(arg0 unsafe.Pointer, arg1 uintptr, arg2 float64) int32
-var Sqlite3BindInt func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32
-var Sqlite3BindInt64 func(arg0 unsafe.Pointer, arg1 uintptr, sqlite3Int64 uintptr) int32
-var Sqlite3BindNull func(arg0 unsafe.Pointer, arg1 uintptr) int32
-var Sqlite3BindText func(arg0 unsafe.Pointer, arg1 uintptr, arg2 string, arg3 uintptr, arg4 unsafe.Pointer) int32
-var Sqlite3BindText16 func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer, arg3 uintptr, arg4 unsafe.Pointer) int32
-var Sqlite3BindText64 func(arg0 unsafe.Pointer, arg1 uintptr, arg2 string, sqlite3Uint64 uintptr, arg3 unsafe.Pointer, encoding uintptr) int32
-var Sqlite3BindValue func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) int32
-var Sqlite3BindPointer func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer, arg3 string, arg4 unsafe.Pointer) int32
-var Sqlite3BindZeroblob func(arg0 unsafe.Pointer, arg1 uintptr, n int32) int32
-var Sqlite3BindZeroblob64 func(arg0 unsafe.Pointer, arg1 uintptr, sqlite3Uint64 uintptr) int32
+var Sqlite3BindBlob func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, n int32, arg3 unsafe.Pointer) int32
+var Sqlite3BindBlob64 func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, arg3 uint64, arg4 unsafe.Pointer) int32
+var Sqlite3BindDouble func(arg0 unsafe.Pointer, arg1 int32, arg2 float64) int32
+var Sqlite3BindInt func(arg0 unsafe.Pointer, arg1 int32, arg2 int32) int32
+var Sqlite3BindInt64 func(arg0 unsafe.Pointer, arg1 int32, arg2 int64) int32
+var Sqlite3BindNull func(arg0 unsafe.Pointer, arg1 int32) int32
+var Sqlite3BindText func(arg0 unsafe.Pointer, arg1 int32, arg2 string, arg3 int32, arg4 unsafe.Pointer) int32
+var Sqlite3BindText16 func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, arg3 int32, arg4 unsafe.Pointer) int32
+var Sqlite3BindText64 func(arg0 unsafe.Pointer, arg1 int32, arg2 string, arg3 uint64, arg4 unsafe.Pointer, encoding uint8) int32
+var Sqlite3BindValue func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer) int32
+var Sqlite3BindPointer func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, arg3 string, arg4 unsafe.Pointer) int32
+var Sqlite3BindZeroblob func(arg0 unsafe.Pointer, arg1 int32, n int32) int32
+var Sqlite3BindZeroblob64 func(arg0 unsafe.Pointer, arg1 int32, arg2 uint64) int32
 var Sqlite3BindParameterCount func(arg0 unsafe.Pointer) int32
-var Sqlite3BindParameterName func(arg0 unsafe.Pointer, arg1 uintptr) string
+var Sqlite3BindParameterName func(arg0 unsafe.Pointer, arg1 int32) string
 var Sqlite3BindParameterIndex func(arg0 unsafe.Pointer, zName string) int32
 var Sqlite3ClearBindings func(arg0 unsafe.Pointer) int32
 var Sqlite3ColumnCount func(pStmt unsafe.Pointer) int32
 var Sqlite3ColumnName func(arg0 unsafe.Pointer, n int32) string
 var Sqlite3ColumnName16 func(arg0 unsafe.Pointer, n int32) unsafe.Pointer
-var Sqlite3ColumnDatabaseName func(arg0 unsafe.Pointer, arg1 uintptr) string
-var Sqlite3ColumnDatabaseName16 func(arg0 unsafe.Pointer, arg1 uintptr) unsafe.Pointer
-var Sqlite3ColumnTableName func(arg0 unsafe.Pointer, arg1 uintptr) string
-var Sqlite3ColumnTableName16 func(arg0 unsafe.Pointer, arg1 uintptr) unsafe.Pointer
-var Sqlite3ColumnOriginName func(arg0 unsafe.Pointer, arg1 uintptr) string
-var Sqlite3ColumnOriginName16 func(arg0 unsafe.Pointer, arg1 uintptr) unsafe.Pointer
-var Sqlite3ColumnDecltype func(arg0 unsafe.Pointer, arg1 uintptr) string
-var Sqlite3ColumnDecltype16 func(arg0 unsafe.Pointer, arg1 uintptr) unsafe.Pointer
+var Sqlite3ColumnDatabaseName func(arg0 unsafe.Pointer, arg1 int32) string
+var Sqlite3ColumnDatabaseName16 func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
+var Sqlite3ColumnTableName func(arg0 unsafe.Pointer, arg1 int32) string
+var Sqlite3ColumnTableName16 func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
+var Sqlite3ColumnOriginName func(arg0 unsafe.Pointer, arg1 int32) string
+var Sqlite3ColumnOriginName16 func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
+var Sqlite3ColumnDecltype func(arg0 unsafe.Pointer, arg1 int32) string
+var Sqlite3ColumnDecltype16 func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
 var Sqlite3Step func(arg0 unsafe.Pointer) int32
 var Sqlite3DataCount func(pStmt unsafe.Pointer) int32
 var Sqlite3ColumnBlob func(arg0 unsafe.Pointer, iCol int32) unsafe.Pointer
@@ -138,7 +138,7 @@ var Sqlite3Expired func(arg0 unsafe.Pointer) int32
 var Sqlite3TransferBindings func(arg0 unsafe.Pointer, arg1 unsafe.Pointer) int32
 var Sqlite3GlobalRecover func() int32
 var Sqlite3ThreadCleanup func()
-var Sqlite3MemoryAlarm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, sqlite3Int64 uintptr) int32
+var Sqlite3MemoryAlarm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int64) int32
 var Sqlite3ValueBlob func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3ValueDouble func(arg0 unsafe.Pointer) float64
 var Sqlite3ValueInt func(arg0 unsafe.Pointer) int32
@@ -165,34 +165,34 @@ var Sqlite3GetAuxdata func(arg0 unsafe.Pointer, n int32) unsafe.Pointer
 var Sqlite3SetAuxdata func(arg0 unsafe.Pointer, n int32, arg1 unsafe.Pointer, arg2 unsafe.Pointer)
 var Sqlite3GetClientdata func(arg0 unsafe.Pointer, arg1 string) unsafe.Pointer
 var Sqlite3SetClientdata func(arg0 unsafe.Pointer, arg1 string, arg2 unsafe.Pointer, arg3 unsafe.Pointer) int32
-var Sqlite3ResultBlob func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
-var Sqlite3ResultBlob64 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, sqlite3Uint64 uintptr, arg2 unsafe.Pointer)
+var Sqlite3ResultBlob func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32, arg3 unsafe.Pointer)
+var Sqlite3ResultBlob64 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uint64, arg3 unsafe.Pointer)
 var Sqlite3ResultDouble func(arg0 unsafe.Pointer, arg1 float64)
-var Sqlite3ResultError func(arg0 unsafe.Pointer, arg1 string, arg2 uintptr)
-var Sqlite3ResultError16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
+var Sqlite3ResultError func(arg0 unsafe.Pointer, arg1 string, arg2 int32)
+var Sqlite3ResultError16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32)
 var Sqlite3ResultErrorToobig func(arg0 unsafe.Pointer)
 var Sqlite3ResultErrorNomem func(arg0 unsafe.Pointer)
-var Sqlite3ResultErrorCode func(arg0 unsafe.Pointer, arg1 uintptr)
-var Sqlite3ResultInt func(arg0 unsafe.Pointer, arg1 uintptr)
-var Sqlite3ResultInt64 func(arg0 unsafe.Pointer, sqlite3Int64 uintptr)
+var Sqlite3ResultErrorCode func(arg0 unsafe.Pointer, arg1 int32)
+var Sqlite3ResultInt func(arg0 unsafe.Pointer, arg1 int32)
+var Sqlite3ResultInt64 func(arg0 unsafe.Pointer, arg1 int64)
 var Sqlite3ResultNull func(arg0 unsafe.Pointer)
-var Sqlite3ResultText func(arg0 unsafe.Pointer, arg1 string, arg2 uintptr, arg3 unsafe.Pointer)
-var Sqlite3ResultText64 func(arg0 unsafe.Pointer, z string, n uint64, arg1 unsafe.Pointer, encoding uintptr)
-var Sqlite3ResultText16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
-var Sqlite3ResultText16le func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
-var Sqlite3ResultText16be func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr, arg3 unsafe.Pointer)
+var Sqlite3ResultText func(arg0 unsafe.Pointer, arg1 string, arg2 int32, arg3 unsafe.Pointer)
+var Sqlite3ResultText64 func(arg0 unsafe.Pointer, z string, n uint64, arg1 unsafe.Pointer, encoding uint8)
+var Sqlite3ResultText16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32, arg3 unsafe.Pointer)
+var Sqlite3ResultText16le func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32, arg3 unsafe.Pointer)
+var Sqlite3ResultText16be func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32, arg3 unsafe.Pointer)
 var Sqlite3ResultValue func(arg0 unsafe.Pointer, arg1 unsafe.Pointer)
 var Sqlite3ResultPointer func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 string, arg3 unsafe.Pointer)
 var Sqlite3ResultZeroblob func(arg0 unsafe.Pointer, n int32)
 var Sqlite3ResultZeroblob64 func(arg0 unsafe.Pointer, n uint64) int32
-var Sqlite3ResultSubtype func(arg0 unsafe.Pointer, arg1 uintptr)
+var Sqlite3ResultSubtype func(arg0 unsafe.Pointer, arg1 uint32)
 var Sqlite3CreateCollation func(arg0 unsafe.Pointer, zName string, eTextRep int32, pArg unsafe.Pointer, arg1 unsafe.Pointer) int32
 var Sqlite3CreateCollationV2 func(arg0 unsafe.Pointer, zName string, eTextRep int32, pArg unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3CreateCollation16 func(arg0 unsafe.Pointer, zName unsafe.Pointer, eTextRep int32, pArg unsafe.Pointer, arg1 unsafe.Pointer) int32
 var Sqlite3CollationNeeded func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3CollationNeeded16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3ActivateCerod func(zPassPhrase string)
-var Sqlite3Sleep func(arg0 uintptr) int32
+var Sqlite3Sleep func(arg0 int32) int32
 var Sqlite3Win32SetDirectory func(arg0 uintptr, zValue unsafe.Pointer) int32
 var Sqlite3Win32SetDirectory8 func(arg0 uintptr, zValue string) int32
 var Sqlite3Win32SetDirectory16 func(arg0 uintptr, zValue unsafe.Pointer) int32
@@ -207,13 +207,13 @@ var Sqlite3CommitHook func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe
 var Sqlite3RollbackHook func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3AutovacuumPages func(dB unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
 var Sqlite3UpdateHook func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) unsafe.Pointer
-var Sqlite3EnableSharedCache func(arg0 uintptr) int32
-var Sqlite3ReleaseMemory func(arg0 uintptr) int32
+var Sqlite3EnableSharedCache func(arg0 int32) int32
+var Sqlite3ReleaseMemory func(arg0 int32) int32
 var Sqlite3DBReleaseMemory func(arg0 unsafe.Pointer) int32
 var Sqlite3SoftHeapLimit64 func(n int64) int64
 var Sqlite3HardHeapLimit64 func(n int64) int64
 var Sqlite3SoftHeapLimit func(n int32)
-var Sqlite3TableColumnMetadata func(dB unsafe.Pointer, zDbName string, zTableName string, zColumnName string, pzDataType unsafe.Pointer, pzCollSeq unsafe.Pointer, pNotNull unsafe.Pointer, pPrimaryKey unsafe.Pointer, pAutoinc unsafe.Pointer) int32
+var Sqlite3TableColumnMetadata func(dB unsafe.Pointer, zDbName string, zTableName string, zColumnName string, pzDataType unsafe.Pointer, pzCollSeq unsafe.Pointer, pNotNull *int32, pPrimaryKey *int32, pAutoinc *int32) int32
 var Sqlite3LoadExtension func(dB unsafe.Pointer, zFile string, zProc string, pzErrMsg unsafe.Pointer) int32
 var Sqlite3EnableLoadExtension func(dB unsafe.Pointer, onoff int32) int32
 var Sqlite3AutoExtension func(arg0 unsafe.Pointer) int32
@@ -225,7 +225,7 @@ var Sqlite3DropModules func(dB unsafe.Pointer, azKeep unsafe.Pointer) int32
 var Sqlite3DeclareVtab func(arg0 unsafe.Pointer, zSQL string) int32
 var Sqlite3OverloadFunction func(arg0 unsafe.Pointer, zFuncName string, nArg int32) int32
 var Sqlite3BlobOpen func(arg0 unsafe.Pointer, zDb string, zTable string, zColumn string, iRow int64, flags int32, ppBlob unsafe.Pointer) int32
-var Sqlite3BlobReopen func(arg0 unsafe.Pointer, sqlite3Int64 uintptr) int32
+var Sqlite3BlobReopen func(arg0 unsafe.Pointer, arg1 int64) int32
 var Sqlite3BlobClose func(arg0 unsafe.Pointer) int32
 var Sqlite3BlobBytes func(arg0 unsafe.Pointer) int32
 var Sqlite3BlobRead func(arg0 unsafe.Pointer, z unsafe.Pointer, n int32, iOffset int32) int32
@@ -233,7 +233,7 @@ var Sqlite3BlobWrite func(arg0 unsafe.Pointer, z unsafe.Pointer, n int32, iOffse
 var Sqlite3VFSFind func(zVfsName string) unsafe.Pointer
 var Sqlite3VFSRegister func(arg0 unsafe.Pointer, makeDflt int32) int32
 var Sqlite3VFSUnregister func(arg0 unsafe.Pointer) int32
-var Sqlite3MutexAlloc func(arg0 uintptr) unsafe.Pointer
+var Sqlite3MutexAlloc func(arg0 int32) unsafe.Pointer
 var Sqlite3MutexFree func(arg0 unsafe.Pointer)
 var Sqlite3MutexEnter func(arg0 unsafe.Pointer)
 var Sqlite3MutexTry func(arg0 unsafe.Pointer) int32
@@ -243,13 +243,13 @@ var Sqlite3MutexNotheld func(arg0 unsafe.Pointer) int32
 var Sqlite3DBMutex func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3FileControl func(arg0 unsafe.Pointer, zDbName string, op int32, arg1 unsafe.Pointer) int32
 var Sqlite3KeywordCount func() int32
-var Sqlite3KeywordName func(arg0 uintptr, arg1 unsafe.Pointer, arg2 unsafe.Pointer) int32
-var Sqlite3KeywordCheck func(arg0 string, arg1 uintptr) int32
+var Sqlite3KeywordName func(arg0 int32, arg1 unsafe.Pointer, arg2 *int32) int32
+var Sqlite3KeywordCheck func(arg0 string, arg1 int32) int32
 var Sqlite3StrNew func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3StrFinish func(arg0 unsafe.Pointer) string
 var Sqlite3StrFree func(arg0 unsafe.Pointer)
-var Sqlite3ResultStr func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr)
-var Sqlite3StrVappendf func(arg0 unsafe.Pointer, zFormat string, vaList uintptr)
+var Sqlite3ResultStr func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32)
+var Sqlite3StrVappendf func(arg0 unsafe.Pointer, zFormat string, arg1 uintptr)
 var Sqlite3StrAppend func(arg0 unsafe.Pointer, zIn string, n int32)
 var Sqlite3StrAppendall func(arg0 unsafe.Pointer, zIn string)
 var Sqlite3StrAppendchar func(arg0 unsafe.Pointer, n int32, c uintptr)
@@ -258,10 +258,10 @@ var Sqlite3StrTruncate func(arg0 unsafe.Pointer, n int32)
 var Sqlite3StrErrcode func(arg0 unsafe.Pointer) int32
 var Sqlite3StrLength func(arg0 unsafe.Pointer) int32
 var Sqlite3StrValue func(arg0 unsafe.Pointer) string
-var Sqlite3Status func(op int32, pCurrent unsafe.Pointer, pHighwater unsafe.Pointer, resetFlag int32) int32
-var Sqlite3Status64 func(op int32, pCurrent int64, pHighwater int64, resetFlag int32) int32
-var Sqlite3DBStatus func(arg0 unsafe.Pointer, op int32, pCur unsafe.Pointer, pHiwtr unsafe.Pointer, resetFlg int32) int32
-var Sqlite3DBStatus64 func(arg0 unsafe.Pointer, arg1 uintptr, arg2 int64, arg3 int64, arg4 uintptr) int32
+var Sqlite3Status func(op int32, pCurrent *int32, pHighwater *int32, resetFlag int32) int32
+var Sqlite3Status64 func(op int32, pCurrent *int64, pHighwater *int64, resetFlag int32) int32
+var Sqlite3DBStatus func(arg0 unsafe.Pointer, op int32, pCur *int32, pHiwtr *int32, resetFlg int32) int32
+var Sqlite3DBStatus64 func(arg0 unsafe.Pointer, arg1 int32, arg2 *int64, arg3 *int64, arg4 int32) int32
 var Sqlite3StmtStatus func(arg0 unsafe.Pointer, op int32, resetFlg int32) int32
 var Sqlite3BackupInit func(pDest unsafe.Pointer, zDestName string, pSource unsafe.Pointer, zSourceName string) unsafe.Pointer
 var Sqlite3BackupStep func(p unsafe.Pointer, nPage int32) int32
@@ -270,30 +270,30 @@ var Sqlite3BackupRemaining func(p unsafe.Pointer) int32
 var Sqlite3BackupPagecount func(p unsafe.Pointer) int32
 var Sqlite3UnlockNotify func(pBlocked unsafe.Pointer, arg0 unsafe.Pointer, pNotifyArg unsafe.Pointer) int32
 var Sqlite3Stricmp func(arg0 string, arg1 string) int32
-var Sqlite3Strnicmp func(arg0 string, arg1 string, arg2 uintptr) int32
+var Sqlite3Strnicmp func(arg0 string, arg1 string, arg2 int32) int32
 var Sqlite3Strglob func(zGlob string, zStr string) int32
 var Sqlite3Strlike func(zGlob string, zStr string, cEsc uint32) int32
 var Sqlite3WALHook func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3WALAutocheckpoint func(dB unsafe.Pointer, n int32) int32
 var Sqlite3WALCheckpoint func(dB unsafe.Pointer, zDb string) int32
-var Sqlite3WALCheckpointV2 func(dB unsafe.Pointer, zDb string, eMode int32, pnLog unsafe.Pointer, pnCkpt unsafe.Pointer) int32
+var Sqlite3WALCheckpointV2 func(dB unsafe.Pointer, zDb string, eMode int32, pnLog *int32, pnCkpt *int32) int32
 var Sqlite3VtabOnConflict func(arg0 unsafe.Pointer) int32
 var Sqlite3VtabNochange func(arg0 unsafe.Pointer) int32
-var Sqlite3VtabCollation func(arg0 unsafe.Pointer, arg1 uintptr) string
+var Sqlite3VtabCollation func(arg0 unsafe.Pointer, arg1 int32) string
 var Sqlite3VtabDistinct func(arg0 unsafe.Pointer) int32
 var Sqlite3VtabIn func(arg0 unsafe.Pointer, iCons int32, bHandle int32) int32
 var Sqlite3VtabInFirst func(pVal unsafe.Pointer, ppOut unsafe.Pointer) int32
 var Sqlite3VtabInNext func(pVal unsafe.Pointer, ppOut unsafe.Pointer) int32
-var Sqlite3VtabRhsValue func(arg0 unsafe.Pointer, arg1 uintptr, ppVal unsafe.Pointer) int32
+var Sqlite3VtabRhsValue func(arg0 unsafe.Pointer, arg1 int32, ppVal unsafe.Pointer) int32
 var Sqlite3StmtScanstatus func(pStmt unsafe.Pointer, idx int32, iScanStatusOp int32, pOut unsafe.Pointer) int32
 var Sqlite3StmtScanstatusV2 func(pStmt unsafe.Pointer, idx int32, iScanStatusOp int32, flags int32, pOut unsafe.Pointer) int32
 var Sqlite3StmtScanstatusReset func(arg0 unsafe.Pointer)
 var Sqlite3DBCacheflush func(arg0 unsafe.Pointer) int32
 var Sqlite3PreupdateHook func(dB unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer) unsafe.Pointer
-var Sqlite3PreupdateOld func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) int32
+var Sqlite3PreupdateOld func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer) int32
 var Sqlite3PreupdateCount func(arg0 unsafe.Pointer) int32
 var Sqlite3PreupdateDepth func(arg0 unsafe.Pointer) int32
-var Sqlite3PreupdateNew func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) int32
+var Sqlite3PreupdateNew func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer) int32
 var Sqlite3PreupdateBlobwrite func(arg0 unsafe.Pointer) int32
 var Sqlite3SystemErrno func(arg0 unsafe.Pointer) int32
 var Sqlite3SnapshotGet func(dB unsafe.Pointer, zSchema string, ppSnapshot unsafe.Pointer) int32
@@ -301,7 +301,7 @@ var Sqlite3SnapshotOpen func(dB unsafe.Pointer, zSchema string, pSnapshot unsafe
 var Sqlite3SnapshotFree func(arg0 unsafe.Pointer)
 var Sqlite3SnapshotCmp func(p1 unsafe.Pointer, p2 unsafe.Pointer) int32
 var Sqlite3SnapshotRecover func(dB unsafe.Pointer, zDb string) int32
-var Sqlite3Serialize func(dB unsafe.Pointer, zSchema string, piSize int64, mFlags uint32) *byte
+var Sqlite3Serialize func(dB unsafe.Pointer, zSchema string, piSize *int64, mFlags uint32) *byte
 var Sqlite3Deserialize func(dB unsafe.Pointer, zSchema string, pData *byte, szDb int64, szBuf int64, mFlags uintptr) int32
 var Sqlite3CarrayBindV2 func(pStmt unsafe.Pointer, i int32, aData unsafe.Pointer, nData int32, mFlags int32, arg0 unsafe.Pointer, pDel unsafe.Pointer) int32
 var Sqlite3CarrayBind func(pStmt unsafe.Pointer, i int32, aData unsafe.Pointer, nData int32, mFlags int32, arg0 unsafe.Pointer) int32
@@ -314,40 +314,40 @@ var Sqlite3sessionEnable func(pSession unsafe.Pointer, bEnable int32) int32
 var Sqlite3sessionIndirect func(pSession unsafe.Pointer, bIndirect int32) int32
 var Sqlite3sessionAttach func(pSession unsafe.Pointer, zTab string) int32
 var Sqlite3sessionTableFilter func(pSession unsafe.Pointer, arg0 unsafe.Pointer, pCtx unsafe.Pointer)
-var Sqlite3sessionChangeset func(pSession unsafe.Pointer, pnChangeset unsafe.Pointer, ppChangeset unsafe.Pointer) int32
+var Sqlite3sessionChangeset func(pSession unsafe.Pointer, pnChangeset *int32, ppChangeset unsafe.Pointer) int32
 var Sqlite3sessionChangesetSize func(pSession unsafe.Pointer) int64
 var Sqlite3sessionDiff func(pSession unsafe.Pointer, zFromDb string, zTbl string, pzErrMsg unsafe.Pointer) int32
-var Sqlite3sessionPatchset func(pSession unsafe.Pointer, pnPatchset unsafe.Pointer, ppPatchset unsafe.Pointer) int32
+var Sqlite3sessionPatchset func(pSession unsafe.Pointer, pnPatchset *int32, ppPatchset unsafe.Pointer) int32
 var Sqlite3sessionIsempty func(pSession unsafe.Pointer) int32
 var Sqlite3sessionMemoryUsed func(pSession unsafe.Pointer) int64
 var Sqlite3changesetStart func(pp unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer) int32
 var Sqlite3changesetStartV2 func(pp unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, flags int32) int32
 var Sqlite3changesetNext func(pIter unsafe.Pointer) int32
-var Sqlite3changesetOp func(pIter unsafe.Pointer, pzTab unsafe.Pointer, pnCol unsafe.Pointer, pOp unsafe.Pointer, pbIndirect unsafe.Pointer) int32
-var Sqlite3changesetPk func(pIter unsafe.Pointer, pabPK unsafe.Pointer, pnCol unsafe.Pointer) int32
+var Sqlite3changesetOp func(pIter unsafe.Pointer, pzTab unsafe.Pointer, pnCol *int32, pOp *int32, pbIndirect *int32) int32
+var Sqlite3changesetPk func(pIter unsafe.Pointer, pabPK unsafe.Pointer, pnCol *int32) int32
 var Sqlite3changesetOld func(pIter unsafe.Pointer, iVal int32, ppValue unsafe.Pointer) int32
 var Sqlite3changesetNew func(pIter unsafe.Pointer, iVal int32, ppValue unsafe.Pointer) int32
 var Sqlite3changesetConflict func(pIter unsafe.Pointer, iVal int32, ppValue unsafe.Pointer) int32
-var Sqlite3changesetFkConflicts func(pIter unsafe.Pointer, pnOut unsafe.Pointer) int32
+var Sqlite3changesetFkConflicts func(pIter unsafe.Pointer, pnOut *int32) int32
 var Sqlite3changesetFinalize func(pIter unsafe.Pointer) int32
-var Sqlite3changesetInvert func(nIn int32, pIn unsafe.Pointer, pnOut unsafe.Pointer, ppOut unsafe.Pointer) int32
-var Sqlite3changesetConcat func(nA int32, pA unsafe.Pointer, nB int32, pB unsafe.Pointer, pnOut unsafe.Pointer, ppOut unsafe.Pointer) int32
+var Sqlite3changesetInvert func(nIn int32, pIn unsafe.Pointer, pnOut *int32, ppOut unsafe.Pointer) int32
+var Sqlite3changesetConcat func(nA int32, pA unsafe.Pointer, nB int32, pB unsafe.Pointer, pnOut *int32, ppOut unsafe.Pointer) int32
 var Sqlite3changegroupNew func(pp unsafe.Pointer) int32
 var Sqlite3changegroupSchema func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, zDb string) int32
 var Sqlite3changegroupAdd func(arg0 unsafe.Pointer, nData int32, pData unsafe.Pointer) int32
 var Sqlite3changegroupAddChange func(arg0 unsafe.Pointer, arg1 unsafe.Pointer) int32
-var Sqlite3changegroupOutput func(arg0 unsafe.Pointer, pnData unsafe.Pointer, ppData unsafe.Pointer) int32
+var Sqlite3changegroupOutput func(arg0 unsafe.Pointer, pnData *int32, ppData unsafe.Pointer) int32
 var Sqlite3changegroupDelete func(arg0 unsafe.Pointer)
 var Sqlite3changesetApply func(dB unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, pCtx unsafe.Pointer) int32
-var Sqlite3changesetApplyV2 func(dB unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase unsafe.Pointer, flags int32) int32
-var Sqlite3changesetApplyV3 func(dB unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase unsafe.Pointer, flags int32) int32
+var Sqlite3changesetApplyV2 func(dB unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase *int32, flags int32) int32
+var Sqlite3changesetApplyV3 func(dB unsafe.Pointer, nChangeset int32, pChangeset unsafe.Pointer, arg0 unsafe.Pointer, arg1 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase *int32, flags int32) int32
 var Sqlite3rebaserCreate func(ppNew unsafe.Pointer) int32
 var Sqlite3rebaserConfigure func(arg0 unsafe.Pointer, nRebase int32, pRebase unsafe.Pointer) int32
-var Sqlite3rebaserRebase func(arg0 unsafe.Pointer, nIn int32, pIn unsafe.Pointer, pnOut unsafe.Pointer, ppOut unsafe.Pointer) int32
+var Sqlite3rebaserRebase func(arg0 unsafe.Pointer, nIn int32, pIn unsafe.Pointer, pnOut *int32, ppOut unsafe.Pointer) int32
 var Sqlite3rebaserDelete func(p unsafe.Pointer)
 var Sqlite3changesetApplyStrm func(dB unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer, pCtx unsafe.Pointer) int32
-var Sqlite3changesetApplyV2Strm func(dB unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase unsafe.Pointer, flags int32) int32
-var Sqlite3changesetApplyV3Strm func(dB unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase unsafe.Pointer, flags int32) int32
+var Sqlite3changesetApplyV2Strm func(dB unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase *int32, flags int32) int32
+var Sqlite3changesetApplyV3Strm func(dB unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, arg2 unsafe.Pointer, pCtx unsafe.Pointer, ppRebase unsafe.Pointer, pnRebase *int32, flags int32) int32
 var Sqlite3changesetConcatStrm func(arg0 unsafe.Pointer, pInA unsafe.Pointer, arg1 unsafe.Pointer, pInB unsafe.Pointer, arg2 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3changesetInvertStrm func(arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3changesetStartStrm func(pp unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer) int32
@@ -358,11 +358,11 @@ var Sqlite3changegroupAddStrm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pIn
 var Sqlite3changegroupOutputStrm func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3rebaserRebaseStrm func(pRebaser unsafe.Pointer, arg0 unsafe.Pointer, pIn unsafe.Pointer, arg1 unsafe.Pointer, pOut unsafe.Pointer) int32
 var Sqlite3sessionConfig func(op int32, pArg unsafe.Pointer) int32
-var Sqlite3changegroupConfig func(arg0 unsafe.Pointer, arg1 uintptr, pArg unsafe.Pointer) int32
+var Sqlite3changegroupConfig func(arg0 unsafe.Pointer, arg1 int32, pArg unsafe.Pointer) int32
 var Sqlite3changegroupChangeBegin func(arg0 unsafe.Pointer, eOp int32, zTab string, bIndirect int32, pzErr unsafe.Pointer) int32
 var Sqlite3changegroupChangeInt64 func(arg0 unsafe.Pointer, bNew int32, iCol int32, iVal int64) int32
-var Sqlite3changegroupChangeNull func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) int32
-var Sqlite3changegroupChangeDouble func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, arg3 float64) int32
-var Sqlite3changegroupChangeText func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal string, nVal int32) int32
-var Sqlite3changegroupChangeBlob func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr, pVal unsafe.Pointer, nVal int32) int32
+var Sqlite3changegroupChangeNull func(arg0 unsafe.Pointer, arg1 int32, arg2 int32) int32
+var Sqlite3changegroupChangeDouble func(arg0 unsafe.Pointer, arg1 int32, arg2 int32, arg3 float64) int32
+var Sqlite3changegroupChangeText func(arg0 unsafe.Pointer, arg1 int32, arg2 int32, pVal string, nVal int32) int32
+var Sqlite3changegroupChangeBlob func(arg0 unsafe.Pointer, arg1 int32, arg2 int32, pVal unsafe.Pointer, nVal int32) int32
 var Sqlite3changegroupChangeFinish func(arg0 unsafe.Pointer, bDiscard int32, pzErr unsafe.Pointer) int32

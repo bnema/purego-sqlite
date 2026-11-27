@@ -10,10 +10,11 @@ import (
 // shared library, which is essential because optional SQLite APIs (e.g.
 // sqlite3_normalized_sql, sqlite3_snapshot_*) vary across builds and versions.
 func tryRegisterLibFunc(fptr any, handle uintptr, name string) {
-	if _, err := purego.Dlsym(handle, name); err != nil {
+	sym, err := purego.Dlsym(handle, name)
+	if err != nil {
 		return // symbol not available in this build
 	}
-	purego.RegisterLibFunc(fptr, handle, name)
+	purego.RegisterFunc(fptr, sym)
 }
 
 // Register loads all SQLite C API symbols from the shared library handle.

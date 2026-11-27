@@ -134,7 +134,7 @@ func (r *Rows) ColumnDeclTypes() ([]string, error) {
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	types := make([]string, ncols)
 	for i := 0; i < ncols; i++ {
-		types[i] = capi.Sqlite3ColumnDecltype(stmtPtr, uintptr(i))
+		types[i] = capi.Sqlite3ColumnDecltype(stmtPtr, int32(i))
 	}
 	return types, nil
 }

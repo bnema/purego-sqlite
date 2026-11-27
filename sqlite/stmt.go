@@ -82,17 +82,17 @@ func (s *Stmt) bind(args []any) error {
 	capi.Sqlite3ClearBindings(s.ptr)
 
 	for i, arg := range args {
-		idx := uintptr(i + 1) // SQLite bind indices are 1-based
+		idx := int32(i + 1) // SQLite bind indices are 1-based
 		var rc int32
 		switch v := arg.(type) {
 		case nil:
 			rc = capi.Sqlite3BindNull(s.ptr, idx)
 		case int:
-			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, int64(v))
 		case int32:
-			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, int64(v))
 		case int64:
-			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(v))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, v)
 		case float64:
 			rc = capi.Sqlite3BindDouble(s.ptr, idx, v)
 		case float32:
@@ -102,9 +102,9 @@ func (s *Stmt) bind(args []any) error {
 			if v {
 				n = 1
 			}
-			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(n))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, n)
 		case string:
-			rc = capi.Sqlite3BindText(s.ptr, idx, v, uintptr(len(v)), sqliteTransient())
+			rc = capi.Sqlite3BindText(s.ptr, idx, v, int32(len(v)), sqliteTransient())
 		case []byte:
 			if len(v) == 0 {
 				rc = capi.Sqlite3BindZeroblob(s.ptr, idx, 0)
