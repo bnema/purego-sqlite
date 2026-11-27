@@ -281,3 +281,31 @@ var reexport = emit.Reexport{
 		},
 	},
 }
+
+// wrappers generates safe Go wrappers for classified bindings.
+var wrappers = emit.Wrappers{
+	PackageName:    "sqlite",
+	CAPIImportPath: "bnema.dev/purego-sqlite/internal/capi",
+	FuncsPath:      "sqlite/funcs_gen.go",
+	Receivers: []emit.WrapperReceiver{
+		{GoType: "Conn", Var: "db", Path: "sqlite/conn_gen.go"},
+		{GoType: "Stmt", Var: "s", Path: "sqlite/stmt_gen.go"},
+	},
+	PublicTypes: map[string]string{
+		"int":                    "int",
+		"long long int":          "int64",
+		"unsigned long long int": "uint64",
+		"double":                 "float64",
+	},
+	SuccessCode: "SQLITE_OK",
+	Helpers: emit.WrapperHelpers{
+		Handle:       "handle",
+		LastError:    "lastError",
+		StaticError:  "staticError",
+		Load:         "loadLibrary",
+		NotAvailable: "notAvailable",
+		Int32:        "int32Arg",
+		Clamp:        "clampInt32",
+		RangeError:   "argRangeError",
+	},
+}

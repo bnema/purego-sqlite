@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"unsafe"
@@ -21,7 +20,7 @@ type Stmt struct {
 	numInput int
 }
 
-var errStmtClosed = errors.New("sqlite3: statement is closed")
+var errStmtClosed = &Error{Code: SQLITE_MISUSE, Msg: "statement is closed"}
 
 // Exec executes the prepared statement with the given arguments.
 func (s *Stmt) Exec(args ...any) (*Result, error) {

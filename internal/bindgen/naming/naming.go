@@ -44,3 +44,22 @@ func LowerFirst(s string) string {
 	r[0] = unicode.ToLower(r[0])
 	return string(r)
 }
+
+// LowerCamel converts a C identifier to lowerCamelCase: the first
+// underscore-separated token keeps its spelling with a lower-case first rune,
+// later tokens are title-cased. Initialisms are not expanded, so "id" stays
+// "id" rather than becoming "iD".
+func LowerCamel(name string) string {
+	var b strings.Builder
+	for i, token := range strings.Split(name, "_") {
+		if token == "" {
+			continue
+		}
+		if i == 0 || b.Len() == 0 {
+			b.WriteString(LowerFirst(token))
+			continue
+		}
+		b.WriteString(Title(token, nil))
+	}
+	return b.String()
+}

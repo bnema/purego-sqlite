@@ -25,8 +25,9 @@ var (
 	initErr  error
 )
 
-// Open opens a SQLite database at the given path, or an in-memory database for ":memory:".
-func Open(dsn string) (*Conn, error) {
+// loadLibrary loads SQLite and registers its symbols once, returning the cached
+// result on later calls.
+func loadLibrary() error {
 	initOnce.Do(func() {
 		handle, err := loader.Open()
 		if err != nil {
@@ -36,8 +37,13 @@ func Open(dsn string) (*Conn, error) {
 		capi.Register(handle)
 		initErr = validateRequiredSymbols()
 	})
-	if initErr != nil {
-		return nil, initErr
+	return initErr
+}
+
+// Open opens a SQLite database at the given path, or an in-memory database for ":memory:".
+func Open(dsn string) (*Conn, error) {
+	if err := loadLibrary(); err != nil {
+		return nil, err
 	}
 	db := &Conn{}
 	// Use sqlite3_open rather than sqlite3_open_v2 because purego maps Go

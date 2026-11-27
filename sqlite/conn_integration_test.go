@@ -137,9 +137,11 @@ func TestEmptyAndClosedStatements(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, stmt.Close())
 	_, err = stmt.Exec()
-	require.EqualError(t, err, "sqlite3: statement is closed")
+	require.ErrorIs(t, err, sqlite.ErrMisuse)
+	require.EqualError(t, err, "sqlite3: statement is closed (21)")
 	_, err = stmt.Query(1)
-	require.EqualError(t, err, "sqlite3: statement is closed")
+	require.ErrorIs(t, err, sqlite.ErrMisuse)
+	require.EqualError(t, err, "sqlite3: statement is closed (21)")
 }
 
 func TestReturningUnderLock(t *testing.T) {

@@ -7,23 +7,32 @@ import (
 )
 
 // Report renders a tab-separated coverage report sorted by C name. The first
-// line summarizes status counts; the second is the column header.
-func Report(bindings []Binding) string {
+// line summarizes status counts; the second is the column header. pending maps
+// safe bindings that have no generated wrapper to the reason, which is shown
+// in the reason column with wrapper=no.
+func Report(bindings []Binding, pending map[string]string) string {
 	sorted := append([]Binding(nil), bindings...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Func.CName < sorted[j].Func.CName })
 	counts := make(map[Status]int)
+	wrapped := 0
 	for _, b := range sorted {
 		counts[b.Status]++
+		if _, ok := pending[b.Func.CName]; b.Status == Safe && !ok {
+			wrapped++
+		}
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "# safe=%d raw=%d skipped=%d total=%d\n", counts[Safe], counts[Raw], counts[Skipped], len(sorted))
-	sb.WriteString("c_name\tstatus\tgo_symbol\treason\n")
+	fmt.Fprintf(&sb, "# safe=%d raw=%d skipped=%d total=%d wrapped=%d\n", counts[Safe], counts[Raw], counts[Skipped], len(sorted), wrapped)
+	sb.WriteString("c_name\tstatus\tgo_symbol\twrapper\treason\n")
 	for _, b := range sorted {
-		symbol := ""
+		symbol, wrapper, reason := "", "", b.Reason
 		if b.Status == Safe {
-			symbol = b.Symbol()
+			symbol, wrapper = b.Symbol(), "yes"
+			if why, ok := pending[b.Func.CName]; ok {
+				wrapper, reason = "no", why
+			}
 		}
-		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\n", b.Func.CName, b.Status, symbol, tsvField(b.Reason))
+		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\t%s\n", b.Func.CName, b.Status, symbol, wrapper, tsvField(reason))
 	}
 	return sb.String()
 }

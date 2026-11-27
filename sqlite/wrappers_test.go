@@ -1,0 +1,72 @@
+package sqlite
+
+import (
+	"math"
+	"testing"
+	"unsafe"
+
+	"bnema.dev/purego-sqlite/internal/capi"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// stub replaces a capi function variable for the duration of a test.
+func stub[F any](t *testing.T, target *F, fn F) {
+	t.Helper()
+	saved := *target
+	*target = fn
+	t.Cleanup(func() { *target = saved })
+}
+
+func fakeConn() *Conn {
+	var sentinel byte
+	return &Conn{ptr: unsafe.Pointer(&sentinel)}
+}
+
+func TestWrapperNotAvailable(t *testing.T) {
+	var nilTimeout func(unsafe.Pointer, int32) int32
+	stub(t, &capi.Sqlite3BusyTimeout, nilTimeout)
+	var nilChanges func(unsafe.Pointer) int32
+	stub(t, &capi.Sqlite3Changes, nilChanges)
+
+	db := fakeConn()
+	err := db.BusyTimeout(100)
+	require.ErrorIs(t, err, ErrNotAvailable)
+	assert.EqualError(t, err, "sqlite: function not available in the loaded library: sqlite3_busy_timeout")
+	assert.PanicsWithError(t, "sqlite: function not available in the loaded library: sqlite3_changes", func() { db.Changes() })
+}
+
+func TestWrapperClosedReceiver(t *testing.T) {
+	stub(t, &capi.Sqlite3Changes, func(unsafe.Pointer) int32 { panic("called with a closed handle") })
+	stub(t, &capi.Sqlite3BusyTimeout, func(unsafe.Pointer, int32) int32 { panic("called with a closed handle") })
+	stub(t, &capi.Sqlite3ColumnCount, func(unsafe.Pointer) int32 { panic("called with a closed handle") })
+
+	for _, db := range []*Conn{nil, {}} {
+		assert.Zero(t, db.Changes())
+		assert.ErrorIs(t, db.BusyTimeout(1), ErrMisuse)
+	}
+	for _, s := range []*Stmt{nil, {}, {ptr: fakeConn().ptr, db: &Conn{}}} {
+		assert.Zero(t, s.ColumnCount())
+		assert.ErrorIs(t, s.BindNull(1), ErrMisuse)
+	}
+}
+
+func TestWrapperConversions(t *testing.T) {
+	var gotMS int32
+	stub(t, &capi.Sqlite3BusyTimeout, func(_ unsafe.Pointer, ms int32) int32 { gotMS = ms; return SQLITE_OK })
+	var gotCol int32
+	stub(t, &capi.Sqlite3ColumnInt, func(_ unsafe.Pointer, col int32) int32 { gotCol = col; return 7 })
+	stub(t, &capi.Sqlite3GetAutocommit, func(unsafe.Pointer) int32 { return 1 })
+
+	db := fakeConn()
+	require.NoError(t, db.BusyTimeout(250))
+	assert.EqualValues(t, 250, gotMS)
+	err := db.BusyTimeout(math.MaxInt32 + 1)
+	require.ErrorIs(t, err, ErrRange)
+	assert.EqualError(t, err, "sqlite3: argument ms out of range (25)")
+	assert.True(t, db.GetAutocommit())
+
+	s := &Stmt{db: db, ptr: db.ptr}
+	assert.Equal(t, 7, s.ColumnInt(math.MaxInt64))
+	assert.EqualValues(t, math.MaxInt32, gotCol, "out-of-range value arguments saturate")
+}

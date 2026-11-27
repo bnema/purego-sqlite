@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"errors"
 	"fmt"
 	"unsafe"
 
@@ -43,17 +44,35 @@ func (e *Error) Is(target error) bool {
 	return e.Code == t.Code
 }
 
-// newError builds an Error for the primary result code rc. With a non-nil
+// ErrNotAvailable reports that the loaded SQLite library lacks an optional
+// function. Errors wrapping it name the missing C symbol.
+var ErrNotAvailable = errors.New("sqlite: function not available in the loaded library")
+
+func notAvailable(symbol string) error {
+	return fmt.Errorf("%w: %s", ErrNotAvailable, symbol)
+}
+
+// staticError builds an Error for rc without a connection.
+func staticError(rc int32) error {
+	return newError(nil, rc)
+}
+
+// newError builds an Error for the result code rc, which is extended when
+// Conn.ExtendedResultCodes is enabled. With a non-nil
 // connection it reads the message and extended code of the most recent
 // failure on that connection; otherwise it uses the static description of rc.
 // An extended code whose primary part differs from rc belongs to another
 // failure and is dropped.
 func newError(db unsafe.Pointer, rc int32) *Error {
 	if db == nil {
-		return &Error{Code: int(rc), Msg: capi.Sqlite3Errstr(rc)}
+		err := &Error{Code: int(rc & 0xff), Msg: capi.Sqlite3Errstr(rc)}
+		if rc > 0xff {
+			err.ExtendedCode = int(rc)
+		}
+		return err
 	}
-	err := &Error{Code: int(rc), Msg: capi.Sqlite3Errmsg(db)}
-	if ext := capi.Sqlite3ExtendedErrcode(db); ext&0xff == rc {
+	err := &Error{Code: int(rc & 0xff), Msg: capi.Sqlite3Errmsg(db)}
+	if ext := capi.Sqlite3ExtendedErrcode(db); ext&0xff == rc&0xff {
 		err.ExtendedCode = int(ext)
 	}
 	return err

@@ -69,16 +69,16 @@ func TestCoverageRatchet(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-	if len(lines) < 2 || !strings.HasPrefix(lines[0], "# safe=") || lines[1] != "c_name\tstatus\tgo_symbol\treason" {
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "# safe=") || lines[1] != "c_name\tstatus\tgo_symbol\twrapper\treason" {
 		t.Fatalf("malformed coverage report header: %q", lines[:min(2, len(lines))])
 	}
 	unclassified := 0
 	for _, line := range lines[2:] {
 		fields := strings.Split(line, "\t")
-		if len(fields) != 4 {
+		if len(fields) != 5 {
 			t.Fatalf("malformed coverage row %q", line)
 		}
-		if classify.Unclassified(fields[3]) {
+		if classify.Unclassified(fields[4]) {
 			unclassified++
 		}
 	}

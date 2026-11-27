@@ -221,12 +221,14 @@ func TestReport(t *testing.T) {
 		{Func: cmodel.Function{CName: "foo_a"}, Status: Safe, Receiver: &Handle{GoType: "DB"}, GoName: "A"},
 		{Func: cmodel.Function{CName: "foo_c"}, Status: Skipped, Reason: "hand-written"},
 	}
-	want := "# safe=1 raw=1 skipped=1 total=3\n" +
-		"c_name\tstatus\tgo_symbol\treason\n" +
-		"foo_a\tsafe\tDB.A\t\n" +
-		"foo_b\traw\t\tambiguous-int-return\n" +
-		"foo_c\tskipped\t\thand-written\n"
-	if got := Report(bindings); got != want {
+	bindings = append(bindings, Binding{Func: cmodel.Function{CName: "foo_d"}, Status: Safe, GoName: "D"})
+	want := "# safe=2 raw=1 skipped=1 total=4 wrapped=1\n" +
+		"c_name\tstatus\tgo_symbol\twrapper\treason\n" +
+		"foo_a\tsafe\tDB.A\tyes\t\n" +
+		"foo_b\traw\t\t\tambiguous-int-return\n" +
+		"foo_c\tskipped\t\t\thand-written\n" +
+		"foo_d\tsafe\tD\tno\tpending-marshal:strIn\n"
+	if got := Report(bindings, map[string]string{"foo_d": "pending-marshal:strIn"}); got != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 	for reason, want := range map[string]bool{"ambiguous-ownership": true, "unclaimed-param:1:void*": true, "callback": false, "utf16": false} {
