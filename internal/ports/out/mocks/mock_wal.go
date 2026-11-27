@@ -16,10 +16,19 @@ func NewMockWal(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockWal {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockWal{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -62,7 +71,7 @@ type MockWal_Sqlite3WALAutocheckpoint_Call struct {
 // Sqlite3WALAutocheckpoint is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - n int32
-func (_e *MockWal_Expecter) Sqlite3WALAutocheckpoint(dB interface{}, n interface{}) *MockWal_Sqlite3WALAutocheckpoint_Call {
+func (_e *MockWal_Expecter) Sqlite3WALAutocheckpoint(dB any, n any) *MockWal_Sqlite3WALAutocheckpoint_Call {
 	return &MockWal_Sqlite3WALAutocheckpoint_Call{Call: _e.mock.On("Sqlite3WALAutocheckpoint", dB, n)}
 }
 
@@ -119,7 +128,7 @@ type MockWal_Sqlite3WALCheckpoint_Call struct {
 // Sqlite3WALCheckpoint is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - zDb string
-func (_e *MockWal_Expecter) Sqlite3WALCheckpoint(dB interface{}, zDb interface{}) *MockWal_Sqlite3WALCheckpoint_Call {
+func (_e *MockWal_Expecter) Sqlite3WALCheckpoint(dB any, zDb any) *MockWal_Sqlite3WALCheckpoint_Call {
 	return &MockWal_Sqlite3WALCheckpoint_Call{Call: _e.mock.On("Sqlite3WALCheckpoint", dB, zDb)}
 }
 
@@ -179,7 +188,7 @@ type MockWal_Sqlite3WALCheckpointV2_Call struct {
 //   - eMode int32
 //   - pnLog unsafe.Pointer
 //   - pnCkpt unsafe.Pointer
-func (_e *MockWal_Expecter) Sqlite3WALCheckpointV2(dB interface{}, zDb interface{}, eMode interface{}, pnLog interface{}, pnCkpt interface{}) *MockWal_Sqlite3WALCheckpointV2_Call {
+func (_e *MockWal_Expecter) Sqlite3WALCheckpointV2(dB any, zDb any, eMode any, pnLog any, pnCkpt any) *MockWal_Sqlite3WALCheckpointV2_Call {
 	return &MockWal_Sqlite3WALCheckpointV2_Call{Call: _e.mock.On("Sqlite3WALCheckpointV2", dB, zDb, eMode, pnLog, pnCkpt)}
 }
 
@@ -238,7 +247,9 @@ func (_mock *MockWal) Sqlite3WALHook(arg0 unsafe.Pointer, arg1 unsafe.Pointer, a
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -252,7 +263,7 @@ type MockWal_Sqlite3WALHook_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockWal_Expecter) Sqlite3WALHook(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockWal_Sqlite3WALHook_Call {
+func (_e *MockWal_Expecter) Sqlite3WALHook(arg0 any, arg1 any, arg2 any) *MockWal_Sqlite3WALHook_Call {
 	return &MockWal_Sqlite3WALHook_Call{Call: _e.mock.On("Sqlite3WALHook", arg0, arg1, arg2)}
 }
 

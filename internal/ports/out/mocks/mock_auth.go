@@ -16,10 +16,19 @@ func NewMockAuth(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockAuth {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockAuth{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -63,7 +72,7 @@ type MockAuth_Sqlite3SetAuthorizer_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pUserData unsafe.Pointer
-func (_e *MockAuth_Expecter) Sqlite3SetAuthorizer(arg0 interface{}, arg1 interface{}, pUserData interface{}) *MockAuth_Sqlite3SetAuthorizer_Call {
+func (_e *MockAuth_Expecter) Sqlite3SetAuthorizer(arg0 any, arg1 any, pUserData any) *MockAuth_Sqlite3SetAuthorizer_Call {
 	return &MockAuth_Sqlite3SetAuthorizer_Call{Call: _e.mock.On("Sqlite3SetAuthorizer", arg0, arg1, pUserData)}
 }
 

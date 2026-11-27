@@ -16,10 +16,19 @@ func NewMockValue(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockValue {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockValue{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -49,7 +58,9 @@ func (_mock *MockValue) Sqlite3ValueBlob(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -61,7 +72,7 @@ type MockValue_Sqlite3ValueBlob_Call struct {
 
 // Sqlite3ValueBlob is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueBlob(arg0 interface{}) *MockValue_Sqlite3ValueBlob_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueBlob(arg0 any) *MockValue_Sqlite3ValueBlob_Call {
 	return &MockValue_Sqlite3ValueBlob_Call{Call: _e.mock.On("Sqlite3ValueBlob", arg0)}
 }
 
@@ -112,7 +123,7 @@ type MockValue_Sqlite3ValueBytes_Call struct {
 
 // Sqlite3ValueBytes is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueBytes(arg0 interface{}) *MockValue_Sqlite3ValueBytes_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueBytes(arg0 any) *MockValue_Sqlite3ValueBytes_Call {
 	return &MockValue_Sqlite3ValueBytes_Call{Call: _e.mock.On("Sqlite3ValueBytes", arg0)}
 }
 
@@ -163,7 +174,7 @@ type MockValue_Sqlite3ValueBytes16_Call struct {
 
 // Sqlite3ValueBytes16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueBytes16(arg0 interface{}) *MockValue_Sqlite3ValueBytes16_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueBytes16(arg0 any) *MockValue_Sqlite3ValueBytes16_Call {
 	return &MockValue_Sqlite3ValueBytes16_Call{Call: _e.mock.On("Sqlite3ValueBytes16", arg0)}
 }
 
@@ -214,7 +225,7 @@ type MockValue_Sqlite3ValueDouble_Call struct {
 
 // Sqlite3ValueDouble is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueDouble(arg0 interface{}) *MockValue_Sqlite3ValueDouble_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueDouble(arg0 any) *MockValue_Sqlite3ValueDouble_Call {
 	return &MockValue_Sqlite3ValueDouble_Call{Call: _e.mock.On("Sqlite3ValueDouble", arg0)}
 }
 
@@ -253,7 +264,9 @@ func (_mock *MockValue) Sqlite3ValueDup(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -265,7 +278,7 @@ type MockValue_Sqlite3ValueDup_Call struct {
 
 // Sqlite3ValueDup is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueDup(arg0 interface{}) *MockValue_Sqlite3ValueDup_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueDup(arg0 any) *MockValue_Sqlite3ValueDup_Call {
 	return &MockValue_Sqlite3ValueDup_Call{Call: _e.mock.On("Sqlite3ValueDup", arg0)}
 }
 
@@ -316,7 +329,7 @@ type MockValue_Sqlite3ValueEncoding_Call struct {
 
 // Sqlite3ValueEncoding is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueEncoding(arg0 interface{}) *MockValue_Sqlite3ValueEncoding_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueEncoding(arg0 any) *MockValue_Sqlite3ValueEncoding_Call {
 	return &MockValue_Sqlite3ValueEncoding_Call{Call: _e.mock.On("Sqlite3ValueEncoding", arg0)}
 }
 
@@ -356,7 +369,7 @@ type MockValue_Sqlite3ValueFree_Call struct {
 
 // Sqlite3ValueFree is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueFree(arg0 interface{}) *MockValue_Sqlite3ValueFree_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueFree(arg0 any) *MockValue_Sqlite3ValueFree_Call {
 	return &MockValue_Sqlite3ValueFree_Call{Call: _e.mock.On("Sqlite3ValueFree", arg0)}
 }
 
@@ -407,7 +420,7 @@ type MockValue_Sqlite3ValueFrombind_Call struct {
 
 // Sqlite3ValueFrombind is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueFrombind(arg0 interface{}) *MockValue_Sqlite3ValueFrombind_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueFrombind(arg0 any) *MockValue_Sqlite3ValueFrombind_Call {
 	return &MockValue_Sqlite3ValueFrombind_Call{Call: _e.mock.On("Sqlite3ValueFrombind", arg0)}
 }
 
@@ -458,7 +471,7 @@ type MockValue_Sqlite3ValueInt_Call struct {
 
 // Sqlite3ValueInt is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueInt(arg0 interface{}) *MockValue_Sqlite3ValueInt_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueInt(arg0 any) *MockValue_Sqlite3ValueInt_Call {
 	return &MockValue_Sqlite3ValueInt_Call{Call: _e.mock.On("Sqlite3ValueInt", arg0)}
 }
 
@@ -509,7 +522,7 @@ type MockValue_Sqlite3ValueInt64_Call struct {
 
 // Sqlite3ValueInt64 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueInt64(arg0 interface{}) *MockValue_Sqlite3ValueInt64_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueInt64(arg0 any) *MockValue_Sqlite3ValueInt64_Call {
 	return &MockValue_Sqlite3ValueInt64_Call{Call: _e.mock.On("Sqlite3ValueInt64", arg0)}
 }
 
@@ -560,7 +573,7 @@ type MockValue_Sqlite3ValueNochange_Call struct {
 
 // Sqlite3ValueNochange is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueNochange(arg0 interface{}) *MockValue_Sqlite3ValueNochange_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueNochange(arg0 any) *MockValue_Sqlite3ValueNochange_Call {
 	return &MockValue_Sqlite3ValueNochange_Call{Call: _e.mock.On("Sqlite3ValueNochange", arg0)}
 }
 
@@ -611,7 +624,7 @@ type MockValue_Sqlite3ValueNumericType_Call struct {
 
 // Sqlite3ValueNumericType is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueNumericType(arg0 interface{}) *MockValue_Sqlite3ValueNumericType_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueNumericType(arg0 any) *MockValue_Sqlite3ValueNumericType_Call {
 	return &MockValue_Sqlite3ValueNumericType_Call{Call: _e.mock.On("Sqlite3ValueNumericType", arg0)}
 }
 
@@ -650,7 +663,9 @@ func (_mock *MockValue) Sqlite3ValuePointer(arg0 unsafe.Pointer, arg1 string) un
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, string) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -663,7 +678,7 @@ type MockValue_Sqlite3ValuePointer_Call struct {
 // Sqlite3ValuePointer is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 string
-func (_e *MockValue_Expecter) Sqlite3ValuePointer(arg0 interface{}, arg1 interface{}) *MockValue_Sqlite3ValuePointer_Call {
+func (_e *MockValue_Expecter) Sqlite3ValuePointer(arg0 any, arg1 any) *MockValue_Sqlite3ValuePointer_Call {
 	return &MockValue_Sqlite3ValuePointer_Call{Call: _e.mock.On("Sqlite3ValuePointer", arg0, arg1)}
 }
 
@@ -719,7 +734,7 @@ type MockValue_Sqlite3ValueSubtype_Call struct {
 
 // Sqlite3ValueSubtype is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueSubtype(arg0 interface{}) *MockValue_Sqlite3ValueSubtype_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueSubtype(arg0 any) *MockValue_Sqlite3ValueSubtype_Call {
 	return &MockValue_Sqlite3ValueSubtype_Call{Call: _e.mock.On("Sqlite3ValueSubtype", arg0)}
 }
 
@@ -772,7 +787,7 @@ type MockValue_Sqlite3ValueText_Call struct {
 
 // Sqlite3ValueText is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueText(arg0 interface{}) *MockValue_Sqlite3ValueText_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueText(arg0 any) *MockValue_Sqlite3ValueText_Call {
 	return &MockValue_Sqlite3ValueText_Call{Call: _e.mock.On("Sqlite3ValueText", arg0)}
 }
 
@@ -811,7 +826,9 @@ func (_mock *MockValue) Sqlite3ValueText16(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -823,7 +840,7 @@ type MockValue_Sqlite3ValueText16_Call struct {
 
 // Sqlite3ValueText16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueText16(arg0 interface{}) *MockValue_Sqlite3ValueText16_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueText16(arg0 any) *MockValue_Sqlite3ValueText16_Call {
 	return &MockValue_Sqlite3ValueText16_Call{Call: _e.mock.On("Sqlite3ValueText16", arg0)}
 }
 
@@ -862,7 +879,9 @@ func (_mock *MockValue) Sqlite3ValueText16be(arg0 unsafe.Pointer) unsafe.Pointer
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -874,7 +893,7 @@ type MockValue_Sqlite3ValueText16be_Call struct {
 
 // Sqlite3ValueText16be is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueText16be(arg0 interface{}) *MockValue_Sqlite3ValueText16be_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueText16be(arg0 any) *MockValue_Sqlite3ValueText16be_Call {
 	return &MockValue_Sqlite3ValueText16be_Call{Call: _e.mock.On("Sqlite3ValueText16be", arg0)}
 }
 
@@ -913,7 +932,9 @@ func (_mock *MockValue) Sqlite3ValueText16le(arg0 unsafe.Pointer) unsafe.Pointer
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -925,7 +946,7 @@ type MockValue_Sqlite3ValueText16le_Call struct {
 
 // Sqlite3ValueText16le is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueText16le(arg0 interface{}) *MockValue_Sqlite3ValueText16le_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueText16le(arg0 any) *MockValue_Sqlite3ValueText16le_Call {
 	return &MockValue_Sqlite3ValueText16le_Call{Call: _e.mock.On("Sqlite3ValueText16le", arg0)}
 }
 
@@ -976,7 +997,7 @@ type MockValue_Sqlite3ValueType_Call struct {
 
 // Sqlite3ValueType is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockValue_Expecter) Sqlite3ValueType(arg0 interface{}) *MockValue_Sqlite3ValueType_Call {
+func (_e *MockValue_Expecter) Sqlite3ValueType(arg0 any) *MockValue_Sqlite3ValueType_Call {
 	return &MockValue_Sqlite3ValueType_Call{Call: _e.mock.On("Sqlite3ValueType", arg0)}
 }
 

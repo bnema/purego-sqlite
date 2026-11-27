@@ -16,10 +16,19 @@ func NewMockVFS(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockVFS {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockVFS{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -49,7 +58,9 @@ func (_mock *MockVFS) Sqlite3VFSFind(zVfsName string) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(string) unsafe.Pointer); ok {
 		r0 = returnFunc(zVfsName)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -61,7 +72,7 @@ type MockVFS_Sqlite3VFSFind_Call struct {
 
 // Sqlite3VFSFind is a helper method to define mock.On call
 //   - zVfsName string
-func (_e *MockVFS_Expecter) Sqlite3VFSFind(zVfsName interface{}) *MockVFS_Sqlite3VFSFind_Call {
+func (_e *MockVFS_Expecter) Sqlite3VFSFind(zVfsName any) *MockVFS_Sqlite3VFSFind_Call {
 	return &MockVFS_Sqlite3VFSFind_Call{Call: _e.mock.On("Sqlite3VFSFind", zVfsName)}
 }
 
@@ -113,7 +124,7 @@ type MockVFS_Sqlite3VFSRegister_Call struct {
 // Sqlite3VFSRegister is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - makeDflt int32
-func (_e *MockVFS_Expecter) Sqlite3VFSRegister(arg0 interface{}, makeDflt interface{}) *MockVFS_Sqlite3VFSRegister_Call {
+func (_e *MockVFS_Expecter) Sqlite3VFSRegister(arg0 any, makeDflt any) *MockVFS_Sqlite3VFSRegister_Call {
 	return &MockVFS_Sqlite3VFSRegister_Call{Call: _e.mock.On("Sqlite3VFSRegister", arg0, makeDflt)}
 }
 
@@ -169,7 +180,7 @@ type MockVFS_Sqlite3VFSUnregister_Call struct {
 
 // Sqlite3VFSUnregister is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockVFS_Expecter) Sqlite3VFSUnregister(arg0 interface{}) *MockVFS_Sqlite3VFSUnregister_Call {
+func (_e *MockVFS_Expecter) Sqlite3VFSUnregister(arg0 any) *MockVFS_Sqlite3VFSUnregister_Call {
 	return &MockVFS_Sqlite3VFSUnregister_Call{Call: _e.mock.On("Sqlite3VFSUnregister", arg0)}
 }
 

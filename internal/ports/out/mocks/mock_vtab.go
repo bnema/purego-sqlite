@@ -16,10 +16,19 @@ func NewMockVtab(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockVtab {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockVtab{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -62,7 +71,7 @@ type MockVtab_Sqlite3DeclareVtab_Call struct {
 // Sqlite3DeclareVtab is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - zSQL string
-func (_e *MockVtab_Expecter) Sqlite3DeclareVtab(arg0 interface{}, zSQL interface{}) *MockVtab_Sqlite3DeclareVtab_Call {
+func (_e *MockVtab_Expecter) Sqlite3DeclareVtab(arg0 any, zSQL any) *MockVtab_Sqlite3DeclareVtab_Call {
 	return &MockVtab_Sqlite3DeclareVtab_Call{Call: _e.mock.On("Sqlite3DeclareVtab", arg0, zSQL)}
 }
 
@@ -120,7 +129,7 @@ type MockVtab_Sqlite3OverloadFunction_Call struct {
 //   - arg0 unsafe.Pointer
 //   - zFuncName string
 //   - nArg int32
-func (_e *MockVtab_Expecter) Sqlite3OverloadFunction(arg0 interface{}, zFuncName interface{}, nArg interface{}) *MockVtab_Sqlite3OverloadFunction_Call {
+func (_e *MockVtab_Expecter) Sqlite3OverloadFunction(arg0 any, zFuncName any, nArg any) *MockVtab_Sqlite3OverloadFunction_Call {
 	return &MockVtab_Sqlite3OverloadFunction_Call{Call: _e.mock.On("Sqlite3OverloadFunction", arg0, zFuncName, nArg)}
 }
 
@@ -182,7 +191,7 @@ type MockVtab_Sqlite3VtabCollation_Call struct {
 // Sqlite3VtabCollation is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockVtab_Expecter) Sqlite3VtabCollation(arg0 interface{}, arg1 interface{}) *MockVtab_Sqlite3VtabCollation_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabCollation(arg0 any, arg1 any) *MockVtab_Sqlite3VtabCollation_Call {
 	return &MockVtab_Sqlite3VtabCollation_Call{Call: _e.mock.On("Sqlite3VtabCollation", arg0, arg1)}
 }
 
@@ -238,7 +247,7 @@ type MockVtab_Sqlite3VtabDistinct_Call struct {
 
 // Sqlite3VtabDistinct is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabDistinct(arg0 interface{}) *MockVtab_Sqlite3VtabDistinct_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabDistinct(arg0 any) *MockVtab_Sqlite3VtabDistinct_Call {
 	return &MockVtab_Sqlite3VtabDistinct_Call{Call: _e.mock.On("Sqlite3VtabDistinct", arg0)}
 }
 
@@ -291,7 +300,7 @@ type MockVtab_Sqlite3VtabIn_Call struct {
 //   - arg0 unsafe.Pointer
 //   - iCons int32
 //   - bHandle int32
-func (_e *MockVtab_Expecter) Sqlite3VtabIn(arg0 interface{}, iCons interface{}, bHandle interface{}) *MockVtab_Sqlite3VtabIn_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabIn(arg0 any, iCons any, bHandle any) *MockVtab_Sqlite3VtabIn_Call {
 	return &MockVtab_Sqlite3VtabIn_Call{Call: _e.mock.On("Sqlite3VtabIn", arg0, iCons, bHandle)}
 }
 
@@ -353,7 +362,7 @@ type MockVtab_Sqlite3VtabInFirst_Call struct {
 // Sqlite3VtabInFirst is a helper method to define mock.On call
 //   - pVal unsafe.Pointer
 //   - ppOut unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabInFirst(pVal interface{}, ppOut interface{}) *MockVtab_Sqlite3VtabInFirst_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabInFirst(pVal any, ppOut any) *MockVtab_Sqlite3VtabInFirst_Call {
 	return &MockVtab_Sqlite3VtabInFirst_Call{Call: _e.mock.On("Sqlite3VtabInFirst", pVal, ppOut)}
 }
 
@@ -410,7 +419,7 @@ type MockVtab_Sqlite3VtabInNext_Call struct {
 // Sqlite3VtabInNext is a helper method to define mock.On call
 //   - pVal unsafe.Pointer
 //   - ppOut unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabInNext(pVal interface{}, ppOut interface{}) *MockVtab_Sqlite3VtabInNext_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabInNext(pVal any, ppOut any) *MockVtab_Sqlite3VtabInNext_Call {
 	return &MockVtab_Sqlite3VtabInNext_Call{Call: _e.mock.On("Sqlite3VtabInNext", pVal, ppOut)}
 }
 
@@ -466,7 +475,7 @@ type MockVtab_Sqlite3VtabNochange_Call struct {
 
 // Sqlite3VtabNochange is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabNochange(arg0 interface{}) *MockVtab_Sqlite3VtabNochange_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabNochange(arg0 any) *MockVtab_Sqlite3VtabNochange_Call {
 	return &MockVtab_Sqlite3VtabNochange_Call{Call: _e.mock.On("Sqlite3VtabNochange", arg0)}
 }
 
@@ -517,7 +526,7 @@ type MockVtab_Sqlite3VtabOnConflict_Call struct {
 
 // Sqlite3VtabOnConflict is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabOnConflict(arg0 interface{}) *MockVtab_Sqlite3VtabOnConflict_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabOnConflict(arg0 any) *MockVtab_Sqlite3VtabOnConflict_Call {
 	return &MockVtab_Sqlite3VtabOnConflict_Call{Call: _e.mock.On("Sqlite3VtabOnConflict", arg0)}
 }
 
@@ -570,7 +579,7 @@ type MockVtab_Sqlite3VtabRhsValue_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - ppVal unsafe.Pointer
-func (_e *MockVtab_Expecter) Sqlite3VtabRhsValue(arg0 interface{}, arg1 interface{}, ppVal interface{}) *MockVtab_Sqlite3VtabRhsValue_Call {
+func (_e *MockVtab_Expecter) Sqlite3VtabRhsValue(arg0 any, arg1 any, ppVal any) *MockVtab_Sqlite3VtabRhsValue_Call {
 	return &MockVtab_Sqlite3VtabRhsValue_Call{Call: _e.mock.On("Sqlite3VtabRhsValue", arg0, arg1, ppVal)}
 }
 

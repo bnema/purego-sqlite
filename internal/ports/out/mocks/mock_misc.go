@@ -16,10 +16,19 @@ func NewMockMisc(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockMisc {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockMisc{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -50,7 +59,7 @@ type MockMisc_Sqlite3ActivateCerod_Call struct {
 
 // Sqlite3ActivateCerod is a helper method to define mock.On call
 //   - zPassPhrase string
-func (_e *MockMisc_Expecter) Sqlite3ActivateCerod(zPassPhrase interface{}) *MockMisc_Sqlite3ActivateCerod_Call {
+func (_e *MockMisc_Expecter) Sqlite3ActivateCerod(zPassPhrase any) *MockMisc_Sqlite3ActivateCerod_Call {
 	return &MockMisc_Sqlite3ActivateCerod_Call{Call: _e.mock.On("Sqlite3ActivateCerod", zPassPhrase)}
 }
 
@@ -101,7 +110,7 @@ type MockMisc_Sqlite3AggregateCount_Call struct {
 
 // Sqlite3AggregateCount is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3AggregateCount(arg0 interface{}) *MockMisc_Sqlite3AggregateCount_Call {
+func (_e *MockMisc_Expecter) Sqlite3AggregateCount(arg0 any) *MockMisc_Sqlite3AggregateCount_Call {
 	return &MockMisc_Sqlite3AggregateCount_Call{Call: _e.mock.On("Sqlite3AggregateCount", arg0)}
 }
 
@@ -152,7 +161,7 @@ type MockMisc_Sqlite3AutoExtension_Call struct {
 
 // Sqlite3AutoExtension is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3AutoExtension(arg0 interface{}) *MockMisc_Sqlite3AutoExtension_Call {
+func (_e *MockMisc_Expecter) Sqlite3AutoExtension(arg0 any) *MockMisc_Sqlite3AutoExtension_Call {
 	return &MockMisc_Sqlite3AutoExtension_Call{Call: _e.mock.On("Sqlite3AutoExtension", arg0)}
 }
 
@@ -205,7 +214,7 @@ type MockMisc_Sqlite3BusyHandler_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3BusyHandler(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3BusyHandler_Call {
+func (_e *MockMisc_Expecter) Sqlite3BusyHandler(arg0 any, arg1 any, arg2 any) *MockMisc_Sqlite3BusyHandler_Call {
 	return &MockMisc_Sqlite3BusyHandler_Call{Call: _e.mock.On("Sqlite3BusyHandler", arg0, arg1, arg2)}
 }
 
@@ -267,7 +276,7 @@ type MockMisc_Sqlite3BusyTimeout_Call struct {
 // Sqlite3BusyTimeout is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - ms int32
-func (_e *MockMisc_Expecter) Sqlite3BusyTimeout(arg0 interface{}, ms interface{}) *MockMisc_Sqlite3BusyTimeout_Call {
+func (_e *MockMisc_Expecter) Sqlite3BusyTimeout(arg0 any, ms any) *MockMisc_Sqlite3BusyTimeout_Call {
 	return &MockMisc_Sqlite3BusyTimeout_Call{Call: _e.mock.On("Sqlite3BusyTimeout", arg0, ms)}
 }
 
@@ -323,7 +332,7 @@ type MockMisc_Sqlite3CancelAutoExtension_Call struct {
 
 // Sqlite3CancelAutoExtension is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CancelAutoExtension(arg0 interface{}) *MockMisc_Sqlite3CancelAutoExtension_Call {
+func (_e *MockMisc_Expecter) Sqlite3CancelAutoExtension(arg0 any) *MockMisc_Sqlite3CancelAutoExtension_Call {
 	return &MockMisc_Sqlite3CancelAutoExtension_Call{Call: _e.mock.On("Sqlite3CancelAutoExtension", arg0)}
 }
 
@@ -379,7 +388,7 @@ type MockMisc_Sqlite3CarrayBind_Call struct {
 //   - nData int32
 //   - mFlags int32
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CarrayBind(pStmt interface{}, i interface{}, aData interface{}, nData interface{}, mFlags interface{}, arg0 interface{}) *MockMisc_Sqlite3CarrayBind_Call {
+func (_e *MockMisc_Expecter) Sqlite3CarrayBind(pStmt any, i any, aData any, nData any, mFlags any, arg0 any) *MockMisc_Sqlite3CarrayBind_Call {
 	return &MockMisc_Sqlite3CarrayBind_Call{Call: _e.mock.On("Sqlite3CarrayBind", pStmt, i, aData, nData, mFlags, arg0)}
 }
 
@@ -461,7 +470,7 @@ type MockMisc_Sqlite3CarrayBindV2_Call struct {
 //   - mFlags int32
 //   - arg0 unsafe.Pointer
 //   - pDel unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CarrayBindV2(pStmt interface{}, i interface{}, aData interface{}, nData interface{}, mFlags interface{}, arg0 interface{}, pDel interface{}) *MockMisc_Sqlite3CarrayBindV2_Call {
+func (_e *MockMisc_Expecter) Sqlite3CarrayBindV2(pStmt any, i any, aData any, nData any, mFlags any, arg0 any, pDel any) *MockMisc_Sqlite3CarrayBindV2_Call {
 	return &MockMisc_Sqlite3CarrayBindV2_Call{Call: _e.mock.On("Sqlite3CarrayBindV2", pStmt, i, aData, nData, mFlags, arg0, pDel)}
 }
 
@@ -544,7 +553,7 @@ type MockMisc_Sqlite3CollationNeeded_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CollationNeeded(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3CollationNeeded_Call {
+func (_e *MockMisc_Expecter) Sqlite3CollationNeeded(arg0 any, arg1 any, arg2 any) *MockMisc_Sqlite3CollationNeeded_Call {
 	return &MockMisc_Sqlite3CollationNeeded_Call{Call: _e.mock.On("Sqlite3CollationNeeded", arg0, arg1, arg2)}
 }
 
@@ -607,7 +616,7 @@ type MockMisc_Sqlite3CollationNeeded16_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CollationNeeded16(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3CollationNeeded16_Call {
+func (_e *MockMisc_Expecter) Sqlite3CollationNeeded16(arg0 any, arg1 any, arg2 any) *MockMisc_Sqlite3CollationNeeded16_Call {
 	return &MockMisc_Sqlite3CollationNeeded16_Call{Call: _e.mock.On("Sqlite3CollationNeeded16", arg0, arg1, arg2)}
 }
 
@@ -668,7 +677,7 @@ type MockMisc_Sqlite3Complete_Call struct {
 
 // Sqlite3Complete is a helper method to define mock.On call
 //   - sQL string
-func (_e *MockMisc_Expecter) Sqlite3Complete(sQL interface{}) *MockMisc_Sqlite3Complete_Call {
+func (_e *MockMisc_Expecter) Sqlite3Complete(sQL any) *MockMisc_Sqlite3Complete_Call {
 	return &MockMisc_Sqlite3Complete_Call{Call: _e.mock.On("Sqlite3Complete", sQL)}
 }
 
@@ -719,7 +728,7 @@ type MockMisc_Sqlite3Complete16_Call struct {
 
 // Sqlite3Complete16 is a helper method to define mock.On call
 //   - sQL unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3Complete16(sQL interface{}) *MockMisc_Sqlite3Complete16_Call {
+func (_e *MockMisc_Expecter) Sqlite3Complete16(sQL any) *MockMisc_Sqlite3Complete16_Call {
 	return &MockMisc_Sqlite3Complete16_Call{Call: _e.mock.On("Sqlite3Complete16", sQL)}
 }
 
@@ -774,7 +783,7 @@ type MockMisc_Sqlite3CreateFilename_Call struct {
 //   - zWal string
 //   - nParam int32
 //   - azParam unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CreateFilename(zDatabase interface{}, zJournal interface{}, zWal interface{}, nParam interface{}, azParam interface{}) *MockMisc_Sqlite3CreateFilename_Call {
+func (_e *MockMisc_Expecter) Sqlite3CreateFilename(zDatabase any, zJournal any, zWal any, nParam any, azParam any) *MockMisc_Sqlite3CreateFilename_Call {
 	return &MockMisc_Sqlite3CreateFilename_Call{Call: _e.mock.On("Sqlite3CreateFilename", zDatabase, zJournal, zWal, nParam, azParam)}
 }
 
@@ -848,7 +857,7 @@ type MockMisc_Sqlite3CreateModule_Call struct {
 //   - zName string
 //   - p unsafe.Pointer
 //   - pClientData unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CreateModule(dB interface{}, zName interface{}, p interface{}, pClientData interface{}) *MockMisc_Sqlite3CreateModule_Call {
+func (_e *MockMisc_Expecter) Sqlite3CreateModule(dB any, zName any, p any, pClientData any) *MockMisc_Sqlite3CreateModule_Call {
 	return &MockMisc_Sqlite3CreateModule_Call{Call: _e.mock.On("Sqlite3CreateModule", dB, zName, p, pClientData)}
 }
 
@@ -918,7 +927,7 @@ type MockMisc_Sqlite3CreateModuleV2_Call struct {
 //   - p unsafe.Pointer
 //   - pClientData unsafe.Pointer
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3CreateModuleV2(dB interface{}, zName interface{}, p interface{}, pClientData interface{}, arg0 interface{}) *MockMisc_Sqlite3CreateModuleV2_Call {
+func (_e *MockMisc_Expecter) Sqlite3CreateModuleV2(dB any, zName any, p any, pClientData any, arg0 any) *MockMisc_Sqlite3CreateModuleV2_Call {
 	return &MockMisc_Sqlite3CreateModuleV2_Call{Call: _e.mock.On("Sqlite3CreateModuleV2", dB, zName, p, pClientData, arg0)}
 }
 
@@ -989,7 +998,7 @@ type MockMisc_Sqlite3DBCacheflush_Call struct {
 
 // Sqlite3DBCacheflush is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3DBCacheflush(arg0 interface{}) *MockMisc_Sqlite3DBCacheflush_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBCacheflush(arg0 any) *MockMisc_Sqlite3DBCacheflush_Call {
 	return &MockMisc_Sqlite3DBCacheflush_Call{Call: _e.mock.On("Sqlite3DBCacheflush", arg0)}
 }
 
@@ -1041,7 +1050,7 @@ type MockMisc_Sqlite3DBFilename_Call struct {
 // Sqlite3DBFilename is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - zDbName string
-func (_e *MockMisc_Expecter) Sqlite3DBFilename(dB interface{}, zDbName interface{}) *MockMisc_Sqlite3DBFilename_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBFilename(dB any, zDbName any) *MockMisc_Sqlite3DBFilename_Call {
 	return &MockMisc_Sqlite3DBFilename_Call{Call: _e.mock.On("Sqlite3DBFilename", dB, zDbName)}
 }
 
@@ -1085,7 +1094,9 @@ func (_mock *MockMisc) Sqlite3DBHandle(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -1097,7 +1108,7 @@ type MockMisc_Sqlite3DBHandle_Call struct {
 
 // Sqlite3DBHandle is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3DBHandle(arg0 interface{}) *MockMisc_Sqlite3DBHandle_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBHandle(arg0 any) *MockMisc_Sqlite3DBHandle_Call {
 	return &MockMisc_Sqlite3DBHandle_Call{Call: _e.mock.On("Sqlite3DBHandle", arg0)}
 }
 
@@ -1136,7 +1147,9 @@ func (_mock *MockMisc) Sqlite3DBMutex(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -1148,7 +1161,7 @@ type MockMisc_Sqlite3DBMutex_Call struct {
 
 // Sqlite3DBMutex is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3DBMutex(arg0 interface{}) *MockMisc_Sqlite3DBMutex_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBMutex(arg0 any) *MockMisc_Sqlite3DBMutex_Call {
 	return &MockMisc_Sqlite3DBMutex_Call{Call: _e.mock.On("Sqlite3DBMutex", arg0)}
 }
 
@@ -1200,7 +1213,7 @@ type MockMisc_Sqlite3DBName_Call struct {
 // Sqlite3DBName is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - n int32
-func (_e *MockMisc_Expecter) Sqlite3DBName(dB interface{}, n interface{}) *MockMisc_Sqlite3DBName_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBName(dB any, n any) *MockMisc_Sqlite3DBName_Call {
 	return &MockMisc_Sqlite3DBName_Call{Call: _e.mock.On("Sqlite3DBName", dB, n)}
 }
 
@@ -1257,7 +1270,7 @@ type MockMisc_Sqlite3DBReadonly_Call struct {
 // Sqlite3DBReadonly is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - zDbName string
-func (_e *MockMisc_Expecter) Sqlite3DBReadonly(dB interface{}, zDbName interface{}) *MockMisc_Sqlite3DBReadonly_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBReadonly(dB any, zDbName any) *MockMisc_Sqlite3DBReadonly_Call {
 	return &MockMisc_Sqlite3DBReadonly_Call{Call: _e.mock.On("Sqlite3DBReadonly", dB, zDbName)}
 }
 
@@ -1317,7 +1330,7 @@ type MockMisc_Sqlite3DBStatus_Call struct {
 //   - pCur unsafe.Pointer
 //   - pHiwtr unsafe.Pointer
 //   - resetFlg int32
-func (_e *MockMisc_Expecter) Sqlite3DBStatus(arg0 interface{}, op interface{}, pCur interface{}, pHiwtr interface{}, resetFlg interface{}) *MockMisc_Sqlite3DBStatus_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBStatus(arg0 any, op any, pCur any, pHiwtr any, resetFlg any) *MockMisc_Sqlite3DBStatus_Call {
 	return &MockMisc_Sqlite3DBStatus_Call{Call: _e.mock.On("Sqlite3DBStatus", arg0, op, pCur, pHiwtr, resetFlg)}
 }
 
@@ -1392,7 +1405,7 @@ type MockMisc_Sqlite3DBStatus64_Call struct {
 //   - arg2 int64
 //   - arg3 int64
 //   - arg4 uintptr
-func (_e *MockMisc_Expecter) Sqlite3DBStatus64(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}, arg4 interface{}) *MockMisc_Sqlite3DBStatus64_Call {
+func (_e *MockMisc_Expecter) Sqlite3DBStatus64(arg0 any, arg1 any, arg2 any, arg3 any, arg4 any) *MockMisc_Sqlite3DBStatus64_Call {
 	return &MockMisc_Sqlite3DBStatus64_Call{Call: _e.mock.On("Sqlite3DBStatus64", arg0, arg1, arg2, arg3, arg4)}
 }
 
@@ -1451,7 +1464,9 @@ func (_mock *MockMisc) Sqlite3DatabaseFileObject(arg0 string) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(string) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -1463,7 +1478,7 @@ type MockMisc_Sqlite3DatabaseFileObject_Call struct {
 
 // Sqlite3DatabaseFileObject is a helper method to define mock.On call
 //   - arg0 string
-func (_e *MockMisc_Expecter) Sqlite3DatabaseFileObject(arg0 interface{}) *MockMisc_Sqlite3DatabaseFileObject_Call {
+func (_e *MockMisc_Expecter) Sqlite3DatabaseFileObject(arg0 any) *MockMisc_Sqlite3DatabaseFileObject_Call {
 	return &MockMisc_Sqlite3DatabaseFileObject_Call{Call: _e.mock.On("Sqlite3DatabaseFileObject", arg0)}
 }
 
@@ -1515,7 +1530,7 @@ type MockMisc_Sqlite3DropModules_Call struct {
 // Sqlite3DropModules is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - azKeep unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3DropModules(dB interface{}, azKeep interface{}) *MockMisc_Sqlite3DropModules_Call {
+func (_e *MockMisc_Expecter) Sqlite3DropModules(dB any, azKeep any) *MockMisc_Sqlite3DropModules_Call {
 	return &MockMisc_Sqlite3DropModules_Call{Call: _e.mock.On("Sqlite3DropModules", dB, azKeep)}
 }
 
@@ -1572,7 +1587,7 @@ type MockMisc_Sqlite3EnableLoadExtension_Call struct {
 // Sqlite3EnableLoadExtension is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - onoff int32
-func (_e *MockMisc_Expecter) Sqlite3EnableLoadExtension(dB interface{}, onoff interface{}) *MockMisc_Sqlite3EnableLoadExtension_Call {
+func (_e *MockMisc_Expecter) Sqlite3EnableLoadExtension(dB any, onoff any) *MockMisc_Sqlite3EnableLoadExtension_Call {
 	return &MockMisc_Sqlite3EnableLoadExtension_Call{Call: _e.mock.On("Sqlite3EnableLoadExtension", dB, onoff)}
 }
 
@@ -1628,7 +1643,7 @@ type MockMisc_Sqlite3EnableSharedCache_Call struct {
 
 // Sqlite3EnableSharedCache is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMisc_Expecter) Sqlite3EnableSharedCache(arg0 interface{}) *MockMisc_Sqlite3EnableSharedCache_Call {
+func (_e *MockMisc_Expecter) Sqlite3EnableSharedCache(arg0 any) *MockMisc_Sqlite3EnableSharedCache_Call {
 	return &MockMisc_Sqlite3EnableSharedCache_Call{Call: _e.mock.On("Sqlite3EnableSharedCache", arg0)}
 }
 
@@ -1679,7 +1694,7 @@ type MockMisc_Sqlite3Expired_Call struct {
 
 // Sqlite3Expired is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3Expired(arg0 interface{}) *MockMisc_Sqlite3Expired_Call {
+func (_e *MockMisc_Expecter) Sqlite3Expired(arg0 any) *MockMisc_Sqlite3Expired_Call {
 	return &MockMisc_Sqlite3Expired_Call{Call: _e.mock.On("Sqlite3Expired", arg0)}
 }
 
@@ -1733,7 +1748,7 @@ type MockMisc_Sqlite3FileControl_Call struct {
 //   - zDbName string
 //   - op int32
 //   - arg1 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3FileControl(arg0 interface{}, zDbName interface{}, op interface{}, arg1 interface{}) *MockMisc_Sqlite3FileControl_Call {
+func (_e *MockMisc_Expecter) Sqlite3FileControl(arg0 any, zDbName any, op any, arg1 any) *MockMisc_Sqlite3FileControl_Call {
 	return &MockMisc_Sqlite3FileControl_Call{Call: _e.mock.On("Sqlite3FileControl", arg0, zDbName, op, arg1)}
 }
 
@@ -1799,7 +1814,7 @@ type MockMisc_Sqlite3FilenameDatabase_Call struct {
 
 // Sqlite3FilenameDatabase is a helper method to define mock.On call
 //   - sqlite3Filename uintptr
-func (_e *MockMisc_Expecter) Sqlite3FilenameDatabase(sqlite3Filename interface{}) *MockMisc_Sqlite3FilenameDatabase_Call {
+func (_e *MockMisc_Expecter) Sqlite3FilenameDatabase(sqlite3Filename any) *MockMisc_Sqlite3FilenameDatabase_Call {
 	return &MockMisc_Sqlite3FilenameDatabase_Call{Call: _e.mock.On("Sqlite3FilenameDatabase", sqlite3Filename)}
 }
 
@@ -1850,7 +1865,7 @@ type MockMisc_Sqlite3FilenameJournal_Call struct {
 
 // Sqlite3FilenameJournal is a helper method to define mock.On call
 //   - sqlite3Filename uintptr
-func (_e *MockMisc_Expecter) Sqlite3FilenameJournal(sqlite3Filename interface{}) *MockMisc_Sqlite3FilenameJournal_Call {
+func (_e *MockMisc_Expecter) Sqlite3FilenameJournal(sqlite3Filename any) *MockMisc_Sqlite3FilenameJournal_Call {
 	return &MockMisc_Sqlite3FilenameJournal_Call{Call: _e.mock.On("Sqlite3FilenameJournal", sqlite3Filename)}
 }
 
@@ -1901,7 +1916,7 @@ type MockMisc_Sqlite3FilenameWAL_Call struct {
 
 // Sqlite3FilenameWAL is a helper method to define mock.On call
 //   - sqlite3Filename uintptr
-func (_e *MockMisc_Expecter) Sqlite3FilenameWAL(sqlite3Filename interface{}) *MockMisc_Sqlite3FilenameWAL_Call {
+func (_e *MockMisc_Expecter) Sqlite3FilenameWAL(sqlite3Filename any) *MockMisc_Sqlite3FilenameWAL_Call {
 	return &MockMisc_Sqlite3FilenameWAL_Call{Call: _e.mock.On("Sqlite3FilenameWAL", sqlite3Filename)}
 }
 
@@ -1952,7 +1967,7 @@ type MockMisc_Sqlite3GetAutocommit_Call struct {
 
 // Sqlite3GetAutocommit is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3GetAutocommit(arg0 interface{}) *MockMisc_Sqlite3GetAutocommit_Call {
+func (_e *MockMisc_Expecter) Sqlite3GetAutocommit(arg0 any) *MockMisc_Sqlite3GetAutocommit_Call {
 	return &MockMisc_Sqlite3GetAutocommit_Call{Call: _e.mock.On("Sqlite3GetAutocommit", arg0)}
 }
 
@@ -1991,7 +2006,9 @@ func (_mock *MockMisc) Sqlite3GetAuxdata(arg0 unsafe.Pointer, n int32) unsafe.Po
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, n)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -2004,7 +2021,7 @@ type MockMisc_Sqlite3GetAuxdata_Call struct {
 // Sqlite3GetAuxdata is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - n int32
-func (_e *MockMisc_Expecter) Sqlite3GetAuxdata(arg0 interface{}, n interface{}) *MockMisc_Sqlite3GetAuxdata_Call {
+func (_e *MockMisc_Expecter) Sqlite3GetAuxdata(arg0 any, n any) *MockMisc_Sqlite3GetAuxdata_Call {
 	return &MockMisc_Sqlite3GetAuxdata_Call{Call: _e.mock.On("Sqlite3GetAuxdata", arg0, n)}
 }
 
@@ -2048,7 +2065,9 @@ func (_mock *MockMisc) Sqlite3GetClientdata(arg0 unsafe.Pointer, arg1 string) un
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, string) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -2061,7 +2080,7 @@ type MockMisc_Sqlite3GetClientdata_Call struct {
 // Sqlite3GetClientdata is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 string
-func (_e *MockMisc_Expecter) Sqlite3GetClientdata(arg0 interface{}, arg1 interface{}) *MockMisc_Sqlite3GetClientdata_Call {
+func (_e *MockMisc_Expecter) Sqlite3GetClientdata(arg0 any, arg1 any) *MockMisc_Sqlite3GetClientdata_Call {
 	return &MockMisc_Sqlite3GetClientdata_Call{Call: _e.mock.On("Sqlite3GetClientdata", arg0, arg1)}
 }
 
@@ -2122,7 +2141,7 @@ type MockMisc_Sqlite3GetTable_Call struct {
 //   - pnRow unsafe.Pointer
 //   - pnColumn unsafe.Pointer
 //   - pzErrmsg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3GetTable(dB interface{}, zSql interface{}, pazResult interface{}, pnRow interface{}, pnColumn interface{}, pzErrmsg interface{}) *MockMisc_Sqlite3GetTable_Call {
+func (_e *MockMisc_Expecter) Sqlite3GetTable(dB any, zSql any, pazResult any, pnRow any, pnColumn any, pzErrmsg any) *MockMisc_Sqlite3GetTable_Call {
 	return &MockMisc_Sqlite3GetTable_Call{Call: _e.mock.On("Sqlite3GetTable", dB, zSql, pazResult, pnRow, pnColumn, pzErrmsg)}
 }
 
@@ -2243,7 +2262,7 @@ type MockMisc_Sqlite3KeywordCheck_Call struct {
 // Sqlite3KeywordCheck is a helper method to define mock.On call
 //   - arg0 string
 //   - arg1 uintptr
-func (_e *MockMisc_Expecter) Sqlite3KeywordCheck(arg0 interface{}, arg1 interface{}) *MockMisc_Sqlite3KeywordCheck_Call {
+func (_e *MockMisc_Expecter) Sqlite3KeywordCheck(arg0 any, arg1 any) *MockMisc_Sqlite3KeywordCheck_Call {
 	return &MockMisc_Sqlite3KeywordCheck_Call{Call: _e.mock.On("Sqlite3KeywordCheck", arg0, arg1)}
 }
 
@@ -2345,7 +2364,7 @@ type MockMisc_Sqlite3KeywordName_Call struct {
 //   - arg0 uintptr
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3KeywordName(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3KeywordName_Call {
+func (_e *MockMisc_Expecter) Sqlite3KeywordName(arg0 any, arg1 any, arg2 any) *MockMisc_Sqlite3KeywordName_Call {
 	return &MockMisc_Sqlite3KeywordName_Call{Call: _e.mock.On("Sqlite3KeywordName", arg0, arg1, arg2)}
 }
 
@@ -2496,7 +2515,7 @@ type MockMisc_Sqlite3Limit_Call struct {
 //   - arg0 unsafe.Pointer
 //   - iD int32
 //   - newVal int32
-func (_e *MockMisc_Expecter) Sqlite3Limit(arg0 interface{}, iD interface{}, newVal interface{}) *MockMisc_Sqlite3Limit_Call {
+func (_e *MockMisc_Expecter) Sqlite3Limit(arg0 any, iD any, newVal any) *MockMisc_Sqlite3Limit_Call {
 	return &MockMisc_Sqlite3Limit_Call{Call: _e.mock.On("Sqlite3Limit", arg0, iD, newVal)}
 }
 
@@ -2560,7 +2579,7 @@ type MockMisc_Sqlite3LoadExtension_Call struct {
 //   - zFile string
 //   - zProc string
 //   - pzErrMsg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3LoadExtension(dB interface{}, zFile interface{}, zProc interface{}, pzErrMsg interface{}) *MockMisc_Sqlite3LoadExtension_Call {
+func (_e *MockMisc_Expecter) Sqlite3LoadExtension(dB any, zFile any, zProc any, pzErrMsg any) *MockMisc_Sqlite3LoadExtension_Call {
 	return &MockMisc_Sqlite3LoadExtension_Call{Call: _e.mock.On("Sqlite3LoadExtension", dB, zFile, zProc, pzErrMsg)}
 }
 
@@ -2628,7 +2647,7 @@ type MockMisc_Sqlite3MemoryAlarm_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - sqlite3Int64 uintptr
-func (_e *MockMisc_Expecter) Sqlite3MemoryAlarm(arg0 interface{}, arg1 interface{}, sqlite3Int64 interface{}) *MockMisc_Sqlite3MemoryAlarm_Call {
+func (_e *MockMisc_Expecter) Sqlite3MemoryAlarm(arg0 any, arg1 any, sqlite3Int64 any) *MockMisc_Sqlite3MemoryAlarm_Call {
 	return &MockMisc_Sqlite3MemoryAlarm_Call{Call: _e.mock.On("Sqlite3MemoryAlarm", arg0, arg1, sqlite3Int64)}
 }
 
@@ -2677,7 +2696,9 @@ func (_mock *MockMisc) Sqlite3MutexAlloc(arg0 uintptr) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -2689,7 +2710,7 @@ type MockMisc_Sqlite3MutexAlloc_Call struct {
 
 // Sqlite3MutexAlloc is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMisc_Expecter) Sqlite3MutexAlloc(arg0 interface{}) *MockMisc_Sqlite3MutexAlloc_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexAlloc(arg0 any) *MockMisc_Sqlite3MutexAlloc_Call {
 	return &MockMisc_Sqlite3MutexAlloc_Call{Call: _e.mock.On("Sqlite3MutexAlloc", arg0)}
 }
 
@@ -2729,7 +2750,7 @@ type MockMisc_Sqlite3MutexEnter_Call struct {
 
 // Sqlite3MutexEnter is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexEnter(arg0 interface{}) *MockMisc_Sqlite3MutexEnter_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexEnter(arg0 any) *MockMisc_Sqlite3MutexEnter_Call {
 	return &MockMisc_Sqlite3MutexEnter_Call{Call: _e.mock.On("Sqlite3MutexEnter", arg0)}
 }
 
@@ -2769,7 +2790,7 @@ type MockMisc_Sqlite3MutexFree_Call struct {
 
 // Sqlite3MutexFree is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexFree(arg0 interface{}) *MockMisc_Sqlite3MutexFree_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexFree(arg0 any) *MockMisc_Sqlite3MutexFree_Call {
 	return &MockMisc_Sqlite3MutexFree_Call{Call: _e.mock.On("Sqlite3MutexFree", arg0)}
 }
 
@@ -2820,7 +2841,7 @@ type MockMisc_Sqlite3MutexHeld_Call struct {
 
 // Sqlite3MutexHeld is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexHeld(arg0 interface{}) *MockMisc_Sqlite3MutexHeld_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexHeld(arg0 any) *MockMisc_Sqlite3MutexHeld_Call {
 	return &MockMisc_Sqlite3MutexHeld_Call{Call: _e.mock.On("Sqlite3MutexHeld", arg0)}
 }
 
@@ -2860,7 +2881,7 @@ type MockMisc_Sqlite3MutexLeave_Call struct {
 
 // Sqlite3MutexLeave is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexLeave(arg0 interface{}) *MockMisc_Sqlite3MutexLeave_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexLeave(arg0 any) *MockMisc_Sqlite3MutexLeave_Call {
 	return &MockMisc_Sqlite3MutexLeave_Call{Call: _e.mock.On("Sqlite3MutexLeave", arg0)}
 }
 
@@ -2911,7 +2932,7 @@ type MockMisc_Sqlite3MutexNotheld_Call struct {
 
 // Sqlite3MutexNotheld is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexNotheld(arg0 interface{}) *MockMisc_Sqlite3MutexNotheld_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexNotheld(arg0 any) *MockMisc_Sqlite3MutexNotheld_Call {
 	return &MockMisc_Sqlite3MutexNotheld_Call{Call: _e.mock.On("Sqlite3MutexNotheld", arg0)}
 }
 
@@ -2962,7 +2983,7 @@ type MockMisc_Sqlite3MutexTry_Call struct {
 
 // Sqlite3MutexTry is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3MutexTry(arg0 interface{}) *MockMisc_Sqlite3MutexTry_Call {
+func (_e *MockMisc_Expecter) Sqlite3MutexTry(arg0 any) *MockMisc_Sqlite3MutexTry_Call {
 	return &MockMisc_Sqlite3MutexTry_Call{Call: _e.mock.On("Sqlite3MutexTry", arg0)}
 }
 
@@ -3001,7 +3022,9 @@ func (_mock *MockMisc) Sqlite3NextStmt(pDb unsafe.Pointer, pStmt unsafe.Pointer)
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(pDb, pStmt)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -3014,7 +3037,7 @@ type MockMisc_Sqlite3NextStmt_Call struct {
 // Sqlite3NextStmt is a helper method to define mock.On call
 //   - pDb unsafe.Pointer
 //   - pStmt unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3NextStmt(pDb interface{}, pStmt interface{}) *MockMisc_Sqlite3NextStmt_Call {
+func (_e *MockMisc_Expecter) Sqlite3NextStmt(pDb any, pStmt any) *MockMisc_Sqlite3NextStmt_Call {
 	return &MockMisc_Sqlite3NextStmt_Call{Call: _e.mock.On("Sqlite3NextStmt", pDb, pStmt)}
 }
 
@@ -3062,7 +3085,7 @@ type MockMisc_Sqlite3ProgressHandler_Call struct {
 //   - arg1 uintptr
 //   - arg2 unsafe.Pointer
 //   - arg3 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3ProgressHandler(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}) *MockMisc_Sqlite3ProgressHandler_Call {
+func (_e *MockMisc_Expecter) Sqlite3ProgressHandler(arg0 any, arg1 any, arg2 any, arg3 any) *MockMisc_Sqlite3ProgressHandler_Call {
 	return &MockMisc_Sqlite3ProgressHandler_Call{Call: _e.mock.On("Sqlite3ProgressHandler", arg0, arg1, arg2, arg3)}
 }
 
@@ -3118,7 +3141,7 @@ type MockMisc_Sqlite3Randomness_Call struct {
 // Sqlite3Randomness is a helper method to define mock.On call
 //   - n int32
 //   - p unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3Randomness(n interface{}, p interface{}) *MockMisc_Sqlite3Randomness_Call {
+func (_e *MockMisc_Expecter) Sqlite3Randomness(n any, p any) *MockMisc_Sqlite3Randomness_Call {
 	return &MockMisc_Sqlite3Randomness_Call{Call: _e.mock.On("Sqlite3Randomness", n, p)}
 }
 
@@ -3177,7 +3200,7 @@ type MockMisc_Sqlite3RtreeGeometryCallback_Call struct {
 //   - zGeom string
 //   - arg0 unsafe.Pointer
 //   - pContext unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3RtreeGeometryCallback(dB interface{}, zGeom interface{}, arg0 interface{}, pContext interface{}) *MockMisc_Sqlite3RtreeGeometryCallback_Call {
+func (_e *MockMisc_Expecter) Sqlite3RtreeGeometryCallback(dB any, zGeom any, arg0 any, pContext any) *MockMisc_Sqlite3RtreeGeometryCallback_Call {
 	return &MockMisc_Sqlite3RtreeGeometryCallback_Call{Call: _e.mock.On("Sqlite3RtreeGeometryCallback", dB, zGeom, arg0, pContext)}
 }
 
@@ -3247,7 +3270,7 @@ type MockMisc_Sqlite3RtreeQueryCallback_Call struct {
 //   - arg0 unsafe.Pointer
 //   - pContext unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3RtreeQueryCallback(dB interface{}, zQueryFunc interface{}, arg0 interface{}, pContext interface{}, arg1 interface{}) *MockMisc_Sqlite3RtreeQueryCallback_Call {
+func (_e *MockMisc_Expecter) Sqlite3RtreeQueryCallback(dB any, zQueryFunc any, arg0 any, pContext any, arg1 any) *MockMisc_Sqlite3RtreeQueryCallback_Call {
 	return &MockMisc_Sqlite3RtreeQueryCallback_Call{Call: _e.mock.On("Sqlite3RtreeQueryCallback", dB, zQueryFunc, arg0, pContext, arg1)}
 }
 
@@ -3310,7 +3333,7 @@ type MockMisc_Sqlite3SetAuxdata_Call struct {
 //   - n int32
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SetAuxdata(arg0 interface{}, n interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3SetAuxdata_Call {
+func (_e *MockMisc_Expecter) Sqlite3SetAuxdata(arg0 any, n any, arg1 any, arg2 any) *MockMisc_Sqlite3SetAuxdata_Call {
 	return &MockMisc_Sqlite3SetAuxdata_Call{Call: _e.mock.On("Sqlite3SetAuxdata", arg0, n, arg1, arg2)}
 }
 
@@ -3379,7 +3402,7 @@ type MockMisc_Sqlite3SetClientdata_Call struct {
 //   - arg1 string
 //   - arg2 unsafe.Pointer
 //   - arg3 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SetClientdata(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}) *MockMisc_Sqlite3SetClientdata_Call {
+func (_e *MockMisc_Expecter) Sqlite3SetClientdata(arg0 any, arg1 any, arg2 any, arg3 any) *MockMisc_Sqlite3SetClientdata_Call {
 	return &MockMisc_Sqlite3SetClientdata_Call{Call: _e.mock.On("Sqlite3SetClientdata", arg0, arg1, arg2, arg3)}
 }
 
@@ -3447,7 +3470,7 @@ type MockMisc_Sqlite3SetErrmsg_Call struct {
 //   - dB unsafe.Pointer
 //   - errcode int32
 //   - zErrMsg string
-func (_e *MockMisc_Expecter) Sqlite3SetErrmsg(dB interface{}, errcode interface{}, zErrMsg interface{}) *MockMisc_Sqlite3SetErrmsg_Call {
+func (_e *MockMisc_Expecter) Sqlite3SetErrmsg(dB any, errcode any, zErrMsg any) *MockMisc_Sqlite3SetErrmsg_Call {
 	return &MockMisc_Sqlite3SetErrmsg_Call{Call: _e.mock.On("Sqlite3SetErrmsg", dB, errcode, zErrMsg)}
 }
 
@@ -3510,7 +3533,7 @@ type MockMisc_Sqlite3SetlkTimeout_Call struct {
 //   - arg0 unsafe.Pointer
 //   - ms int32
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3SetlkTimeout(arg0 interface{}, ms interface{}, flags interface{}) *MockMisc_Sqlite3SetlkTimeout_Call {
+func (_e *MockMisc_Expecter) Sqlite3SetlkTimeout(arg0 any, ms any, flags any) *MockMisc_Sqlite3SetlkTimeout_Call {
 	return &MockMisc_Sqlite3SetlkTimeout_Call{Call: _e.mock.On("Sqlite3SetlkTimeout", arg0, ms, flags)}
 }
 
@@ -3571,7 +3594,7 @@ type MockMisc_Sqlite3Sleep_Call struct {
 
 // Sqlite3Sleep is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMisc_Expecter) Sqlite3Sleep(arg0 interface{}) *MockMisc_Sqlite3Sleep_Call {
+func (_e *MockMisc_Expecter) Sqlite3Sleep(arg0 any) *MockMisc_Sqlite3Sleep_Call {
 	return &MockMisc_Sqlite3Sleep_Call{Call: _e.mock.On("Sqlite3Sleep", arg0)}
 }
 
@@ -3623,7 +3646,7 @@ type MockMisc_Sqlite3SnapshotCmp_Call struct {
 // Sqlite3SnapshotCmp is a helper method to define mock.On call
 //   - p1 unsafe.Pointer
 //   - p2 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SnapshotCmp(p1 interface{}, p2 interface{}) *MockMisc_Sqlite3SnapshotCmp_Call {
+func (_e *MockMisc_Expecter) Sqlite3SnapshotCmp(p1 any, p2 any) *MockMisc_Sqlite3SnapshotCmp_Call {
 	return &MockMisc_Sqlite3SnapshotCmp_Call{Call: _e.mock.On("Sqlite3SnapshotCmp", p1, p2)}
 }
 
@@ -3668,7 +3691,7 @@ type MockMisc_Sqlite3SnapshotFree_Call struct {
 
 // Sqlite3SnapshotFree is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SnapshotFree(arg0 interface{}) *MockMisc_Sqlite3SnapshotFree_Call {
+func (_e *MockMisc_Expecter) Sqlite3SnapshotFree(arg0 any) *MockMisc_Sqlite3SnapshotFree_Call {
 	return &MockMisc_Sqlite3SnapshotFree_Call{Call: _e.mock.On("Sqlite3SnapshotFree", arg0)}
 }
 
@@ -3721,7 +3744,7 @@ type MockMisc_Sqlite3SnapshotGet_Call struct {
 //   - dB unsafe.Pointer
 //   - zSchema string
 //   - ppSnapshot unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SnapshotGet(dB interface{}, zSchema interface{}, ppSnapshot interface{}) *MockMisc_Sqlite3SnapshotGet_Call {
+func (_e *MockMisc_Expecter) Sqlite3SnapshotGet(dB any, zSchema any, ppSnapshot any) *MockMisc_Sqlite3SnapshotGet_Call {
 	return &MockMisc_Sqlite3SnapshotGet_Call{Call: _e.mock.On("Sqlite3SnapshotGet", dB, zSchema, ppSnapshot)}
 }
 
@@ -3784,7 +3807,7 @@ type MockMisc_Sqlite3SnapshotOpen_Call struct {
 //   - dB unsafe.Pointer
 //   - zSchema string
 //   - pSnapshot unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SnapshotOpen(dB interface{}, zSchema interface{}, pSnapshot interface{}) *MockMisc_Sqlite3SnapshotOpen_Call {
+func (_e *MockMisc_Expecter) Sqlite3SnapshotOpen(dB any, zSchema any, pSnapshot any) *MockMisc_Sqlite3SnapshotOpen_Call {
 	return &MockMisc_Sqlite3SnapshotOpen_Call{Call: _e.mock.On("Sqlite3SnapshotOpen", dB, zSchema, pSnapshot)}
 }
 
@@ -3846,7 +3869,7 @@ type MockMisc_Sqlite3SnapshotRecover_Call struct {
 // Sqlite3SnapshotRecover is a helper method to define mock.On call
 //   - dB unsafe.Pointer
 //   - zDb string
-func (_e *MockMisc_Expecter) Sqlite3SnapshotRecover(dB interface{}, zDb interface{}) *MockMisc_Sqlite3SnapshotRecover_Call {
+func (_e *MockMisc_Expecter) Sqlite3SnapshotRecover(dB any, zDb any) *MockMisc_Sqlite3SnapshotRecover_Call {
 	return &MockMisc_Sqlite3SnapshotRecover_Call{Call: _e.mock.On("Sqlite3SnapshotRecover", dB, zDb)}
 }
 
@@ -3949,7 +3972,7 @@ type MockMisc_Sqlite3Status_Call struct {
 //   - pCurrent unsafe.Pointer
 //   - pHighwater unsafe.Pointer
 //   - resetFlag int32
-func (_e *MockMisc_Expecter) Sqlite3Status(op interface{}, pCurrent interface{}, pHighwater interface{}, resetFlag interface{}) *MockMisc_Sqlite3Status_Call {
+func (_e *MockMisc_Expecter) Sqlite3Status(op any, pCurrent any, pHighwater any, resetFlag any) *MockMisc_Sqlite3Status_Call {
 	return &MockMisc_Sqlite3Status_Call{Call: _e.mock.On("Sqlite3Status", op, pCurrent, pHighwater, resetFlag)}
 }
 
@@ -4018,7 +4041,7 @@ type MockMisc_Sqlite3Status64_Call struct {
 //   - pCurrent int64
 //   - pHighwater int64
 //   - resetFlag int32
-func (_e *MockMisc_Expecter) Sqlite3Status64(op interface{}, pCurrent interface{}, pHighwater interface{}, resetFlag interface{}) *MockMisc_Sqlite3Status64_Call {
+func (_e *MockMisc_Expecter) Sqlite3Status64(op any, pCurrent any, pHighwater any, resetFlag any) *MockMisc_Sqlite3Status64_Call {
 	return &MockMisc_Sqlite3Status64_Call{Call: _e.mock.On("Sqlite3Status64", op, pCurrent, pHighwater, resetFlag)}
 }
 
@@ -4085,7 +4108,7 @@ type MockMisc_Sqlite3Strglob_Call struct {
 // Sqlite3Strglob is a helper method to define mock.On call
 //   - zGlob string
 //   - zStr string
-func (_e *MockMisc_Expecter) Sqlite3Strglob(zGlob interface{}, zStr interface{}) *MockMisc_Sqlite3Strglob_Call {
+func (_e *MockMisc_Expecter) Sqlite3Strglob(zGlob any, zStr any) *MockMisc_Sqlite3Strglob_Call {
 	return &MockMisc_Sqlite3Strglob_Call{Call: _e.mock.On("Sqlite3Strglob", zGlob, zStr)}
 }
 
@@ -4142,7 +4165,7 @@ type MockMisc_Sqlite3Stricmp_Call struct {
 // Sqlite3Stricmp is a helper method to define mock.On call
 //   - arg0 string
 //   - arg1 string
-func (_e *MockMisc_Expecter) Sqlite3Stricmp(arg0 interface{}, arg1 interface{}) *MockMisc_Sqlite3Stricmp_Call {
+func (_e *MockMisc_Expecter) Sqlite3Stricmp(arg0 any, arg1 any) *MockMisc_Sqlite3Stricmp_Call {
 	return &MockMisc_Sqlite3Stricmp_Call{Call: _e.mock.On("Sqlite3Stricmp", arg0, arg1)}
 }
 
@@ -4200,7 +4223,7 @@ type MockMisc_Sqlite3Strlike_Call struct {
 //   - zGlob string
 //   - zStr string
 //   - cEsc uint32
-func (_e *MockMisc_Expecter) Sqlite3Strlike(zGlob interface{}, zStr interface{}, cEsc interface{}) *MockMisc_Sqlite3Strlike_Call {
+func (_e *MockMisc_Expecter) Sqlite3Strlike(zGlob any, zStr any, cEsc any) *MockMisc_Sqlite3Strlike_Call {
 	return &MockMisc_Sqlite3Strlike_Call{Call: _e.mock.On("Sqlite3Strlike", zGlob, zStr, cEsc)}
 }
 
@@ -4263,7 +4286,7 @@ type MockMisc_Sqlite3Strnicmp_Call struct {
 //   - arg0 string
 //   - arg1 string
 //   - arg2 uintptr
-func (_e *MockMisc_Expecter) Sqlite3Strnicmp(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockMisc_Sqlite3Strnicmp_Call {
+func (_e *MockMisc_Expecter) Sqlite3Strnicmp(arg0 any, arg1 any, arg2 any) *MockMisc_Sqlite3Strnicmp_Call {
 	return &MockMisc_Sqlite3Strnicmp_Call{Call: _e.mock.On("Sqlite3Strnicmp", arg0, arg1, arg2)}
 }
 
@@ -4324,7 +4347,7 @@ type MockMisc_Sqlite3SystemErrno_Call struct {
 
 // Sqlite3SystemErrno is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3SystemErrno(arg0 interface{}) *MockMisc_Sqlite3SystemErrno_Call {
+func (_e *MockMisc_Expecter) Sqlite3SystemErrno(arg0 any) *MockMisc_Sqlite3SystemErrno_Call {
 	return &MockMisc_Sqlite3SystemErrno_Call{Call: _e.mock.On("Sqlite3SystemErrno", arg0)}
 }
 
@@ -4383,7 +4406,7 @@ type MockMisc_Sqlite3TableColumnMetadata_Call struct {
 //   - pNotNull unsafe.Pointer
 //   - pPrimaryKey unsafe.Pointer
 //   - pAutoinc unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3TableColumnMetadata(dB interface{}, zDbName interface{}, zTableName interface{}, zColumnName interface{}, pzDataType interface{}, pzCollSeq interface{}, pNotNull interface{}, pPrimaryKey interface{}, pAutoinc interface{}) *MockMisc_Sqlite3TableColumnMetadata_Call {
+func (_e *MockMisc_Expecter) Sqlite3TableColumnMetadata(dB any, zDbName any, zTableName any, zColumnName any, pzDataType any, pzCollSeq any, pNotNull any, pPrimaryKey any, pAutoinc any) *MockMisc_Sqlite3TableColumnMetadata_Call {
 	return &MockMisc_Sqlite3TableColumnMetadata_Call{Call: _e.mock.On("Sqlite3TableColumnMetadata", dB, zDbName, zTableName, zColumnName, pzDataType, pzCollSeq, pNotNull, pPrimaryKey, pAutoinc)}
 }
 
@@ -4508,7 +4531,7 @@ type MockMisc_Sqlite3TransferBindings_Call struct {
 // Sqlite3TransferBindings is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3TransferBindings(arg0 interface{}, arg1 interface{}) *MockMisc_Sqlite3TransferBindings_Call {
+func (_e *MockMisc_Expecter) Sqlite3TransferBindings(arg0 any, arg1 any) *MockMisc_Sqlite3TransferBindings_Call {
 	return &MockMisc_Sqlite3TransferBindings_Call{Call: _e.mock.On("Sqlite3TransferBindings", arg0, arg1)}
 }
 
@@ -4565,7 +4588,7 @@ type MockMisc_Sqlite3TxnState_Call struct {
 // Sqlite3TxnState is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - zSchema string
-func (_e *MockMisc_Expecter) Sqlite3TxnState(arg0 interface{}, zSchema interface{}) *MockMisc_Sqlite3TxnState_Call {
+func (_e *MockMisc_Expecter) Sqlite3TxnState(arg0 any, zSchema any) *MockMisc_Sqlite3TxnState_Call {
 	return &MockMisc_Sqlite3TxnState_Call{Call: _e.mock.On("Sqlite3TxnState", arg0, zSchema)}
 }
 
@@ -4623,7 +4646,7 @@ type MockMisc_Sqlite3UnlockNotify_Call struct {
 //   - pBlocked unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - pNotifyArg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3UnlockNotify(pBlocked interface{}, arg0 interface{}, pNotifyArg interface{}) *MockMisc_Sqlite3UnlockNotify_Call {
+func (_e *MockMisc_Expecter) Sqlite3UnlockNotify(pBlocked any, arg0 any, pNotifyArg any) *MockMisc_Sqlite3UnlockNotify_Call {
 	return &MockMisc_Sqlite3UnlockNotify_Call{Call: _e.mock.On("Sqlite3UnlockNotify", pBlocked, arg0, pNotifyArg)}
 }
 
@@ -4686,7 +4709,7 @@ type MockMisc_Sqlite3UriBoolean_Call struct {
 //   - z uintptr
 //   - zParam string
 //   - bDefault int32
-func (_e *MockMisc_Expecter) Sqlite3UriBoolean(z interface{}, zParam interface{}, bDefault interface{}) *MockMisc_Sqlite3UriBoolean_Call {
+func (_e *MockMisc_Expecter) Sqlite3UriBoolean(z any, zParam any, bDefault any) *MockMisc_Sqlite3UriBoolean_Call {
 	return &MockMisc_Sqlite3UriBoolean_Call{Call: _e.mock.On("Sqlite3UriBoolean", z, zParam, bDefault)}
 }
 
@@ -4749,7 +4772,7 @@ type MockMisc_Sqlite3UriInt64_Call struct {
 //   - sqlite3Filename uintptr
 //   - arg0 string
 //   - sqlite3Int64 uintptr
-func (_e *MockMisc_Expecter) Sqlite3UriInt64(sqlite3Filename interface{}, arg0 interface{}, sqlite3Int64 interface{}) *MockMisc_Sqlite3UriInt64_Call {
+func (_e *MockMisc_Expecter) Sqlite3UriInt64(sqlite3Filename any, arg0 any, sqlite3Int64 any) *MockMisc_Sqlite3UriInt64_Call {
 	return &MockMisc_Sqlite3UriInt64_Call{Call: _e.mock.On("Sqlite3UriInt64", sqlite3Filename, arg0, sqlite3Int64)}
 }
 
@@ -4811,7 +4834,7 @@ type MockMisc_Sqlite3UriKey_Call struct {
 // Sqlite3UriKey is a helper method to define mock.On call
 //   - z uintptr
 //   - n int32
-func (_e *MockMisc_Expecter) Sqlite3UriKey(z interface{}, n interface{}) *MockMisc_Sqlite3UriKey_Call {
+func (_e *MockMisc_Expecter) Sqlite3UriKey(z any, n any) *MockMisc_Sqlite3UriKey_Call {
 	return &MockMisc_Sqlite3UriKey_Call{Call: _e.mock.On("Sqlite3UriKey", z, n)}
 }
 
@@ -4868,7 +4891,7 @@ type MockMisc_Sqlite3UriParameter_Call struct {
 // Sqlite3UriParameter is a helper method to define mock.On call
 //   - z uintptr
 //   - zParam string
-func (_e *MockMisc_Expecter) Sqlite3UriParameter(z interface{}, zParam interface{}) *MockMisc_Sqlite3UriParameter_Call {
+func (_e *MockMisc_Expecter) Sqlite3UriParameter(z any, zParam any) *MockMisc_Sqlite3UriParameter_Call {
 	return &MockMisc_Sqlite3UriParameter_Call{Call: _e.mock.On("Sqlite3UriParameter", z, zParam)}
 }
 
@@ -4912,7 +4935,9 @@ func (_mock *MockMisc) Sqlite3UserData(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -4924,7 +4949,7 @@ type MockMisc_Sqlite3UserData_Call struct {
 
 // Sqlite3UserData is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3UserData(arg0 interface{}) *MockMisc_Sqlite3UserData_Call {
+func (_e *MockMisc_Expecter) Sqlite3UserData(arg0 any) *MockMisc_Sqlite3UserData_Call {
 	return &MockMisc_Sqlite3UserData_Call{Call: _e.mock.On("Sqlite3UserData", arg0)}
 }
 
@@ -4976,7 +5001,7 @@ type MockMisc_Sqlite3Vmprintf_Call struct {
 // Sqlite3Vmprintf is a helper method to define mock.On call
 //   - arg0 string
 //   - vaList uintptr
-func (_e *MockMisc_Expecter) Sqlite3Vmprintf(arg0 interface{}, vaList interface{}) *MockMisc_Sqlite3Vmprintf_Call {
+func (_e *MockMisc_Expecter) Sqlite3Vmprintf(arg0 any, vaList any) *MockMisc_Sqlite3Vmprintf_Call {
 	return &MockMisc_Sqlite3Vmprintf_Call{Call: _e.mock.On("Sqlite3Vmprintf", arg0, vaList)}
 }
 
@@ -5035,7 +5060,7 @@ type MockMisc_Sqlite3Vsnprintf_Call struct {
 //   - arg1 string
 //   - arg2 string
 //   - vaList uintptr
-func (_e *MockMisc_Expecter) Sqlite3Vsnprintf(arg0 interface{}, arg1 interface{}, arg2 interface{}, vaList interface{}) *MockMisc_Sqlite3Vsnprintf_Call {
+func (_e *MockMisc_Expecter) Sqlite3Vsnprintf(arg0 any, arg1 any, arg2 any, vaList any) *MockMisc_Sqlite3Vsnprintf_Call {
 	return &MockMisc_Sqlite3Vsnprintf_Call{Call: _e.mock.On("Sqlite3Vsnprintf", arg0, arg1, arg2, vaList)}
 }
 
@@ -5102,7 +5127,7 @@ type MockMisc_Sqlite3Win32SetDirectory_Call struct {
 // Sqlite3Win32SetDirectory is a helper method to define mock.On call
 //   - arg0 uintptr
 //   - zValue unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory(arg0 interface{}, zValue interface{}) *MockMisc_Sqlite3Win32SetDirectory_Call {
+func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory(arg0 any, zValue any) *MockMisc_Sqlite3Win32SetDirectory_Call {
 	return &MockMisc_Sqlite3Win32SetDirectory_Call{Call: _e.mock.On("Sqlite3Win32SetDirectory", arg0, zValue)}
 }
 
@@ -5159,7 +5184,7 @@ type MockMisc_Sqlite3Win32SetDirectory16_Call struct {
 // Sqlite3Win32SetDirectory16 is a helper method to define mock.On call
 //   - arg0 uintptr
 //   - zValue unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory16(arg0 interface{}, zValue interface{}) *MockMisc_Sqlite3Win32SetDirectory16_Call {
+func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory16(arg0 any, zValue any) *MockMisc_Sqlite3Win32SetDirectory16_Call {
 	return &MockMisc_Sqlite3Win32SetDirectory16_Call{Call: _e.mock.On("Sqlite3Win32SetDirectory16", arg0, zValue)}
 }
 
@@ -5216,7 +5241,7 @@ type MockMisc_Sqlite3Win32SetDirectory8_Call struct {
 // Sqlite3Win32SetDirectory8 is a helper method to define mock.On call
 //   - arg0 uintptr
 //   - zValue string
-func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory8(arg0 interface{}, zValue interface{}) *MockMisc_Sqlite3Win32SetDirectory8_Call {
+func (_e *MockMisc_Expecter) Sqlite3Win32SetDirectory8(arg0 any, zValue any) *MockMisc_Sqlite3Win32SetDirectory8_Call {
 	return &MockMisc_Sqlite3Win32SetDirectory8_Call{Call: _e.mock.On("Sqlite3Win32SetDirectory8", arg0, zValue)}
 }
 
@@ -5274,7 +5299,7 @@ type MockMisc_Sqlite3changegroupAdd_Call struct {
 //   - arg0 unsafe.Pointer
 //   - nData int32
 //   - pData unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupAdd(arg0 interface{}, nData interface{}, pData interface{}) *MockMisc_Sqlite3changegroupAdd_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupAdd(arg0 any, nData any, pData any) *MockMisc_Sqlite3changegroupAdd_Call {
 	return &MockMisc_Sqlite3changegroupAdd_Call{Call: _e.mock.On("Sqlite3changegroupAdd", arg0, nData, pData)}
 }
 
@@ -5336,7 +5361,7 @@ type MockMisc_Sqlite3changegroupAddChange_Call struct {
 // Sqlite3changegroupAddChange is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupAddChange(arg0 interface{}, arg1 interface{}) *MockMisc_Sqlite3changegroupAddChange_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupAddChange(arg0 any, arg1 any) *MockMisc_Sqlite3changegroupAddChange_Call {
 	return &MockMisc_Sqlite3changegroupAddChange_Call{Call: _e.mock.On("Sqlite3changegroupAddChange", arg0, arg1)}
 }
 
@@ -5394,7 +5419,7 @@ type MockMisc_Sqlite3changegroupAddStrm_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pIn unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupAddStrm(arg0 interface{}, arg1 interface{}, pIn interface{}) *MockMisc_Sqlite3changegroupAddStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupAddStrm(arg0 any, arg1 any, pIn any) *MockMisc_Sqlite3changegroupAddStrm_Call {
 	return &MockMisc_Sqlite3changegroupAddStrm_Call{Call: _e.mock.On("Sqlite3changegroupAddStrm", arg0, arg1, pIn)}
 }
 
@@ -5444,7 +5469,7 @@ type MockMisc_Sqlite3changegroupDelete_Call struct {
 
 // Sqlite3changegroupDelete is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupDelete(arg0 interface{}) *MockMisc_Sqlite3changegroupDelete_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupDelete(arg0 any) *MockMisc_Sqlite3changegroupDelete_Call {
 	return &MockMisc_Sqlite3changegroupDelete_Call{Call: _e.mock.On("Sqlite3changegroupDelete", arg0)}
 }
 
@@ -5495,7 +5520,7 @@ type MockMisc_Sqlite3changegroupNew_Call struct {
 
 // Sqlite3changegroupNew is a helper method to define mock.On call
 //   - pp unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupNew(pp interface{}) *MockMisc_Sqlite3changegroupNew_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupNew(pp any) *MockMisc_Sqlite3changegroupNew_Call {
 	return &MockMisc_Sqlite3changegroupNew_Call{Call: _e.mock.On("Sqlite3changegroupNew", pp)}
 }
 
@@ -5548,7 +5573,7 @@ type MockMisc_Sqlite3changegroupOutput_Call struct {
 //   - arg0 unsafe.Pointer
 //   - pnData unsafe.Pointer
 //   - ppData unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupOutput(arg0 interface{}, pnData interface{}, ppData interface{}) *MockMisc_Sqlite3changegroupOutput_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupOutput(arg0 any, pnData any, ppData any) *MockMisc_Sqlite3changegroupOutput_Call {
 	return &MockMisc_Sqlite3changegroupOutput_Call{Call: _e.mock.On("Sqlite3changegroupOutput", arg0, pnData, ppData)}
 }
 
@@ -5611,7 +5636,7 @@ type MockMisc_Sqlite3changegroupOutputStrm_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changegroupOutputStrm(arg0 interface{}, arg1 interface{}, pOut interface{}) *MockMisc_Sqlite3changegroupOutputStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupOutputStrm(arg0 any, arg1 any, pOut any) *MockMisc_Sqlite3changegroupOutputStrm_Call {
 	return &MockMisc_Sqlite3changegroupOutputStrm_Call{Call: _e.mock.On("Sqlite3changegroupOutputStrm", arg0, arg1, pOut)}
 }
 
@@ -5674,7 +5699,7 @@ type MockMisc_Sqlite3changegroupSchema_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - zDb string
-func (_e *MockMisc_Expecter) Sqlite3changegroupSchema(arg0 interface{}, arg1 interface{}, zDb interface{}) *MockMisc_Sqlite3changegroupSchema_Call {
+func (_e *MockMisc_Expecter) Sqlite3changegroupSchema(arg0 any, arg1 any, zDb any) *MockMisc_Sqlite3changegroupSchema_Call {
 	return &MockMisc_Sqlite3changegroupSchema_Call{Call: _e.mock.On("Sqlite3changegroupSchema", arg0, arg1, zDb)}
 }
 
@@ -5740,7 +5765,7 @@ type MockMisc_Sqlite3changesetApply_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pCtx unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetApply(dB interface{}, nChangeset interface{}, pChangeset interface{}, arg0 interface{}, arg1 interface{}, pCtx interface{}) *MockMisc_Sqlite3changesetApply_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApply(dB any, nChangeset any, pChangeset any, arg0 any, arg1 any, pCtx any) *MockMisc_Sqlite3changesetApply_Call {
 	return &MockMisc_Sqlite3changesetApply_Call{Call: _e.mock.On("Sqlite3changesetApply", dB, nChangeset, pChangeset, arg0, arg1, pCtx)}
 }
 
@@ -5821,7 +5846,7 @@ type MockMisc_Sqlite3changesetApplyStrm_Call struct {
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
 //   - pCtx unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetApplyStrm(dB interface{}, arg0 interface{}, pIn interface{}, arg1 interface{}, arg2 interface{}, pCtx interface{}) *MockMisc_Sqlite3changesetApplyStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApplyStrm(dB any, arg0 any, pIn any, arg1 any, arg2 any, pCtx any) *MockMisc_Sqlite3changesetApplyStrm_Call {
 	return &MockMisc_Sqlite3changesetApplyStrm_Call{Call: _e.mock.On("Sqlite3changesetApplyStrm", dB, arg0, pIn, arg1, arg2, pCtx)}
 }
 
@@ -5905,7 +5930,7 @@ type MockMisc_Sqlite3changesetApplyV2_Call struct {
 //   - ppRebase unsafe.Pointer
 //   - pnRebase unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetApplyV2(dB interface{}, nChangeset interface{}, pChangeset interface{}, arg0 interface{}, arg1 interface{}, pCtx interface{}, ppRebase interface{}, pnRebase interface{}, flags interface{}) *MockMisc_Sqlite3changesetApplyV2_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApplyV2(dB any, nChangeset any, pChangeset any, arg0 any, arg1 any, pCtx any, ppRebase any, pnRebase any, flags any) *MockMisc_Sqlite3changesetApplyV2_Call {
 	return &MockMisc_Sqlite3changesetApplyV2_Call{Call: _e.mock.On("Sqlite3changesetApplyV2", dB, nChangeset, pChangeset, arg0, arg1, pCtx, ppRebase, pnRebase, flags)}
 }
 
@@ -6004,7 +6029,7 @@ type MockMisc_Sqlite3changesetApplyV2Strm_Call struct {
 //   - ppRebase unsafe.Pointer
 //   - pnRebase unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetApplyV2Strm(dB interface{}, arg0 interface{}, pIn interface{}, arg1 interface{}, arg2 interface{}, pCtx interface{}, ppRebase interface{}, pnRebase interface{}, flags interface{}) *MockMisc_Sqlite3changesetApplyV2Strm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApplyV2Strm(dB any, arg0 any, pIn any, arg1 any, arg2 any, pCtx any, ppRebase any, pnRebase any, flags any) *MockMisc_Sqlite3changesetApplyV2Strm_Call {
 	return &MockMisc_Sqlite3changesetApplyV2Strm_Call{Call: _e.mock.On("Sqlite3changesetApplyV2Strm", dB, arg0, pIn, arg1, arg2, pCtx, ppRebase, pnRebase, flags)}
 }
 
@@ -6103,7 +6128,7 @@ type MockMisc_Sqlite3changesetApplyV3_Call struct {
 //   - ppRebase unsafe.Pointer
 //   - pnRebase unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetApplyV3(dB interface{}, nChangeset interface{}, pChangeset interface{}, arg0 interface{}, arg1 interface{}, pCtx interface{}, ppRebase interface{}, pnRebase interface{}, flags interface{}) *MockMisc_Sqlite3changesetApplyV3_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApplyV3(dB any, nChangeset any, pChangeset any, arg0 any, arg1 any, pCtx any, ppRebase any, pnRebase any, flags any) *MockMisc_Sqlite3changesetApplyV3_Call {
 	return &MockMisc_Sqlite3changesetApplyV3_Call{Call: _e.mock.On("Sqlite3changesetApplyV3", dB, nChangeset, pChangeset, arg0, arg1, pCtx, ppRebase, pnRebase, flags)}
 }
 
@@ -6202,7 +6227,7 @@ type MockMisc_Sqlite3changesetApplyV3Strm_Call struct {
 //   - ppRebase unsafe.Pointer
 //   - pnRebase unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetApplyV3Strm(dB interface{}, arg0 interface{}, pIn interface{}, arg1 interface{}, arg2 interface{}, pCtx interface{}, ppRebase interface{}, pnRebase interface{}, flags interface{}) *MockMisc_Sqlite3changesetApplyV3Strm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetApplyV3Strm(dB any, arg0 any, pIn any, arg1 any, arg2 any, pCtx any, ppRebase any, pnRebase any, flags any) *MockMisc_Sqlite3changesetApplyV3Strm_Call {
 	return &MockMisc_Sqlite3changesetApplyV3Strm_Call{Call: _e.mock.On("Sqlite3changesetApplyV3Strm", dB, arg0, pIn, arg1, arg2, pCtx, ppRebase, pnRebase, flags)}
 }
 
@@ -6298,7 +6323,7 @@ type MockMisc_Sqlite3changesetConcat_Call struct {
 //   - pB unsafe.Pointer
 //   - pnOut unsafe.Pointer
 //   - ppOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetConcat(nA interface{}, pA interface{}, nB interface{}, pB interface{}, pnOut interface{}, ppOut interface{}) *MockMisc_Sqlite3changesetConcat_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetConcat(nA any, pA any, nB any, pB any, pnOut any, ppOut any) *MockMisc_Sqlite3changesetConcat_Call {
 	return &MockMisc_Sqlite3changesetConcat_Call{Call: _e.mock.On("Sqlite3changesetConcat", nA, pA, nB, pB, pnOut, ppOut)}
 }
 
@@ -6379,7 +6404,7 @@ type MockMisc_Sqlite3changesetConcatStrm_Call struct {
 //   - pInB unsafe.Pointer
 //   - arg2 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetConcatStrm(arg0 interface{}, pInA interface{}, arg1 interface{}, pInB interface{}, arg2 interface{}, pOut interface{}) *MockMisc_Sqlite3changesetConcatStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetConcatStrm(arg0 any, pInA any, arg1 any, pInB any, arg2 any, pOut any) *MockMisc_Sqlite3changesetConcatStrm_Call {
 	return &MockMisc_Sqlite3changesetConcatStrm_Call{Call: _e.mock.On("Sqlite3changesetConcatStrm", arg0, pInA, arg1, pInB, arg2, pOut)}
 }
 
@@ -6457,7 +6482,7 @@ type MockMisc_Sqlite3changesetConflict_Call struct {
 //   - pIter unsafe.Pointer
 //   - iVal int32
 //   - ppValue unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetConflict(pIter interface{}, iVal interface{}, ppValue interface{}) *MockMisc_Sqlite3changesetConflict_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetConflict(pIter any, iVal any, ppValue any) *MockMisc_Sqlite3changesetConflict_Call {
 	return &MockMisc_Sqlite3changesetConflict_Call{Call: _e.mock.On("Sqlite3changesetConflict", pIter, iVal, ppValue)}
 }
 
@@ -6518,7 +6543,7 @@ type MockMisc_Sqlite3changesetFinalize_Call struct {
 
 // Sqlite3changesetFinalize is a helper method to define mock.On call
 //   - pIter unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetFinalize(pIter interface{}) *MockMisc_Sqlite3changesetFinalize_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetFinalize(pIter any) *MockMisc_Sqlite3changesetFinalize_Call {
 	return &MockMisc_Sqlite3changesetFinalize_Call{Call: _e.mock.On("Sqlite3changesetFinalize", pIter)}
 }
 
@@ -6570,7 +6595,7 @@ type MockMisc_Sqlite3changesetFkConflicts_Call struct {
 // Sqlite3changesetFkConflicts is a helper method to define mock.On call
 //   - pIter unsafe.Pointer
 //   - pnOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetFkConflicts(pIter interface{}, pnOut interface{}) *MockMisc_Sqlite3changesetFkConflicts_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetFkConflicts(pIter any, pnOut any) *MockMisc_Sqlite3changesetFkConflicts_Call {
 	return &MockMisc_Sqlite3changesetFkConflicts_Call{Call: _e.mock.On("Sqlite3changesetFkConflicts", pIter, pnOut)}
 }
 
@@ -6629,7 +6654,7 @@ type MockMisc_Sqlite3changesetInvert_Call struct {
 //   - pIn unsafe.Pointer
 //   - pnOut unsafe.Pointer
 //   - ppOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetInvert(nIn interface{}, pIn interface{}, pnOut interface{}, ppOut interface{}) *MockMisc_Sqlite3changesetInvert_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetInvert(nIn any, pIn any, pnOut any, ppOut any) *MockMisc_Sqlite3changesetInvert_Call {
 	return &MockMisc_Sqlite3changesetInvert_Call{Call: _e.mock.On("Sqlite3changesetInvert", nIn, pIn, pnOut, ppOut)}
 }
 
@@ -6698,7 +6723,7 @@ type MockMisc_Sqlite3changesetInvertStrm_Call struct {
 //   - pIn unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetInvertStrm(arg0 interface{}, pIn interface{}, arg1 interface{}, pOut interface{}) *MockMisc_Sqlite3changesetInvertStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetInvertStrm(arg0 any, pIn any, arg1 any, pOut any) *MockMisc_Sqlite3changesetInvertStrm_Call {
 	return &MockMisc_Sqlite3changesetInvertStrm_Call{Call: _e.mock.On("Sqlite3changesetInvertStrm", arg0, pIn, arg1, pOut)}
 }
 
@@ -6766,7 +6791,7 @@ type MockMisc_Sqlite3changesetNew_Call struct {
 //   - pIter unsafe.Pointer
 //   - iVal int32
 //   - ppValue unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetNew(pIter interface{}, iVal interface{}, ppValue interface{}) *MockMisc_Sqlite3changesetNew_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetNew(pIter any, iVal any, ppValue any) *MockMisc_Sqlite3changesetNew_Call {
 	return &MockMisc_Sqlite3changesetNew_Call{Call: _e.mock.On("Sqlite3changesetNew", pIter, iVal, ppValue)}
 }
 
@@ -6827,7 +6852,7 @@ type MockMisc_Sqlite3changesetNext_Call struct {
 
 // Sqlite3changesetNext is a helper method to define mock.On call
 //   - pIter unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetNext(pIter interface{}) *MockMisc_Sqlite3changesetNext_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetNext(pIter any) *MockMisc_Sqlite3changesetNext_Call {
 	return &MockMisc_Sqlite3changesetNext_Call{Call: _e.mock.On("Sqlite3changesetNext", pIter)}
 }
 
@@ -6880,7 +6905,7 @@ type MockMisc_Sqlite3changesetOld_Call struct {
 //   - pIter unsafe.Pointer
 //   - iVal int32
 //   - ppValue unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetOld(pIter interface{}, iVal interface{}, ppValue interface{}) *MockMisc_Sqlite3changesetOld_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetOld(pIter any, iVal any, ppValue any) *MockMisc_Sqlite3changesetOld_Call {
 	return &MockMisc_Sqlite3changesetOld_Call{Call: _e.mock.On("Sqlite3changesetOld", pIter, iVal, ppValue)}
 }
 
@@ -6945,7 +6970,7 @@ type MockMisc_Sqlite3changesetOp_Call struct {
 //   - pnCol unsafe.Pointer
 //   - pOp unsafe.Pointer
 //   - pbIndirect unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetOp(pIter interface{}, pzTab interface{}, pnCol interface{}, pOp interface{}, pbIndirect interface{}) *MockMisc_Sqlite3changesetOp_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetOp(pIter any, pzTab any, pnCol any, pOp any, pbIndirect any) *MockMisc_Sqlite3changesetOp_Call {
 	return &MockMisc_Sqlite3changesetOp_Call{Call: _e.mock.On("Sqlite3changesetOp", pIter, pzTab, pnCol, pOp, pbIndirect)}
 }
 
@@ -7018,7 +7043,7 @@ type MockMisc_Sqlite3changesetPk_Call struct {
 //   - pIter unsafe.Pointer
 //   - pabPK unsafe.Pointer
 //   - pnCol unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetPk(pIter interface{}, pabPK interface{}, pnCol interface{}) *MockMisc_Sqlite3changesetPk_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetPk(pIter any, pabPK any, pnCol any) *MockMisc_Sqlite3changesetPk_Call {
 	return &MockMisc_Sqlite3changesetPk_Call{Call: _e.mock.On("Sqlite3changesetPk", pIter, pabPK, pnCol)}
 }
 
@@ -7081,7 +7106,7 @@ type MockMisc_Sqlite3changesetStart_Call struct {
 //   - pp unsafe.Pointer
 //   - nChangeset int32
 //   - pChangeset unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetStart(pp interface{}, nChangeset interface{}, pChangeset interface{}) *MockMisc_Sqlite3changesetStart_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetStart(pp any, nChangeset any, pChangeset any) *MockMisc_Sqlite3changesetStart_Call {
 	return &MockMisc_Sqlite3changesetStart_Call{Call: _e.mock.On("Sqlite3changesetStart", pp, nChangeset, pChangeset)}
 }
 
@@ -7144,7 +7169,7 @@ type MockMisc_Sqlite3changesetStartStrm_Call struct {
 //   - pp unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - pIn unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3changesetStartStrm(pp interface{}, arg0 interface{}, pIn interface{}) *MockMisc_Sqlite3changesetStartStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetStartStrm(pp any, arg0 any, pIn any) *MockMisc_Sqlite3changesetStartStrm_Call {
 	return &MockMisc_Sqlite3changesetStartStrm_Call{Call: _e.mock.On("Sqlite3changesetStartStrm", pp, arg0, pIn)}
 }
 
@@ -7208,7 +7233,7 @@ type MockMisc_Sqlite3changesetStartV2_Call struct {
 //   - nChangeset int32
 //   - pChangeset unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetStartV2(pp interface{}, nChangeset interface{}, pChangeset interface{}, flags interface{}) *MockMisc_Sqlite3changesetStartV2_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetStartV2(pp any, nChangeset any, pChangeset any, flags any) *MockMisc_Sqlite3changesetStartV2_Call {
 	return &MockMisc_Sqlite3changesetStartV2_Call{Call: _e.mock.On("Sqlite3changesetStartV2", pp, nChangeset, pChangeset, flags)}
 }
 
@@ -7277,7 +7302,7 @@ type MockMisc_Sqlite3changesetStartV2Strm_Call struct {
 //   - arg0 unsafe.Pointer
 //   - pIn unsafe.Pointer
 //   - flags int32
-func (_e *MockMisc_Expecter) Sqlite3changesetStartV2Strm(pp interface{}, arg0 interface{}, pIn interface{}, flags interface{}) *MockMisc_Sqlite3changesetStartV2Strm_Call {
+func (_e *MockMisc_Expecter) Sqlite3changesetStartV2Strm(pp any, arg0 any, pIn any, flags any) *MockMisc_Sqlite3changesetStartV2Strm_Call {
 	return &MockMisc_Sqlite3changesetStartV2Strm_Call{Call: _e.mock.On("Sqlite3changesetStartV2Strm", pp, arg0, pIn, flags)}
 }
 
@@ -7345,7 +7370,7 @@ type MockMisc_Sqlite3rebaserConfigure_Call struct {
 //   - arg0 unsafe.Pointer
 //   - nRebase int32
 //   - pRebase unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3rebaserConfigure(arg0 interface{}, nRebase interface{}, pRebase interface{}) *MockMisc_Sqlite3rebaserConfigure_Call {
+func (_e *MockMisc_Expecter) Sqlite3rebaserConfigure(arg0 any, nRebase any, pRebase any) *MockMisc_Sqlite3rebaserConfigure_Call {
 	return &MockMisc_Sqlite3rebaserConfigure_Call{Call: _e.mock.On("Sqlite3rebaserConfigure", arg0, nRebase, pRebase)}
 }
 
@@ -7406,7 +7431,7 @@ type MockMisc_Sqlite3rebaserCreate_Call struct {
 
 // Sqlite3rebaserCreate is a helper method to define mock.On call
 //   - ppNew unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3rebaserCreate(ppNew interface{}) *MockMisc_Sqlite3rebaserCreate_Call {
+func (_e *MockMisc_Expecter) Sqlite3rebaserCreate(ppNew any) *MockMisc_Sqlite3rebaserCreate_Call {
 	return &MockMisc_Sqlite3rebaserCreate_Call{Call: _e.mock.On("Sqlite3rebaserCreate", ppNew)}
 }
 
@@ -7446,7 +7471,7 @@ type MockMisc_Sqlite3rebaserDelete_Call struct {
 
 // Sqlite3rebaserDelete is a helper method to define mock.On call
 //   - p unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3rebaserDelete(p interface{}) *MockMisc_Sqlite3rebaserDelete_Call {
+func (_e *MockMisc_Expecter) Sqlite3rebaserDelete(p any) *MockMisc_Sqlite3rebaserDelete_Call {
 	return &MockMisc_Sqlite3rebaserDelete_Call{Call: _e.mock.On("Sqlite3rebaserDelete", p)}
 }
 
@@ -7501,7 +7526,7 @@ type MockMisc_Sqlite3rebaserRebase_Call struct {
 //   - pIn unsafe.Pointer
 //   - pnOut unsafe.Pointer
 //   - ppOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3rebaserRebase(arg0 interface{}, nIn interface{}, pIn interface{}, pnOut interface{}, ppOut interface{}) *MockMisc_Sqlite3rebaserRebase_Call {
+func (_e *MockMisc_Expecter) Sqlite3rebaserRebase(arg0 any, nIn any, pIn any, pnOut any, ppOut any) *MockMisc_Sqlite3rebaserRebase_Call {
 	return &MockMisc_Sqlite3rebaserRebase_Call{Call: _e.mock.On("Sqlite3rebaserRebase", arg0, nIn, pIn, pnOut, ppOut)}
 }
 
@@ -7576,7 +7601,7 @@ type MockMisc_Sqlite3rebaserRebaseStrm_Call struct {
 //   - pIn unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3rebaserRebaseStrm(pRebaser interface{}, arg0 interface{}, pIn interface{}, arg1 interface{}, pOut interface{}) *MockMisc_Sqlite3rebaserRebaseStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3rebaserRebaseStrm(pRebaser any, arg0 any, pIn any, arg1 any, pOut any) *MockMisc_Sqlite3rebaserRebaseStrm_Call {
 	return &MockMisc_Sqlite3rebaserRebaseStrm_Call{Call: _e.mock.On("Sqlite3rebaserRebaseStrm", pRebaser, arg0, pIn, arg1, pOut)}
 }
 
@@ -7648,7 +7673,7 @@ type MockMisc_Sqlite3sessionAttach_Call struct {
 // Sqlite3sessionAttach is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
 //   - zTab string
-func (_e *MockMisc_Expecter) Sqlite3sessionAttach(pSession interface{}, zTab interface{}) *MockMisc_Sqlite3sessionAttach_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionAttach(pSession any, zTab any) *MockMisc_Sqlite3sessionAttach_Call {
 	return &MockMisc_Sqlite3sessionAttach_Call{Call: _e.mock.On("Sqlite3sessionAttach", pSession, zTab)}
 }
 
@@ -7706,7 +7731,7 @@ type MockMisc_Sqlite3sessionChangeset_Call struct {
 //   - pSession unsafe.Pointer
 //   - pnChangeset unsafe.Pointer
 //   - ppChangeset unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionChangeset(pSession interface{}, pnChangeset interface{}, ppChangeset interface{}) *MockMisc_Sqlite3sessionChangeset_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionChangeset(pSession any, pnChangeset any, ppChangeset any) *MockMisc_Sqlite3sessionChangeset_Call {
 	return &MockMisc_Sqlite3sessionChangeset_Call{Call: _e.mock.On("Sqlite3sessionChangeset", pSession, pnChangeset, ppChangeset)}
 }
 
@@ -7767,7 +7792,7 @@ type MockMisc_Sqlite3sessionChangesetSize_Call struct {
 
 // Sqlite3sessionChangesetSize is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionChangesetSize(pSession interface{}) *MockMisc_Sqlite3sessionChangesetSize_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionChangesetSize(pSession any) *MockMisc_Sqlite3sessionChangesetSize_Call {
 	return &MockMisc_Sqlite3sessionChangesetSize_Call{Call: _e.mock.On("Sqlite3sessionChangesetSize", pSession)}
 }
 
@@ -7820,7 +7845,7 @@ type MockMisc_Sqlite3sessionChangesetStrm_Call struct {
 //   - pSession unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionChangesetStrm(pSession interface{}, arg0 interface{}, pOut interface{}) *MockMisc_Sqlite3sessionChangesetStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionChangesetStrm(pSession any, arg0 any, pOut any) *MockMisc_Sqlite3sessionChangesetStrm_Call {
 	return &MockMisc_Sqlite3sessionChangesetStrm_Call{Call: _e.mock.On("Sqlite3sessionChangesetStrm", pSession, arg0, pOut)}
 }
 
@@ -7882,7 +7907,7 @@ type MockMisc_Sqlite3sessionConfig_Call struct {
 // Sqlite3sessionConfig is a helper method to define mock.On call
 //   - op int32
 //   - pArg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionConfig(op interface{}, pArg interface{}) *MockMisc_Sqlite3sessionConfig_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionConfig(op any, pArg any) *MockMisc_Sqlite3sessionConfig_Call {
 	return &MockMisc_Sqlite3sessionConfig_Call{Call: _e.mock.On("Sqlite3sessionConfig", op, pArg)}
 }
 
@@ -7940,7 +7965,7 @@ type MockMisc_Sqlite3sessionCreate_Call struct {
 //   - dB unsafe.Pointer
 //   - zDb string
 //   - ppSession unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionCreate(dB interface{}, zDb interface{}, ppSession interface{}) *MockMisc_Sqlite3sessionCreate_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionCreate(dB any, zDb any, ppSession any) *MockMisc_Sqlite3sessionCreate_Call {
 	return &MockMisc_Sqlite3sessionCreate_Call{Call: _e.mock.On("Sqlite3sessionCreate", dB, zDb, ppSession)}
 }
 
@@ -7990,7 +8015,7 @@ type MockMisc_Sqlite3sessionDelete_Call struct {
 
 // Sqlite3sessionDelete is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionDelete(pSession interface{}) *MockMisc_Sqlite3sessionDelete_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionDelete(pSession any) *MockMisc_Sqlite3sessionDelete_Call {
 	return &MockMisc_Sqlite3sessionDelete_Call{Call: _e.mock.On("Sqlite3sessionDelete", pSession)}
 }
 
@@ -8044,7 +8069,7 @@ type MockMisc_Sqlite3sessionDiff_Call struct {
 //   - zFromDb string
 //   - zTbl string
 //   - pzErrMsg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionDiff(pSession interface{}, zFromDb interface{}, zTbl interface{}, pzErrMsg interface{}) *MockMisc_Sqlite3sessionDiff_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionDiff(pSession any, zFromDb any, zTbl any, pzErrMsg any) *MockMisc_Sqlite3sessionDiff_Call {
 	return &MockMisc_Sqlite3sessionDiff_Call{Call: _e.mock.On("Sqlite3sessionDiff", pSession, zFromDb, zTbl, pzErrMsg)}
 }
 
@@ -8111,7 +8136,7 @@ type MockMisc_Sqlite3sessionEnable_Call struct {
 // Sqlite3sessionEnable is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
 //   - bEnable int32
-func (_e *MockMisc_Expecter) Sqlite3sessionEnable(pSession interface{}, bEnable interface{}) *MockMisc_Sqlite3sessionEnable_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionEnable(pSession any, bEnable any) *MockMisc_Sqlite3sessionEnable_Call {
 	return &MockMisc_Sqlite3sessionEnable_Call{Call: _e.mock.On("Sqlite3sessionEnable", pSession, bEnable)}
 }
 
@@ -8168,7 +8193,7 @@ type MockMisc_Sqlite3sessionIndirect_Call struct {
 // Sqlite3sessionIndirect is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
 //   - bIndirect int32
-func (_e *MockMisc_Expecter) Sqlite3sessionIndirect(pSession interface{}, bIndirect interface{}) *MockMisc_Sqlite3sessionIndirect_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionIndirect(pSession any, bIndirect any) *MockMisc_Sqlite3sessionIndirect_Call {
 	return &MockMisc_Sqlite3sessionIndirect_Call{Call: _e.mock.On("Sqlite3sessionIndirect", pSession, bIndirect)}
 }
 
@@ -8224,7 +8249,7 @@ type MockMisc_Sqlite3sessionIsempty_Call struct {
 
 // Sqlite3sessionIsempty is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionIsempty(pSession interface{}) *MockMisc_Sqlite3sessionIsempty_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionIsempty(pSession any) *MockMisc_Sqlite3sessionIsempty_Call {
 	return &MockMisc_Sqlite3sessionIsempty_Call{Call: _e.mock.On("Sqlite3sessionIsempty", pSession)}
 }
 
@@ -8275,7 +8300,7 @@ type MockMisc_Sqlite3sessionMemoryUsed_Call struct {
 
 // Sqlite3sessionMemoryUsed is a helper method to define mock.On call
 //   - pSession unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionMemoryUsed(pSession interface{}) *MockMisc_Sqlite3sessionMemoryUsed_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionMemoryUsed(pSession any) *MockMisc_Sqlite3sessionMemoryUsed_Call {
 	return &MockMisc_Sqlite3sessionMemoryUsed_Call{Call: _e.mock.On("Sqlite3sessionMemoryUsed", pSession)}
 }
 
@@ -8328,7 +8353,7 @@ type MockMisc_Sqlite3sessionObjectConfig_Call struct {
 //   - arg0 unsafe.Pointer
 //   - op int32
 //   - pArg unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionObjectConfig(arg0 interface{}, op interface{}, pArg interface{}) *MockMisc_Sqlite3sessionObjectConfig_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionObjectConfig(arg0 any, op any, pArg any) *MockMisc_Sqlite3sessionObjectConfig_Call {
 	return &MockMisc_Sqlite3sessionObjectConfig_Call{Call: _e.mock.On("Sqlite3sessionObjectConfig", arg0, op, pArg)}
 }
 
@@ -8391,7 +8416,7 @@ type MockMisc_Sqlite3sessionPatchset_Call struct {
 //   - pSession unsafe.Pointer
 //   - pnPatchset unsafe.Pointer
 //   - ppPatchset unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionPatchset(pSession interface{}, pnPatchset interface{}, ppPatchset interface{}) *MockMisc_Sqlite3sessionPatchset_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionPatchset(pSession any, pnPatchset any, ppPatchset any) *MockMisc_Sqlite3sessionPatchset_Call {
 	return &MockMisc_Sqlite3sessionPatchset_Call{Call: _e.mock.On("Sqlite3sessionPatchset", pSession, pnPatchset, ppPatchset)}
 }
 
@@ -8454,7 +8479,7 @@ type MockMisc_Sqlite3sessionPatchsetStrm_Call struct {
 //   - pSession unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - pOut unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionPatchsetStrm(pSession interface{}, arg0 interface{}, pOut interface{}) *MockMisc_Sqlite3sessionPatchsetStrm_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionPatchsetStrm(pSession any, arg0 any, pOut any) *MockMisc_Sqlite3sessionPatchsetStrm_Call {
 	return &MockMisc_Sqlite3sessionPatchsetStrm_Call{Call: _e.mock.On("Sqlite3sessionPatchsetStrm", pSession, arg0, pOut)}
 }
 
@@ -8506,7 +8531,7 @@ type MockMisc_Sqlite3sessionTableFilter_Call struct {
 //   - pSession unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - pCtx unsafe.Pointer
-func (_e *MockMisc_Expecter) Sqlite3sessionTableFilter(pSession interface{}, arg0 interface{}, pCtx interface{}) *MockMisc_Sqlite3sessionTableFilter_Call {
+func (_e *MockMisc_Expecter) Sqlite3sessionTableFilter(pSession any, arg0 any, pCtx any) *MockMisc_Sqlite3sessionTableFilter_Call {
 	return &MockMisc_Sqlite3sessionTableFilter_Call{Call: _e.mock.On("Sqlite3sessionTableFilter", pSession, arg0, pCtx)}
 }
 

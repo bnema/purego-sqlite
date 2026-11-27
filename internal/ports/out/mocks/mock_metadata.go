@@ -16,10 +16,19 @@ func NewMockMetadata(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockMetadata {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockMetadata{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockMetadata_Sqlite3Changes_Call struct {
 
 // Sqlite3Changes is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3Changes(arg0 interface{}) *MockMetadata_Sqlite3Changes_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Changes(arg0 any) *MockMetadata_Sqlite3Changes_Call {
 	return &MockMetadata_Sqlite3Changes_Call{Call: _e.mock.On("Sqlite3Changes", arg0)}
 }
 
@@ -112,7 +121,7 @@ type MockMetadata_Sqlite3Changes64_Call struct {
 
 // Sqlite3Changes64 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3Changes64(arg0 interface{}) *MockMetadata_Sqlite3Changes64_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Changes64(arg0 any) *MockMetadata_Sqlite3Changes64_Call {
 	return &MockMetadata_Sqlite3Changes64_Call{Call: _e.mock.On("Sqlite3Changes64", arg0)}
 }
 
@@ -163,7 +172,7 @@ type MockMetadata_Sqlite3Errcode_Call struct {
 
 // Sqlite3Errcode is a helper method to define mock.On call
 //   - dB unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3Errcode(dB interface{}) *MockMetadata_Sqlite3Errcode_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Errcode(dB any) *MockMetadata_Sqlite3Errcode_Call {
 	return &MockMetadata_Sqlite3Errcode_Call{Call: _e.mock.On("Sqlite3Errcode", dB)}
 }
 
@@ -214,7 +223,7 @@ type MockMetadata_Sqlite3Errmsg_Call struct {
 
 // Sqlite3Errmsg is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3Errmsg(arg0 interface{}) *MockMetadata_Sqlite3Errmsg_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Errmsg(arg0 any) *MockMetadata_Sqlite3Errmsg_Call {
 	return &MockMetadata_Sqlite3Errmsg_Call{Call: _e.mock.On("Sqlite3Errmsg", arg0)}
 }
 
@@ -253,7 +262,9 @@ func (_mock *MockMetadata) Sqlite3Errmsg16(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -265,7 +276,7 @@ type MockMetadata_Sqlite3Errmsg16_Call struct {
 
 // Sqlite3Errmsg16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3Errmsg16(arg0 interface{}) *MockMetadata_Sqlite3Errmsg16_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Errmsg16(arg0 any) *MockMetadata_Sqlite3Errmsg16_Call {
 	return &MockMetadata_Sqlite3Errmsg16_Call{Call: _e.mock.On("Sqlite3Errmsg16", arg0)}
 }
 
@@ -316,7 +327,7 @@ type MockMetadata_Sqlite3ErrorOffset_Call struct {
 
 // Sqlite3ErrorOffset is a helper method to define mock.On call
 //   - dB unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3ErrorOffset(dB interface{}) *MockMetadata_Sqlite3ErrorOffset_Call {
+func (_e *MockMetadata_Expecter) Sqlite3ErrorOffset(dB any) *MockMetadata_Sqlite3ErrorOffset_Call {
 	return &MockMetadata_Sqlite3ErrorOffset_Call{Call: _e.mock.On("Sqlite3ErrorOffset", dB)}
 }
 
@@ -367,7 +378,7 @@ type MockMetadata_Sqlite3Errstr_Call struct {
 
 // Sqlite3Errstr is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMetadata_Expecter) Sqlite3Errstr(arg0 interface{}) *MockMetadata_Sqlite3Errstr_Call {
+func (_e *MockMetadata_Expecter) Sqlite3Errstr(arg0 any) *MockMetadata_Sqlite3Errstr_Call {
 	return &MockMetadata_Sqlite3Errstr_Call{Call: _e.mock.On("Sqlite3Errstr", arg0)}
 }
 
@@ -418,7 +429,7 @@ type MockMetadata_Sqlite3ExtendedErrcode_Call struct {
 
 // Sqlite3ExtendedErrcode is a helper method to define mock.On call
 //   - dB unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3ExtendedErrcode(dB interface{}) *MockMetadata_Sqlite3ExtendedErrcode_Call {
+func (_e *MockMetadata_Expecter) Sqlite3ExtendedErrcode(dB any) *MockMetadata_Sqlite3ExtendedErrcode_Call {
 	return &MockMetadata_Sqlite3ExtendedErrcode_Call{Call: _e.mock.On("Sqlite3ExtendedErrcode", dB)}
 }
 
@@ -469,7 +480,7 @@ type MockMetadata_Sqlite3LastInsertRowid_Call struct {
 
 // Sqlite3LastInsertRowid is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3LastInsertRowid(arg0 interface{}) *MockMetadata_Sqlite3LastInsertRowid_Call {
+func (_e *MockMetadata_Expecter) Sqlite3LastInsertRowid(arg0 any) *MockMetadata_Sqlite3LastInsertRowid_Call {
 	return &MockMetadata_Sqlite3LastInsertRowid_Call{Call: _e.mock.On("Sqlite3LastInsertRowid", arg0)}
 }
 
@@ -510,7 +521,7 @@ type MockMetadata_Sqlite3SetLastInsertRowid_Call struct {
 // Sqlite3SetLastInsertRowid is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - sqlite3Int64 uintptr
-func (_e *MockMetadata_Expecter) Sqlite3SetLastInsertRowid(arg0 interface{}, sqlite3Int64 interface{}) *MockMetadata_Sqlite3SetLastInsertRowid_Call {
+func (_e *MockMetadata_Expecter) Sqlite3SetLastInsertRowid(arg0 any, sqlite3Int64 any) *MockMetadata_Sqlite3SetLastInsertRowid_Call {
 	return &MockMetadata_Sqlite3SetLastInsertRowid_Call{Call: _e.mock.On("Sqlite3SetLastInsertRowid", arg0, sqlite3Int64)}
 }
 
@@ -566,7 +577,7 @@ type MockMetadata_Sqlite3TotalChanges_Call struct {
 
 // Sqlite3TotalChanges is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3TotalChanges(arg0 interface{}) *MockMetadata_Sqlite3TotalChanges_Call {
+func (_e *MockMetadata_Expecter) Sqlite3TotalChanges(arg0 any) *MockMetadata_Sqlite3TotalChanges_Call {
 	return &MockMetadata_Sqlite3TotalChanges_Call{Call: _e.mock.On("Sqlite3TotalChanges", arg0)}
 }
 
@@ -617,7 +628,7 @@ type MockMetadata_Sqlite3TotalChanges64_Call struct {
 
 // Sqlite3TotalChanges64 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMetadata_Expecter) Sqlite3TotalChanges64(arg0 interface{}) *MockMetadata_Sqlite3TotalChanges64_Call {
+func (_e *MockMetadata_Expecter) Sqlite3TotalChanges64(arg0 any) *MockMetadata_Sqlite3TotalChanges64_Call {
 	return &MockMetadata_Sqlite3TotalChanges64_Call{Call: _e.mock.On("Sqlite3TotalChanges64", arg0)}
 }
 

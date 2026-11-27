@@ -16,10 +16,19 @@ func NewMockColumn(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockColumn {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockColumn{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -49,7 +58,9 @@ func (_mock *MockColumn) Sqlite3ColumnBlob(arg0 unsafe.Pointer, iCol int32) unsa
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, iCol)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -62,7 +73,7 @@ type MockColumn_Sqlite3ColumnBlob_Call struct {
 // Sqlite3ColumnBlob is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnBlob(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnBlob_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnBlob(arg0 any, iCol any) *MockColumn_Sqlite3ColumnBlob_Call {
 	return &MockColumn_Sqlite3ColumnBlob_Call{Call: _e.mock.On("Sqlite3ColumnBlob", arg0, iCol)}
 }
 
@@ -119,7 +130,7 @@ type MockColumn_Sqlite3ColumnBytes_Call struct {
 // Sqlite3ColumnBytes is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnBytes(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnBytes_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnBytes(arg0 any, iCol any) *MockColumn_Sqlite3ColumnBytes_Call {
 	return &MockColumn_Sqlite3ColumnBytes_Call{Call: _e.mock.On("Sqlite3ColumnBytes", arg0, iCol)}
 }
 
@@ -176,7 +187,7 @@ type MockColumn_Sqlite3ColumnBytes16_Call struct {
 // Sqlite3ColumnBytes16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnBytes16(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnBytes16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnBytes16(arg0 any, iCol any) *MockColumn_Sqlite3ColumnBytes16_Call {
 	return &MockColumn_Sqlite3ColumnBytes16_Call{Call: _e.mock.On("Sqlite3ColumnBytes16", arg0, iCol)}
 }
 
@@ -232,7 +243,7 @@ type MockColumn_Sqlite3ColumnCount_Call struct {
 
 // Sqlite3ColumnCount is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockColumn_Expecter) Sqlite3ColumnCount(pStmt interface{}) *MockColumn_Sqlite3ColumnCount_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnCount(pStmt any) *MockColumn_Sqlite3ColumnCount_Call {
 	return &MockColumn_Sqlite3ColumnCount_Call{Call: _e.mock.On("Sqlite3ColumnCount", pStmt)}
 }
 
@@ -284,7 +295,7 @@ type MockColumn_Sqlite3ColumnDatabaseName_Call struct {
 // Sqlite3ColumnDatabaseName is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnDatabaseName(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnDatabaseName_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnDatabaseName(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnDatabaseName_Call {
 	return &MockColumn_Sqlite3ColumnDatabaseName_Call{Call: _e.mock.On("Sqlite3ColumnDatabaseName", arg0, arg1)}
 }
 
@@ -328,7 +339,9 @@ func (_mock *MockColumn) Sqlite3ColumnDatabaseName16(arg0 unsafe.Pointer, arg1 u
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -341,7 +354,7 @@ type MockColumn_Sqlite3ColumnDatabaseName16_Call struct {
 // Sqlite3ColumnDatabaseName16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnDatabaseName16(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnDatabaseName16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnDatabaseName16(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnDatabaseName16_Call {
 	return &MockColumn_Sqlite3ColumnDatabaseName16_Call{Call: _e.mock.On("Sqlite3ColumnDatabaseName16", arg0, arg1)}
 }
 
@@ -398,7 +411,7 @@ type MockColumn_Sqlite3ColumnDecltype_Call struct {
 // Sqlite3ColumnDecltype is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnDecltype(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnDecltype_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnDecltype(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnDecltype_Call {
 	return &MockColumn_Sqlite3ColumnDecltype_Call{Call: _e.mock.On("Sqlite3ColumnDecltype", arg0, arg1)}
 }
 
@@ -442,7 +455,9 @@ func (_mock *MockColumn) Sqlite3ColumnDecltype16(arg0 unsafe.Pointer, arg1 uintp
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -455,7 +470,7 @@ type MockColumn_Sqlite3ColumnDecltype16_Call struct {
 // Sqlite3ColumnDecltype16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnDecltype16(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnDecltype16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnDecltype16(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnDecltype16_Call {
 	return &MockColumn_Sqlite3ColumnDecltype16_Call{Call: _e.mock.On("Sqlite3ColumnDecltype16", arg0, arg1)}
 }
 
@@ -512,7 +527,7 @@ type MockColumn_Sqlite3ColumnDouble_Call struct {
 // Sqlite3ColumnDouble is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnDouble(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnDouble_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnDouble(arg0 any, iCol any) *MockColumn_Sqlite3ColumnDouble_Call {
 	return &MockColumn_Sqlite3ColumnDouble_Call{Call: _e.mock.On("Sqlite3ColumnDouble", arg0, iCol)}
 }
 
@@ -569,7 +584,7 @@ type MockColumn_Sqlite3ColumnInt_Call struct {
 // Sqlite3ColumnInt is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnInt(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnInt_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnInt(arg0 any, iCol any) *MockColumn_Sqlite3ColumnInt_Call {
 	return &MockColumn_Sqlite3ColumnInt_Call{Call: _e.mock.On("Sqlite3ColumnInt", arg0, iCol)}
 }
 
@@ -626,7 +641,7 @@ type MockColumn_Sqlite3ColumnInt64_Call struct {
 // Sqlite3ColumnInt64 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnInt64(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnInt64_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnInt64(arg0 any, iCol any) *MockColumn_Sqlite3ColumnInt64_Call {
 	return &MockColumn_Sqlite3ColumnInt64_Call{Call: _e.mock.On("Sqlite3ColumnInt64", arg0, iCol)}
 }
 
@@ -683,7 +698,7 @@ type MockColumn_Sqlite3ColumnName_Call struct {
 // Sqlite3ColumnName is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - n int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnName(arg0 interface{}, n interface{}) *MockColumn_Sqlite3ColumnName_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnName(arg0 any, n any) *MockColumn_Sqlite3ColumnName_Call {
 	return &MockColumn_Sqlite3ColumnName_Call{Call: _e.mock.On("Sqlite3ColumnName", arg0, n)}
 }
 
@@ -727,7 +742,9 @@ func (_mock *MockColumn) Sqlite3ColumnName16(arg0 unsafe.Pointer, n int32) unsaf
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, n)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -740,7 +757,7 @@ type MockColumn_Sqlite3ColumnName16_Call struct {
 // Sqlite3ColumnName16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - n int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnName16(arg0 interface{}, n interface{}) *MockColumn_Sqlite3ColumnName16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnName16(arg0 any, n any) *MockColumn_Sqlite3ColumnName16_Call {
 	return &MockColumn_Sqlite3ColumnName16_Call{Call: _e.mock.On("Sqlite3ColumnName16", arg0, n)}
 }
 
@@ -797,7 +814,7 @@ type MockColumn_Sqlite3ColumnOriginName_Call struct {
 // Sqlite3ColumnOriginName is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnOriginName(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnOriginName_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnOriginName(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnOriginName_Call {
 	return &MockColumn_Sqlite3ColumnOriginName_Call{Call: _e.mock.On("Sqlite3ColumnOriginName", arg0, arg1)}
 }
 
@@ -841,7 +858,9 @@ func (_mock *MockColumn) Sqlite3ColumnOriginName16(arg0 unsafe.Pointer, arg1 uin
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -854,7 +873,7 @@ type MockColumn_Sqlite3ColumnOriginName16_Call struct {
 // Sqlite3ColumnOriginName16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnOriginName16(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnOriginName16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnOriginName16(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnOriginName16_Call {
 	return &MockColumn_Sqlite3ColumnOriginName16_Call{Call: _e.mock.On("Sqlite3ColumnOriginName16", arg0, arg1)}
 }
 
@@ -911,7 +930,7 @@ type MockColumn_Sqlite3ColumnTableName_Call struct {
 // Sqlite3ColumnTableName is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnTableName(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnTableName_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnTableName(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnTableName_Call {
 	return &MockColumn_Sqlite3ColumnTableName_Call{Call: _e.mock.On("Sqlite3ColumnTableName", arg0, arg1)}
 }
 
@@ -955,7 +974,9 @@ func (_mock *MockColumn) Sqlite3ColumnTableName16(arg0 unsafe.Pointer, arg1 uint
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -968,7 +989,7 @@ type MockColumn_Sqlite3ColumnTableName16_Call struct {
 // Sqlite3ColumnTableName16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockColumn_Expecter) Sqlite3ColumnTableName16(arg0 interface{}, arg1 interface{}) *MockColumn_Sqlite3ColumnTableName16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnTableName16(arg0 any, arg1 any) *MockColumn_Sqlite3ColumnTableName16_Call {
 	return &MockColumn_Sqlite3ColumnTableName16_Call{Call: _e.mock.On("Sqlite3ColumnTableName16", arg0, arg1)}
 }
 
@@ -1027,7 +1048,7 @@ type MockColumn_Sqlite3ColumnText_Call struct {
 // Sqlite3ColumnText is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnText(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnText_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnText(arg0 any, iCol any) *MockColumn_Sqlite3ColumnText_Call {
 	return &MockColumn_Sqlite3ColumnText_Call{Call: _e.mock.On("Sqlite3ColumnText", arg0, iCol)}
 }
 
@@ -1071,7 +1092,9 @@ func (_mock *MockColumn) Sqlite3ColumnText16(arg0 unsafe.Pointer, iCol int32) un
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, iCol)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -1084,7 +1107,7 @@ type MockColumn_Sqlite3ColumnText16_Call struct {
 // Sqlite3ColumnText16 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnText16(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnText16_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnText16(arg0 any, iCol any) *MockColumn_Sqlite3ColumnText16_Call {
 	return &MockColumn_Sqlite3ColumnText16_Call{Call: _e.mock.On("Sqlite3ColumnText16", arg0, iCol)}
 }
 
@@ -1141,7 +1164,7 @@ type MockColumn_Sqlite3ColumnType_Call struct {
 // Sqlite3ColumnType is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnType(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnType_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnType(arg0 any, iCol any) *MockColumn_Sqlite3ColumnType_Call {
 	return &MockColumn_Sqlite3ColumnType_Call{Call: _e.mock.On("Sqlite3ColumnType", arg0, iCol)}
 }
 
@@ -1185,7 +1208,9 @@ func (_mock *MockColumn) Sqlite3ColumnValue(arg0 unsafe.Pointer, iCol int32) uns
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, iCol)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -1198,7 +1223,7 @@ type MockColumn_Sqlite3ColumnValue_Call struct {
 // Sqlite3ColumnValue is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - iCol int32
-func (_e *MockColumn_Expecter) Sqlite3ColumnValue(arg0 interface{}, iCol interface{}) *MockColumn_Sqlite3ColumnValue_Call {
+func (_e *MockColumn_Expecter) Sqlite3ColumnValue(arg0 any, iCol any) *MockColumn_Sqlite3ColumnValue_Call {
 	return &MockColumn_Sqlite3ColumnValue_Call{Call: _e.mock.On("Sqlite3ColumnValue", arg0, iCol)}
 }
 
@@ -1254,7 +1279,7 @@ type MockColumn_Sqlite3DataCount_Call struct {
 
 // Sqlite3DataCount is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockColumn_Expecter) Sqlite3DataCount(pStmt interface{}) *MockColumn_Sqlite3DataCount_Call {
+func (_e *MockColumn_Expecter) Sqlite3DataCount(pStmt any) *MockColumn_Sqlite3DataCount_Call {
 	return &MockColumn_Sqlite3DataCount_Call{Call: _e.mock.On("Sqlite3DataCount", pStmt)}
 }
 

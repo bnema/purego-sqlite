@@ -15,10 +15,19 @@ func NewMockDB(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockDB {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockDB{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -122,21 +131,21 @@ type MockDB_Exec_Call struct {
 // Exec is a helper method to define mock.On call
 //   - sql string
 //   - args ...any
-func (_e *MockDB_Expecter) Exec(sql interface{}, args ...interface{}) *MockDB_Exec_Call {
+func (_e *MockDB_Expecter) Exec(sql any, args ...any) *MockDB_Exec_Call {
 	return &MockDB_Exec_Call{Call: _e.mock.On("Exec",
-		append([]interface{}{sql}, args...)...)}
+		append([]any{sql}, args...)...)}
 }
 
 func (_c *MockDB_Exec_Call) Run(run func(sql string, args ...any)) *MockDB_Exec_Call {
-	_c.Call.Run(func(args mock.Arguments) {
+	_c.Call.Run(func(args1 mock.Arguments) {
 		var arg0 string
-		if args[0] != nil {
-			arg0 = args[0].(string)
+		if args1[0] != nil {
+			arg0 = args1[0].(string)
 		}
 		var arg1 []any
 		var variadicArgs []any
-		if len(args) > 1 {
-			variadicArgs = args[1].([]any)
+		if len(args1) > 1 {
+			variadicArgs = args1[1].([]any)
 		}
 		arg1 = variadicArgs
 		run(
@@ -157,28 +166,36 @@ func (_c *MockDB_Exec_Call) RunAndReturn(run func(sql string, args ...any) (in.R
 	return _c
 }
 
-// Interrupt provides a mock function for the type MockDB.
+// Interrupt provides a mock function for the type MockDB
 func (_mock *MockDB) Interrupt() {
 	_mock.Called()
+	return
 }
 
-// MockDB_Interrupt_Call is a type-safe expectation for Interrupt.
+// MockDB_Interrupt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Interrupt'
 type MockDB_Interrupt_Call struct {
 	*mock.Call
 }
 
-// Interrupt is a helper method to define an Interrupt expectation.
+// Interrupt is a helper method to define mock.On call
 func (_e *MockDB_Expecter) Interrupt() *MockDB_Interrupt_Call {
 	return &MockDB_Interrupt_Call{Call: _e.mock.On("Interrupt")}
 }
 
 func (_c *MockDB_Interrupt_Call) Run(run func()) *MockDB_Interrupt_Call {
-	_c.Call.Run(func(args mock.Arguments) { run() })
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
 	return _c
 }
 
 func (_c *MockDB_Interrupt_Call) Return() *MockDB_Interrupt_Call {
 	_c.Call.Return()
+	return _c
+}
+
+func (_c *MockDB_Interrupt_Call) RunAndReturn(run func()) *MockDB_Interrupt_Call {
+	_c.Run(run)
 	return _c
 }
 
@@ -217,7 +234,7 @@ type MockDB_Prepare_Call struct {
 
 // Prepare is a helper method to define mock.On call
 //   - sql string
-func (_e *MockDB_Expecter) Prepare(sql interface{}) *MockDB_Prepare_Call {
+func (_e *MockDB_Expecter) Prepare(sql any) *MockDB_Prepare_Call {
 	return &MockDB_Prepare_Call{Call: _e.mock.On("Prepare", sql)}
 }
 
@@ -286,21 +303,21 @@ type MockDB_Query_Call struct {
 // Query is a helper method to define mock.On call
 //   - sql string
 //   - args ...any
-func (_e *MockDB_Expecter) Query(sql interface{}, args ...interface{}) *MockDB_Query_Call {
+func (_e *MockDB_Expecter) Query(sql any, args ...any) *MockDB_Query_Call {
 	return &MockDB_Query_Call{Call: _e.mock.On("Query",
-		append([]interface{}{sql}, args...)...)}
+		append([]any{sql}, args...)...)}
 }
 
 func (_c *MockDB_Query_Call) Run(run func(sql string, args ...any)) *MockDB_Query_Call {
-	_c.Call.Run(func(args mock.Arguments) {
+	_c.Call.Run(func(args1 mock.Arguments) {
 		var arg0 string
-		if args[0] != nil {
-			arg0 = args[0].(string)
+		if args1[0] != nil {
+			arg0 = args1[0].(string)
 		}
 		var arg1 []any
 		var variadicArgs []any
-		if len(args) > 1 {
-			variadicArgs = args[1].([]any)
+		if len(args1) > 1 {
+			variadicArgs = args1[1].([]any)
 		}
 		arg1 = variadicArgs
 		run(

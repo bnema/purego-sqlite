@@ -16,10 +16,19 @@ func NewMockHook(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockHook {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockHook{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -64,7 +73,7 @@ type MockHook_Sqlite3AutovacuumPages_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3AutovacuumPages(dB interface{}, arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3AutovacuumPages_Call {
+func (_e *MockHook_Expecter) Sqlite3AutovacuumPages(dB any, arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3AutovacuumPages_Call {
 	return &MockHook_Sqlite3AutovacuumPages_Call{Call: _e.mock.On("Sqlite3AutovacuumPages", dB, arg0, arg1, arg2)}
 }
 
@@ -118,7 +127,9 @@ func (_mock *MockHook) Sqlite3CommitHook(arg0 unsafe.Pointer, arg1 unsafe.Pointe
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -132,7 +143,7 @@ type MockHook_Sqlite3CommitHook_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3CommitHook(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3CommitHook_Call {
+func (_e *MockHook_Expecter) Sqlite3CommitHook(arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3CommitHook_Call {
 	return &MockHook_Sqlite3CommitHook_Call{Call: _e.mock.On("Sqlite3CommitHook", arg0, arg1, arg2)}
 }
 
@@ -193,7 +204,7 @@ type MockHook_Sqlite3PreupdateBlobwrite_Call struct {
 
 // Sqlite3PreupdateBlobwrite is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateBlobwrite(arg0 interface{}) *MockHook_Sqlite3PreupdateBlobwrite_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateBlobwrite(arg0 any) *MockHook_Sqlite3PreupdateBlobwrite_Call {
 	return &MockHook_Sqlite3PreupdateBlobwrite_Call{Call: _e.mock.On("Sqlite3PreupdateBlobwrite", arg0)}
 }
 
@@ -244,7 +255,7 @@ type MockHook_Sqlite3PreupdateCount_Call struct {
 
 // Sqlite3PreupdateCount is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateCount(arg0 interface{}) *MockHook_Sqlite3PreupdateCount_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateCount(arg0 any) *MockHook_Sqlite3PreupdateCount_Call {
 	return &MockHook_Sqlite3PreupdateCount_Call{Call: _e.mock.On("Sqlite3PreupdateCount", arg0)}
 }
 
@@ -295,7 +306,7 @@ type MockHook_Sqlite3PreupdateDepth_Call struct {
 
 // Sqlite3PreupdateDepth is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateDepth(arg0 interface{}) *MockHook_Sqlite3PreupdateDepth_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateDepth(arg0 any) *MockHook_Sqlite3PreupdateDepth_Call {
 	return &MockHook_Sqlite3PreupdateDepth_Call{Call: _e.mock.On("Sqlite3PreupdateDepth", arg0)}
 }
 
@@ -334,7 +345,9 @@ func (_mock *MockHook) Sqlite3PreupdateHook(dB unsafe.Pointer, arg0 unsafe.Point
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(dB, arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -348,7 +361,7 @@ type MockHook_Sqlite3PreupdateHook_Call struct {
 //   - dB unsafe.Pointer
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateHook(dB interface{}, arg0 interface{}, arg1 interface{}) *MockHook_Sqlite3PreupdateHook_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateHook(dB any, arg0 any, arg1 any) *MockHook_Sqlite3PreupdateHook_Call {
 	return &MockHook_Sqlite3PreupdateHook_Call{Call: _e.mock.On("Sqlite3PreupdateHook", dB, arg0, arg1)}
 }
 
@@ -411,7 +424,7 @@ type MockHook_Sqlite3PreupdateNew_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateNew(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3PreupdateNew_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateNew(arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3PreupdateNew_Call {
 	return &MockHook_Sqlite3PreupdateNew_Call{Call: _e.mock.On("Sqlite3PreupdateNew", arg0, arg1, arg2)}
 }
 
@@ -474,7 +487,7 @@ type MockHook_Sqlite3PreupdateOld_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3PreupdateOld(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3PreupdateOld_Call {
+func (_e *MockHook_Expecter) Sqlite3PreupdateOld(arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3PreupdateOld_Call {
 	return &MockHook_Sqlite3PreupdateOld_Call{Call: _e.mock.On("Sqlite3PreupdateOld", arg0, arg1, arg2)}
 }
 
@@ -523,7 +536,9 @@ func (_mock *MockHook) Sqlite3RollbackHook(arg0 unsafe.Pointer, arg1 unsafe.Poin
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -537,7 +552,7 @@ type MockHook_Sqlite3RollbackHook_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3RollbackHook(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3RollbackHook_Call {
+func (_e *MockHook_Expecter) Sqlite3RollbackHook(arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3RollbackHook_Call {
 	return &MockHook_Sqlite3RollbackHook_Call{Call: _e.mock.On("Sqlite3RollbackHook", arg0, arg1, arg2)}
 }
 
@@ -586,7 +601,9 @@ func (_mock *MockHook) Sqlite3UpdateHook(arg0 unsafe.Pointer, arg1 unsafe.Pointe
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -600,7 +617,7 @@ type MockHook_Sqlite3UpdateHook_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockHook_Expecter) Sqlite3UpdateHook(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockHook_Sqlite3UpdateHook_Call {
+func (_e *MockHook_Expecter) Sqlite3UpdateHook(arg0 any, arg1 any, arg2 any) *MockHook_Sqlite3UpdateHook_Call {
 	return &MockHook_Sqlite3UpdateHook_Call{Call: _e.mock.On("Sqlite3UpdateHook", arg0, arg1, arg2)}
 }
 

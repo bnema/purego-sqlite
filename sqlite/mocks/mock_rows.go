@@ -14,10 +14,19 @@ func NewMockRows(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockRows {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockRows{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -307,9 +316,9 @@ type MockRows_Scan_Call struct {
 
 // Scan is a helper method to define mock.On call
 //   - dest ...any
-func (_e *MockRows_Expecter) Scan(dest ...interface{}) *MockRows_Scan_Call {
+func (_e *MockRows_Expecter) Scan(dest ...any) *MockRows_Scan_Call {
 	return &MockRows_Scan_Call{Call: _e.mock.On("Scan",
-		append([]interface{}{}, dest...)...)}
+		append([]any{}, dest...)...)}
 }
 
 func (_c *MockRows_Scan_Call) Run(run func(dest ...any)) *MockRows_Scan_Call {

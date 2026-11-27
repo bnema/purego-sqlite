@@ -16,10 +16,19 @@ func NewMockMemory(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockMemory {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockMemory{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockMemory_Sqlite3DBReleaseMemory_Call struct {
 
 // Sqlite3DBReleaseMemory is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMemory_Expecter) Sqlite3DBReleaseMemory(arg0 interface{}) *MockMemory_Sqlite3DBReleaseMemory_Call {
+func (_e *MockMemory_Expecter) Sqlite3DBReleaseMemory(arg0 any) *MockMemory_Sqlite3DBReleaseMemory_Call {
 	return &MockMemory_Sqlite3DBReleaseMemory_Call{Call: _e.mock.On("Sqlite3DBReleaseMemory", arg0)}
 }
 
@@ -101,7 +110,7 @@ type MockMemory_Sqlite3Free_Call struct {
 
 // Sqlite3Free is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMemory_Expecter) Sqlite3Free(arg0 interface{}) *MockMemory_Sqlite3Free_Call {
+func (_e *MockMemory_Expecter) Sqlite3Free(arg0 any) *MockMemory_Sqlite3Free_Call {
 	return &MockMemory_Sqlite3Free_Call{Call: _e.mock.On("Sqlite3Free", arg0)}
 }
 
@@ -141,7 +150,7 @@ type MockMemory_Sqlite3FreeFilename_Call struct {
 
 // Sqlite3FreeFilename is a helper method to define mock.On call
 //   - sqlite3Filename uintptr
-func (_e *MockMemory_Expecter) Sqlite3FreeFilename(sqlite3Filename interface{}) *MockMemory_Sqlite3FreeFilename_Call {
+func (_e *MockMemory_Expecter) Sqlite3FreeFilename(sqlite3Filename any) *MockMemory_Sqlite3FreeFilename_Call {
 	return &MockMemory_Sqlite3FreeFilename_Call{Call: _e.mock.On("Sqlite3FreeFilename", sqlite3Filename)}
 }
 
@@ -181,7 +190,7 @@ type MockMemory_Sqlite3FreeTable_Call struct {
 
 // Sqlite3FreeTable is a helper method to define mock.On call
 //   - result unsafe.Pointer
-func (_e *MockMemory_Expecter) Sqlite3FreeTable(result interface{}) *MockMemory_Sqlite3FreeTable_Call {
+func (_e *MockMemory_Expecter) Sqlite3FreeTable(result any) *MockMemory_Sqlite3FreeTable_Call {
 	return &MockMemory_Sqlite3FreeTable_Call{Call: _e.mock.On("Sqlite3FreeTable", result)}
 }
 
@@ -232,7 +241,7 @@ type MockMemory_Sqlite3HardHeapLimit64_Call struct {
 
 // Sqlite3HardHeapLimit64 is a helper method to define mock.On call
 //   - n int64
-func (_e *MockMemory_Expecter) Sqlite3HardHeapLimit64(n interface{}) *MockMemory_Sqlite3HardHeapLimit64_Call {
+func (_e *MockMemory_Expecter) Sqlite3HardHeapLimit64(n any) *MockMemory_Sqlite3HardHeapLimit64_Call {
 	return &MockMemory_Sqlite3HardHeapLimit64_Call{Call: _e.mock.On("Sqlite3HardHeapLimit64", n)}
 }
 
@@ -271,7 +280,9 @@ func (_mock *MockMemory) Sqlite3Malloc(arg0 uintptr) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -283,7 +294,7 @@ type MockMemory_Sqlite3Malloc_Call struct {
 
 // Sqlite3Malloc is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMemory_Expecter) Sqlite3Malloc(arg0 interface{}) *MockMemory_Sqlite3Malloc_Call {
+func (_e *MockMemory_Expecter) Sqlite3Malloc(arg0 any) *MockMemory_Sqlite3Malloc_Call {
 	return &MockMemory_Sqlite3Malloc_Call{Call: _e.mock.On("Sqlite3Malloc", arg0)}
 }
 
@@ -322,7 +333,9 @@ func (_mock *MockMemory) Sqlite3Malloc64(sqlite3Uint64 uintptr) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(sqlite3Uint64)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -334,7 +347,7 @@ type MockMemory_Sqlite3Malloc64_Call struct {
 
 // Sqlite3Malloc64 is a helper method to define mock.On call
 //   - sqlite3Uint64 uintptr
-func (_e *MockMemory_Expecter) Sqlite3Malloc64(sqlite3Uint64 interface{}) *MockMemory_Sqlite3Malloc64_Call {
+func (_e *MockMemory_Expecter) Sqlite3Malloc64(sqlite3Uint64 any) *MockMemory_Sqlite3Malloc64_Call {
 	return &MockMemory_Sqlite3Malloc64_Call{Call: _e.mock.On("Sqlite3Malloc64", sqlite3Uint64)}
 }
 
@@ -385,7 +398,7 @@ type MockMemory_Sqlite3MemoryHighwater_Call struct {
 
 // Sqlite3MemoryHighwater is a helper method to define mock.On call
 //   - resetFlag int32
-func (_e *MockMemory_Expecter) Sqlite3MemoryHighwater(resetFlag interface{}) *MockMemory_Sqlite3MemoryHighwater_Call {
+func (_e *MockMemory_Expecter) Sqlite3MemoryHighwater(resetFlag any) *MockMemory_Sqlite3MemoryHighwater_Call {
 	return &MockMemory_Sqlite3MemoryHighwater_Call{Call: _e.mock.On("Sqlite3MemoryHighwater", resetFlag)}
 }
 
@@ -480,7 +493,7 @@ type MockMemory_Sqlite3Msize_Call struct {
 
 // Sqlite3Msize is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockMemory_Expecter) Sqlite3Msize(arg0 interface{}) *MockMemory_Sqlite3Msize_Call {
+func (_e *MockMemory_Expecter) Sqlite3Msize(arg0 any) *MockMemory_Sqlite3Msize_Call {
 	return &MockMemory_Sqlite3Msize_Call{Call: _e.mock.On("Sqlite3Msize", arg0)}
 }
 
@@ -519,7 +532,9 @@ func (_mock *MockMemory) Sqlite3Realloc(arg0 unsafe.Pointer, arg1 uintptr) unsaf
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -532,7 +547,7 @@ type MockMemory_Sqlite3Realloc_Call struct {
 // Sqlite3Realloc is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockMemory_Expecter) Sqlite3Realloc(arg0 interface{}, arg1 interface{}) *MockMemory_Sqlite3Realloc_Call {
+func (_e *MockMemory_Expecter) Sqlite3Realloc(arg0 any, arg1 any) *MockMemory_Sqlite3Realloc_Call {
 	return &MockMemory_Sqlite3Realloc_Call{Call: _e.mock.On("Sqlite3Realloc", arg0, arg1)}
 }
 
@@ -576,7 +591,9 @@ func (_mock *MockMemory) Sqlite3Realloc64(arg0 unsafe.Pointer, sqlite3Uint64 uin
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, uintptr) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, sqlite3Uint64)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -589,7 +606,7 @@ type MockMemory_Sqlite3Realloc64_Call struct {
 // Sqlite3Realloc64 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - sqlite3Uint64 uintptr
-func (_e *MockMemory_Expecter) Sqlite3Realloc64(arg0 interface{}, sqlite3Uint64 interface{}) *MockMemory_Sqlite3Realloc64_Call {
+func (_e *MockMemory_Expecter) Sqlite3Realloc64(arg0 any, sqlite3Uint64 any) *MockMemory_Sqlite3Realloc64_Call {
 	return &MockMemory_Sqlite3Realloc64_Call{Call: _e.mock.On("Sqlite3Realloc64", arg0, sqlite3Uint64)}
 }
 
@@ -645,7 +662,7 @@ type MockMemory_Sqlite3ReleaseMemory_Call struct {
 
 // Sqlite3ReleaseMemory is a helper method to define mock.On call
 //   - arg0 uintptr
-func (_e *MockMemory_Expecter) Sqlite3ReleaseMemory(arg0 interface{}) *MockMemory_Sqlite3ReleaseMemory_Call {
+func (_e *MockMemory_Expecter) Sqlite3ReleaseMemory(arg0 any) *MockMemory_Sqlite3ReleaseMemory_Call {
 	return &MockMemory_Sqlite3ReleaseMemory_Call{Call: _e.mock.On("Sqlite3ReleaseMemory", arg0)}
 }
 
@@ -685,7 +702,7 @@ type MockMemory_Sqlite3SoftHeapLimit_Call struct {
 
 // Sqlite3SoftHeapLimit is a helper method to define mock.On call
 //   - n int32
-func (_e *MockMemory_Expecter) Sqlite3SoftHeapLimit(n interface{}) *MockMemory_Sqlite3SoftHeapLimit_Call {
+func (_e *MockMemory_Expecter) Sqlite3SoftHeapLimit(n any) *MockMemory_Sqlite3SoftHeapLimit_Call {
 	return &MockMemory_Sqlite3SoftHeapLimit_Call{Call: _e.mock.On("Sqlite3SoftHeapLimit", n)}
 }
 
@@ -736,7 +753,7 @@ type MockMemory_Sqlite3SoftHeapLimit64_Call struct {
 
 // Sqlite3SoftHeapLimit64 is a helper method to define mock.On call
 //   - n int64
-func (_e *MockMemory_Expecter) Sqlite3SoftHeapLimit64(n interface{}) *MockMemory_Sqlite3SoftHeapLimit64_Call {
+func (_e *MockMemory_Expecter) Sqlite3SoftHeapLimit64(n any) *MockMemory_Sqlite3SoftHeapLimit64_Call {
 	return &MockMemory_Sqlite3SoftHeapLimit64_Call{Call: _e.mock.On("Sqlite3SoftHeapLimit64", n)}
 }
 

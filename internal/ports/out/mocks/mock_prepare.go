@@ -16,10 +16,19 @@ func NewMockPrepare(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockPrepare {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockPrepare{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockPrepare_Sqlite3ExpandedSQL_Call struct {
 
 // Sqlite3ExpandedSQL is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3ExpandedSQL(pStmt interface{}) *MockPrepare_Sqlite3ExpandedSQL_Call {
+func (_e *MockPrepare_Expecter) Sqlite3ExpandedSQL(pStmt any) *MockPrepare_Sqlite3ExpandedSQL_Call {
 	return &MockPrepare_Sqlite3ExpandedSQL_Call{Call: _e.mock.On("Sqlite3ExpandedSQL", pStmt)}
 }
 
@@ -112,7 +121,7 @@ type MockPrepare_Sqlite3Finalize_Call struct {
 
 // Sqlite3Finalize is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Finalize(pStmt interface{}) *MockPrepare_Sqlite3Finalize_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Finalize(pStmt any) *MockPrepare_Sqlite3Finalize_Call {
 	return &MockPrepare_Sqlite3Finalize_Call{Call: _e.mock.On("Sqlite3Finalize", pStmt)}
 }
 
@@ -163,7 +172,7 @@ type MockPrepare_Sqlite3NormalizedSQL_Call struct {
 
 // Sqlite3NormalizedSQL is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3NormalizedSQL(pStmt interface{}) *MockPrepare_Sqlite3NormalizedSQL_Call {
+func (_e *MockPrepare_Expecter) Sqlite3NormalizedSQL(pStmt any) *MockPrepare_Sqlite3NormalizedSQL_Call {
 	return &MockPrepare_Sqlite3NormalizedSQL_Call{Call: _e.mock.On("Sqlite3NormalizedSQL", pStmt)}
 }
 
@@ -218,7 +227,7 @@ type MockPrepare_Sqlite3Prepare_Call struct {
 //   - nByte int32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Prepare(dB interface{}, zSql interface{}, nByte interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3Prepare_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Prepare(dB any, zSql any, nByte any, ppStmt any, pzTail any) *MockPrepare_Sqlite3Prepare_Call {
 	return &MockPrepare_Sqlite3Prepare_Call{Call: _e.mock.On("Sqlite3Prepare", dB, zSql, nByte, ppStmt, pzTail)}
 }
 
@@ -293,7 +302,7 @@ type MockPrepare_Sqlite3Prepare16_Call struct {
 //   - nByte int32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Prepare16(dB interface{}, zSql interface{}, nByte interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3Prepare16_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Prepare16(dB any, zSql any, nByte any, ppStmt any, pzTail any) *MockPrepare_Sqlite3Prepare16_Call {
 	return &MockPrepare_Sqlite3Prepare16_Call{Call: _e.mock.On("Sqlite3Prepare16", dB, zSql, nByte, ppStmt, pzTail)}
 }
 
@@ -368,7 +377,7 @@ type MockPrepare_Sqlite3Prepare16V2_Call struct {
 //   - nByte int32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Prepare16V2(dB interface{}, zSql interface{}, nByte interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3Prepare16V2_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Prepare16V2(dB any, zSql any, nByte any, ppStmt any, pzTail any) *MockPrepare_Sqlite3Prepare16V2_Call {
 	return &MockPrepare_Sqlite3Prepare16V2_Call{Call: _e.mock.On("Sqlite3Prepare16V2", dB, zSql, nByte, ppStmt, pzTail)}
 }
 
@@ -444,7 +453,7 @@ type MockPrepare_Sqlite3Prepare16V3_Call struct {
 //   - prepFlags uint32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Prepare16V3(dB interface{}, zSql interface{}, nByte interface{}, prepFlags interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3Prepare16V3_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Prepare16V3(dB any, zSql any, nByte any, prepFlags any, ppStmt any, pzTail any) *MockPrepare_Sqlite3Prepare16V3_Call {
 	return &MockPrepare_Sqlite3Prepare16V3_Call{Call: _e.mock.On("Sqlite3Prepare16V3", dB, zSql, nByte, prepFlags, ppStmt, pzTail)}
 }
 
@@ -524,7 +533,7 @@ type MockPrepare_Sqlite3PrepareV2_Call struct {
 //   - nByte int32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3PrepareV2(dB interface{}, zSql interface{}, nByte interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3PrepareV2_Call {
+func (_e *MockPrepare_Expecter) Sqlite3PrepareV2(dB any, zSql any, nByte any, ppStmt any, pzTail any) *MockPrepare_Sqlite3PrepareV2_Call {
 	return &MockPrepare_Sqlite3PrepareV2_Call{Call: _e.mock.On("Sqlite3PrepareV2", dB, zSql, nByte, ppStmt, pzTail)}
 }
 
@@ -600,7 +609,7 @@ type MockPrepare_Sqlite3PrepareV3_Call struct {
 //   - prepFlags uint32
 //   - ppStmt unsafe.Pointer
 //   - pzTail unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3PrepareV3(dB interface{}, zSql interface{}, nByte interface{}, prepFlags interface{}, ppStmt interface{}, pzTail interface{}) *MockPrepare_Sqlite3PrepareV3_Call {
+func (_e *MockPrepare_Expecter) Sqlite3PrepareV3(dB any, zSql any, nByte any, prepFlags any, ppStmt any, pzTail any) *MockPrepare_Sqlite3PrepareV3_Call {
 	return &MockPrepare_Sqlite3PrepareV3_Call{Call: _e.mock.On("Sqlite3PrepareV3", dB, zSql, nByte, prepFlags, ppStmt, pzTail)}
 }
 
@@ -676,7 +685,7 @@ type MockPrepare_Sqlite3Reset_Call struct {
 
 // Sqlite3Reset is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Reset(pStmt interface{}) *MockPrepare_Sqlite3Reset_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Reset(pStmt any) *MockPrepare_Sqlite3Reset_Call {
 	return &MockPrepare_Sqlite3Reset_Call{Call: _e.mock.On("Sqlite3Reset", pStmt)}
 }
 
@@ -760,7 +769,7 @@ type MockPrepare_Sqlite3SQL_Call struct {
 
 // Sqlite3SQL is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3SQL(pStmt interface{}) *MockPrepare_Sqlite3SQL_Call {
+func (_e *MockPrepare_Expecter) Sqlite3SQL(pStmt any) *MockPrepare_Sqlite3SQL_Call {
 	return &MockPrepare_Sqlite3SQL_Call{Call: _e.mock.On("Sqlite3SQL", pStmt)}
 }
 
@@ -811,7 +820,7 @@ type MockPrepare_Sqlite3Step_Call struct {
 
 // Sqlite3Step is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3Step(arg0 interface{}) *MockPrepare_Sqlite3Step_Call {
+func (_e *MockPrepare_Expecter) Sqlite3Step(arg0 any) *MockPrepare_Sqlite3Step_Call {
 	return &MockPrepare_Sqlite3Step_Call{Call: _e.mock.On("Sqlite3Step", arg0)}
 }
 
@@ -862,7 +871,7 @@ type MockPrepare_Sqlite3StmtBusy_Call struct {
 
 // Sqlite3StmtBusy is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtBusy(arg0 interface{}) *MockPrepare_Sqlite3StmtBusy_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtBusy(arg0 any) *MockPrepare_Sqlite3StmtBusy_Call {
 	return &MockPrepare_Sqlite3StmtBusy_Call{Call: _e.mock.On("Sqlite3StmtBusy", arg0)}
 }
 
@@ -914,7 +923,7 @@ type MockPrepare_Sqlite3StmtExplain_Call struct {
 // Sqlite3StmtExplain is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
 //   - eMode int32
-func (_e *MockPrepare_Expecter) Sqlite3StmtExplain(pStmt interface{}, eMode interface{}) *MockPrepare_Sqlite3StmtExplain_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtExplain(pStmt any, eMode any) *MockPrepare_Sqlite3StmtExplain_Call {
 	return &MockPrepare_Sqlite3StmtExplain_Call{Call: _e.mock.On("Sqlite3StmtExplain", pStmt, eMode)}
 }
 
@@ -970,7 +979,7 @@ type MockPrepare_Sqlite3StmtIsexplain_Call struct {
 
 // Sqlite3StmtIsexplain is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtIsexplain(pStmt interface{}) *MockPrepare_Sqlite3StmtIsexplain_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtIsexplain(pStmt any) *MockPrepare_Sqlite3StmtIsexplain_Call {
 	return &MockPrepare_Sqlite3StmtIsexplain_Call{Call: _e.mock.On("Sqlite3StmtIsexplain", pStmt)}
 }
 
@@ -1021,7 +1030,7 @@ type MockPrepare_Sqlite3StmtReadonly_Call struct {
 
 // Sqlite3StmtReadonly is a helper method to define mock.On call
 //   - pStmt unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtReadonly(pStmt interface{}) *MockPrepare_Sqlite3StmtReadonly_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtReadonly(pStmt any) *MockPrepare_Sqlite3StmtReadonly_Call {
 	return &MockPrepare_Sqlite3StmtReadonly_Call{Call: _e.mock.On("Sqlite3StmtReadonly", pStmt)}
 }
 
@@ -1075,7 +1084,7 @@ type MockPrepare_Sqlite3StmtScanstatus_Call struct {
 //   - idx int32
 //   - iScanStatusOp int32
 //   - pOut unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatus(pStmt interface{}, idx interface{}, iScanStatusOp interface{}, pOut interface{}) *MockPrepare_Sqlite3StmtScanstatus_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatus(pStmt any, idx any, iScanStatusOp any, pOut any) *MockPrepare_Sqlite3StmtScanstatus_Call {
 	return &MockPrepare_Sqlite3StmtScanstatus_Call{Call: _e.mock.On("Sqlite3StmtScanstatus", pStmt, idx, iScanStatusOp, pOut)}
 }
 
@@ -1130,7 +1139,7 @@ type MockPrepare_Sqlite3StmtScanstatusReset_Call struct {
 
 // Sqlite3StmtScanstatusReset is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatusReset(arg0 interface{}) *MockPrepare_Sqlite3StmtScanstatusReset_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatusReset(arg0 any) *MockPrepare_Sqlite3StmtScanstatusReset_Call {
 	return &MockPrepare_Sqlite3StmtScanstatusReset_Call{Call: _e.mock.On("Sqlite3StmtScanstatusReset", arg0)}
 }
 
@@ -1185,7 +1194,7 @@ type MockPrepare_Sqlite3StmtScanstatusV2_Call struct {
 //   - iScanStatusOp int32
 //   - flags int32
 //   - pOut unsafe.Pointer
-func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatusV2(pStmt interface{}, idx interface{}, iScanStatusOp interface{}, flags interface{}, pOut interface{}) *MockPrepare_Sqlite3StmtScanstatusV2_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtScanstatusV2(pStmt any, idx any, iScanStatusOp any, flags any, pOut any) *MockPrepare_Sqlite3StmtScanstatusV2_Call {
 	return &MockPrepare_Sqlite3StmtScanstatusV2_Call{Call: _e.mock.On("Sqlite3StmtScanstatusV2", pStmt, idx, iScanStatusOp, flags, pOut)}
 }
 
@@ -1258,7 +1267,7 @@ type MockPrepare_Sqlite3StmtStatus_Call struct {
 //   - arg0 unsafe.Pointer
 //   - op int32
 //   - resetFlg int32
-func (_e *MockPrepare_Expecter) Sqlite3StmtStatus(arg0 interface{}, op interface{}, resetFlg interface{}) *MockPrepare_Sqlite3StmtStatus_Call {
+func (_e *MockPrepare_Expecter) Sqlite3StmtStatus(arg0 any, op any, resetFlg any) *MockPrepare_Sqlite3StmtStatus_Call {
 	return &MockPrepare_Sqlite3StmtStatus_Call{Call: _e.mock.On("Sqlite3StmtStatus", arg0, op, resetFlg)}
 }
 

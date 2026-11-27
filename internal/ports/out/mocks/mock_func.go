@@ -16,10 +16,19 @@ func NewMockFunc(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockFunc {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockFunc{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -65,7 +74,7 @@ type MockFunc_Sqlite3CreateCollation_Call struct {
 //   - eTextRep int32
 //   - pArg unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateCollation(arg0 interface{}, zName interface{}, eTextRep interface{}, pArg interface{}, arg1 interface{}) *MockFunc_Sqlite3CreateCollation_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateCollation(arg0 any, zName any, eTextRep any, pArg any, arg1 any) *MockFunc_Sqlite3CreateCollation_Call {
 	return &MockFunc_Sqlite3CreateCollation_Call{Call: _e.mock.On("Sqlite3CreateCollation", arg0, zName, eTextRep, pArg, arg1)}
 }
 
@@ -140,7 +149,7 @@ type MockFunc_Sqlite3CreateCollation16_Call struct {
 //   - eTextRep int32
 //   - pArg unsafe.Pointer
 //   - arg1 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateCollation16(arg0 interface{}, zName interface{}, eTextRep interface{}, pArg interface{}, arg1 interface{}) *MockFunc_Sqlite3CreateCollation16_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateCollation16(arg0 any, zName any, eTextRep any, pArg any, arg1 any) *MockFunc_Sqlite3CreateCollation16_Call {
 	return &MockFunc_Sqlite3CreateCollation16_Call{Call: _e.mock.On("Sqlite3CreateCollation16", arg0, zName, eTextRep, pArg, arg1)}
 }
 
@@ -216,7 +225,7 @@ type MockFunc_Sqlite3CreateCollationV2_Call struct {
 //   - pArg unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateCollationV2(arg0 interface{}, zName interface{}, eTextRep interface{}, pArg interface{}, arg1 interface{}, arg2 interface{}) *MockFunc_Sqlite3CreateCollationV2_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateCollationV2(arg0 any, zName any, eTextRep any, pArg any, arg1 any, arg2 any) *MockFunc_Sqlite3CreateCollationV2_Call {
 	return &MockFunc_Sqlite3CreateCollationV2_Call{Call: _e.mock.On("Sqlite3CreateCollationV2", arg0, zName, eTextRep, pArg, arg1, arg2)}
 }
 
@@ -299,7 +308,7 @@ type MockFunc_Sqlite3CreateFunction_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateFunction(dB interface{}, zFunctionName interface{}, nArg interface{}, eTextRep interface{}, pApp interface{}, arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockFunc_Sqlite3CreateFunction_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateFunction(dB any, zFunctionName any, nArg any, eTextRep any, pApp any, arg0 any, arg1 any, arg2 any) *MockFunc_Sqlite3CreateFunction_Call {
 	return &MockFunc_Sqlite3CreateFunction_Call{Call: _e.mock.On("Sqlite3CreateFunction", dB, zFunctionName, nArg, eTextRep, pApp, arg0, arg1, arg2)}
 }
 
@@ -392,7 +401,7 @@ type MockFunc_Sqlite3CreateFunction16_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateFunction16(dB interface{}, zFunctionName interface{}, nArg interface{}, eTextRep interface{}, pApp interface{}, arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockFunc_Sqlite3CreateFunction16_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateFunction16(dB any, zFunctionName any, nArg any, eTextRep any, pApp any, arg0 any, arg1 any, arg2 any) *MockFunc_Sqlite3CreateFunction16_Call {
 	return &MockFunc_Sqlite3CreateFunction16_Call{Call: _e.mock.On("Sqlite3CreateFunction16", dB, zFunctionName, nArg, eTextRep, pApp, arg0, arg1, arg2)}
 }
 
@@ -486,7 +495,7 @@ type MockFunc_Sqlite3CreateFunctionV2_Call struct {
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
 //   - arg3 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateFunctionV2(dB interface{}, zFunctionName interface{}, nArg interface{}, eTextRep interface{}, pApp interface{}, arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}) *MockFunc_Sqlite3CreateFunctionV2_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateFunctionV2(dB any, zFunctionName any, nArg any, eTextRep any, pApp any, arg0 any, arg1 any, arg2 any, arg3 any) *MockFunc_Sqlite3CreateFunctionV2_Call {
 	return &MockFunc_Sqlite3CreateFunctionV2_Call{Call: _e.mock.On("Sqlite3CreateFunctionV2", dB, zFunctionName, nArg, eTextRep, pApp, arg0, arg1, arg2, arg3)}
 }
 
@@ -586,7 +595,7 @@ type MockFunc_Sqlite3CreateWindowFunction_Call struct {
 //   - arg2 unsafe.Pointer
 //   - arg3 unsafe.Pointer
 //   - arg4 unsafe.Pointer
-func (_e *MockFunc_Expecter) Sqlite3CreateWindowFunction(dB interface{}, zFunctionName interface{}, nArg interface{}, eTextRep interface{}, pApp interface{}, arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}, arg4 interface{}) *MockFunc_Sqlite3CreateWindowFunction_Call {
+func (_e *MockFunc_Expecter) Sqlite3CreateWindowFunction(dB any, zFunctionName any, nArg any, eTextRep any, pApp any, arg0 any, arg1 any, arg2 any, arg3 any, arg4 any) *MockFunc_Sqlite3CreateWindowFunction_Call {
 	return &MockFunc_Sqlite3CreateWindowFunction_Call{Call: _e.mock.On("Sqlite3CreateWindowFunction", dB, zFunctionName, nArg, eTextRep, pApp, arg0, arg1, arg2, arg3, arg4)}
 }
 

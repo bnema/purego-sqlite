@@ -139,7 +139,7 @@ All mocks support `.EXPECT()` for type-safe expectations and `.On()`/`.Return()`
 
 ## Requirements
 
-- Go 1.23+
+- Go 1.27+
 - SQLite runtime library: `libsqlite3.so` or the common versioned SONAME `libsqlite3.so.0`
 - Optional strict override path: `SQLITE_LIB_PATH=/custom/path/libsqlite3.so` (when set, no default names are tried)
 

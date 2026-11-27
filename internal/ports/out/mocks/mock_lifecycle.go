@@ -16,10 +16,19 @@ func NewMockLifecycle(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockLifecycle {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockLifecycle{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockLifecycle_Sqlite3Close_Call struct {
 
 // Sqlite3Close is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockLifecycle_Expecter) Sqlite3Close(arg0 interface{}) *MockLifecycle_Sqlite3Close_Call {
+func (_e *MockLifecycle_Expecter) Sqlite3Close(arg0 any) *MockLifecycle_Sqlite3Close_Call {
 	return &MockLifecycle_Sqlite3Close_Call{Call: _e.mock.On("Sqlite3Close", arg0)}
 }
 
@@ -112,7 +121,7 @@ type MockLifecycle_Sqlite3CloseV2_Call struct {
 
 // Sqlite3CloseV2 is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockLifecycle_Expecter) Sqlite3CloseV2(arg0 interface{}) *MockLifecycle_Sqlite3CloseV2_Call {
+func (_e *MockLifecycle_Expecter) Sqlite3CloseV2(arg0 any) *MockLifecycle_Sqlite3CloseV2_Call {
 	return &MockLifecycle_Sqlite3CloseV2_Call{Call: _e.mock.On("Sqlite3CloseV2", arg0)}
 }
 
@@ -208,7 +217,7 @@ type MockLifecycle_Sqlite3Open_Call struct {
 // Sqlite3Open is a helper method to define mock.On call
 //   - filename string
 //   - ppDb unsafe.Pointer
-func (_e *MockLifecycle_Expecter) Sqlite3Open(filename interface{}, ppDb interface{}) *MockLifecycle_Sqlite3Open_Call {
+func (_e *MockLifecycle_Expecter) Sqlite3Open(filename any, ppDb any) *MockLifecycle_Sqlite3Open_Call {
 	return &MockLifecycle_Sqlite3Open_Call{Call: _e.mock.On("Sqlite3Open", filename, ppDb)}
 }
 
@@ -265,7 +274,7 @@ type MockLifecycle_Sqlite3Open16_Call struct {
 // Sqlite3Open16 is a helper method to define mock.On call
 //   - filename unsafe.Pointer
 //   - ppDb unsafe.Pointer
-func (_e *MockLifecycle_Expecter) Sqlite3Open16(filename interface{}, ppDb interface{}) *MockLifecycle_Sqlite3Open16_Call {
+func (_e *MockLifecycle_Expecter) Sqlite3Open16(filename any, ppDb any) *MockLifecycle_Sqlite3Open16_Call {
 	return &MockLifecycle_Sqlite3Open16_Call{Call: _e.mock.On("Sqlite3Open16", filename, ppDb)}
 }
 
@@ -324,7 +333,7 @@ type MockLifecycle_Sqlite3OpenV2_Call struct {
 //   - ppDb unsafe.Pointer
 //   - flags int32
 //   - zVfs string
-func (_e *MockLifecycle_Expecter) Sqlite3OpenV2(filename interface{}, ppDb interface{}, flags interface{}, zVfs interface{}) *MockLifecycle_Sqlite3OpenV2_Call {
+func (_e *MockLifecycle_Expecter) Sqlite3OpenV2(filename any, ppDb any, flags any, zVfs any) *MockLifecycle_Sqlite3OpenV2_Call {
 	return &MockLifecycle_Sqlite3OpenV2_Call{Call: _e.mock.On("Sqlite3OpenV2", filename, ppDb, flags, zVfs)}
 }
 

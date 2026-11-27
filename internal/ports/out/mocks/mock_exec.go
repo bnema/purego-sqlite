@@ -16,10 +16,19 @@ func NewMockExec(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockExec {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockExec{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -65,7 +74,7 @@ type MockExec_Sqlite3Exec_Call struct {
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
 //   - errmsg unsafe.Pointer
-func (_e *MockExec_Expecter) Sqlite3Exec(arg0 interface{}, sQL interface{}, arg1 interface{}, arg2 interface{}, errmsg interface{}) *MockExec_Sqlite3Exec_Call {
+func (_e *MockExec_Expecter) Sqlite3Exec(arg0 any, sQL any, arg1 any, arg2 any, errmsg any) *MockExec_Sqlite3Exec_Call {
 	return &MockExec_Sqlite3Exec_Call{Call: _e.mock.On("Sqlite3Exec", arg0, sQL, arg1, arg2, errmsg)}
 }
 
@@ -125,7 +134,7 @@ type MockExec_Sqlite3Interrupt_Call struct {
 
 // Sqlite3Interrupt is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockExec_Expecter) Sqlite3Interrupt(arg0 interface{}) *MockExec_Sqlite3Interrupt_Call {
+func (_e *MockExec_Expecter) Sqlite3Interrupt(arg0 any) *MockExec_Sqlite3Interrupt_Call {
 	return &MockExec_Sqlite3Interrupt_Call{Call: _e.mock.On("Sqlite3Interrupt", arg0)}
 }
 
@@ -176,7 +185,7 @@ type MockExec_Sqlite3IsInterrupted_Call struct {
 
 // Sqlite3IsInterrupted is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockExec_Expecter) Sqlite3IsInterrupted(arg0 interface{}) *MockExec_Sqlite3IsInterrupted_Call {
+func (_e *MockExec_Expecter) Sqlite3IsInterrupted(arg0 any) *MockExec_Sqlite3IsInterrupted_Call {
 	return &MockExec_Sqlite3IsInterrupted_Call{Call: _e.mock.On("Sqlite3IsInterrupted", arg0)}
 }
 

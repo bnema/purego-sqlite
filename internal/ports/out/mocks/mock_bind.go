@@ -16,10 +16,19 @@ func NewMockBind(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockBind {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockBind{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -65,7 +74,7 @@ type MockBind_Sqlite3BindBlob_Call struct {
 //   - arg2 unsafe.Pointer
 //   - n int32
 //   - arg3 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindBlob(arg0 interface{}, arg1 interface{}, arg2 interface{}, n interface{}, arg3 interface{}) *MockBind_Sqlite3BindBlob_Call {
+func (_e *MockBind_Expecter) Sqlite3BindBlob(arg0 any, arg1 any, arg2 any, n any, arg3 any) *MockBind_Sqlite3BindBlob_Call {
 	return &MockBind_Sqlite3BindBlob_Call{Call: _e.mock.On("Sqlite3BindBlob", arg0, arg1, arg2, n, arg3)}
 }
 
@@ -140,7 +149,7 @@ type MockBind_Sqlite3BindBlob64_Call struct {
 //   - arg2 unsafe.Pointer
 //   - sqlite3Uint64 uintptr
 //   - arg3 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindBlob64(arg0 interface{}, arg1 interface{}, arg2 interface{}, sqlite3Uint64 interface{}, arg3 interface{}) *MockBind_Sqlite3BindBlob64_Call {
+func (_e *MockBind_Expecter) Sqlite3BindBlob64(arg0 any, arg1 any, arg2 any, sqlite3Uint64 any, arg3 any) *MockBind_Sqlite3BindBlob64_Call {
 	return &MockBind_Sqlite3BindBlob64_Call{Call: _e.mock.On("Sqlite3BindBlob64", arg0, arg1, arg2, sqlite3Uint64, arg3)}
 }
 
@@ -213,7 +222,7 @@ type MockBind_Sqlite3BindDouble_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - arg2 float64
-func (_e *MockBind_Expecter) Sqlite3BindDouble(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockBind_Sqlite3BindDouble_Call {
+func (_e *MockBind_Expecter) Sqlite3BindDouble(arg0 any, arg1 any, arg2 any) *MockBind_Sqlite3BindDouble_Call {
 	return &MockBind_Sqlite3BindDouble_Call{Call: _e.mock.On("Sqlite3BindDouble", arg0, arg1, arg2)}
 }
 
@@ -276,7 +285,7 @@ type MockBind_Sqlite3BindInt_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - arg2 uintptr
-func (_e *MockBind_Expecter) Sqlite3BindInt(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockBind_Sqlite3BindInt_Call {
+func (_e *MockBind_Expecter) Sqlite3BindInt(arg0 any, arg1 any, arg2 any) *MockBind_Sqlite3BindInt_Call {
 	return &MockBind_Sqlite3BindInt_Call{Call: _e.mock.On("Sqlite3BindInt", arg0, arg1, arg2)}
 }
 
@@ -339,7 +348,7 @@ type MockBind_Sqlite3BindInt64_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - sqlite3Int64 uintptr
-func (_e *MockBind_Expecter) Sqlite3BindInt64(arg0 interface{}, arg1 interface{}, sqlite3Int64 interface{}) *MockBind_Sqlite3BindInt64_Call {
+func (_e *MockBind_Expecter) Sqlite3BindInt64(arg0 any, arg1 any, sqlite3Int64 any) *MockBind_Sqlite3BindInt64_Call {
 	return &MockBind_Sqlite3BindInt64_Call{Call: _e.mock.On("Sqlite3BindInt64", arg0, arg1, sqlite3Int64)}
 }
 
@@ -401,7 +410,7 @@ type MockBind_Sqlite3BindNull_Call struct {
 // Sqlite3BindNull is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockBind_Expecter) Sqlite3BindNull(arg0 interface{}, arg1 interface{}) *MockBind_Sqlite3BindNull_Call {
+func (_e *MockBind_Expecter) Sqlite3BindNull(arg0 any, arg1 any) *MockBind_Sqlite3BindNull_Call {
 	return &MockBind_Sqlite3BindNull_Call{Call: _e.mock.On("Sqlite3BindNull", arg0, arg1)}
 }
 
@@ -457,7 +466,7 @@ type MockBind_Sqlite3BindParameterCount_Call struct {
 
 // Sqlite3BindParameterCount is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindParameterCount(arg0 interface{}) *MockBind_Sqlite3BindParameterCount_Call {
+func (_e *MockBind_Expecter) Sqlite3BindParameterCount(arg0 any) *MockBind_Sqlite3BindParameterCount_Call {
 	return &MockBind_Sqlite3BindParameterCount_Call{Call: _e.mock.On("Sqlite3BindParameterCount", arg0)}
 }
 
@@ -509,7 +518,7 @@ type MockBind_Sqlite3BindParameterIndex_Call struct {
 // Sqlite3BindParameterIndex is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - zName string
-func (_e *MockBind_Expecter) Sqlite3BindParameterIndex(arg0 interface{}, zName interface{}) *MockBind_Sqlite3BindParameterIndex_Call {
+func (_e *MockBind_Expecter) Sqlite3BindParameterIndex(arg0 any, zName any) *MockBind_Sqlite3BindParameterIndex_Call {
 	return &MockBind_Sqlite3BindParameterIndex_Call{Call: _e.mock.On("Sqlite3BindParameterIndex", arg0, zName)}
 }
 
@@ -566,7 +575,7 @@ type MockBind_Sqlite3BindParameterName_Call struct {
 // Sqlite3BindParameterName is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
-func (_e *MockBind_Expecter) Sqlite3BindParameterName(arg0 interface{}, arg1 interface{}) *MockBind_Sqlite3BindParameterName_Call {
+func (_e *MockBind_Expecter) Sqlite3BindParameterName(arg0 any, arg1 any) *MockBind_Sqlite3BindParameterName_Call {
 	return &MockBind_Sqlite3BindParameterName_Call{Call: _e.mock.On("Sqlite3BindParameterName", arg0, arg1)}
 }
 
@@ -626,7 +635,7 @@ type MockBind_Sqlite3BindPointer_Call struct {
 //   - arg2 unsafe.Pointer
 //   - arg3 string
 //   - arg4 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindPointer(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}, arg4 interface{}) *MockBind_Sqlite3BindPointer_Call {
+func (_e *MockBind_Expecter) Sqlite3BindPointer(arg0 any, arg1 any, arg2 any, arg3 any, arg4 any) *MockBind_Sqlite3BindPointer_Call {
 	return &MockBind_Sqlite3BindPointer_Call{Call: _e.mock.On("Sqlite3BindPointer", arg0, arg1, arg2, arg3, arg4)}
 }
 
@@ -701,7 +710,7 @@ type MockBind_Sqlite3BindText_Call struct {
 //   - arg2 string
 //   - arg3 uintptr
 //   - arg4 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindText(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}, arg4 interface{}) *MockBind_Sqlite3BindText_Call {
+func (_e *MockBind_Expecter) Sqlite3BindText(arg0 any, arg1 any, arg2 any, arg3 any, arg4 any) *MockBind_Sqlite3BindText_Call {
 	return &MockBind_Sqlite3BindText_Call{Call: _e.mock.On("Sqlite3BindText", arg0, arg1, arg2, arg3, arg4)}
 }
 
@@ -776,7 +785,7 @@ type MockBind_Sqlite3BindText16_Call struct {
 //   - arg2 unsafe.Pointer
 //   - arg3 uintptr
 //   - arg4 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindText16(arg0 interface{}, arg1 interface{}, arg2 interface{}, arg3 interface{}, arg4 interface{}) *MockBind_Sqlite3BindText16_Call {
+func (_e *MockBind_Expecter) Sqlite3BindText16(arg0 any, arg1 any, arg2 any, arg3 any, arg4 any) *MockBind_Sqlite3BindText16_Call {
 	return &MockBind_Sqlite3BindText16_Call{Call: _e.mock.On("Sqlite3BindText16", arg0, arg1, arg2, arg3, arg4)}
 }
 
@@ -852,7 +861,7 @@ type MockBind_Sqlite3BindText64_Call struct {
 //   - sqlite3Uint64 uintptr
 //   - arg3 unsafe.Pointer
 //   - encoding uintptr
-func (_e *MockBind_Expecter) Sqlite3BindText64(arg0 interface{}, arg1 interface{}, arg2 interface{}, sqlite3Uint64 interface{}, arg3 interface{}, encoding interface{}) *MockBind_Sqlite3BindText64_Call {
+func (_e *MockBind_Expecter) Sqlite3BindText64(arg0 any, arg1 any, arg2 any, sqlite3Uint64 any, arg3 any, encoding any) *MockBind_Sqlite3BindText64_Call {
 	return &MockBind_Sqlite3BindText64_Call{Call: _e.mock.On("Sqlite3BindText64", arg0, arg1, arg2, sqlite3Uint64, arg3, encoding)}
 }
 
@@ -930,7 +939,7 @@ type MockBind_Sqlite3BindValue_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - arg2 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3BindValue(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockBind_Sqlite3BindValue_Call {
+func (_e *MockBind_Expecter) Sqlite3BindValue(arg0 any, arg1 any, arg2 any) *MockBind_Sqlite3BindValue_Call {
 	return &MockBind_Sqlite3BindValue_Call{Call: _e.mock.On("Sqlite3BindValue", arg0, arg1, arg2)}
 }
 
@@ -993,7 +1002,7 @@ type MockBind_Sqlite3BindZeroblob_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - n int32
-func (_e *MockBind_Expecter) Sqlite3BindZeroblob(arg0 interface{}, arg1 interface{}, n interface{}) *MockBind_Sqlite3BindZeroblob_Call {
+func (_e *MockBind_Expecter) Sqlite3BindZeroblob(arg0 any, arg1 any, n any) *MockBind_Sqlite3BindZeroblob_Call {
 	return &MockBind_Sqlite3BindZeroblob_Call{Call: _e.mock.On("Sqlite3BindZeroblob", arg0, arg1, n)}
 }
 
@@ -1056,7 +1065,7 @@ type MockBind_Sqlite3BindZeroblob64_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 uintptr
 //   - sqlite3Uint64 uintptr
-func (_e *MockBind_Expecter) Sqlite3BindZeroblob64(arg0 interface{}, arg1 interface{}, sqlite3Uint64 interface{}) *MockBind_Sqlite3BindZeroblob64_Call {
+func (_e *MockBind_Expecter) Sqlite3BindZeroblob64(arg0 any, arg1 any, sqlite3Uint64 any) *MockBind_Sqlite3BindZeroblob64_Call {
 	return &MockBind_Sqlite3BindZeroblob64_Call{Call: _e.mock.On("Sqlite3BindZeroblob64", arg0, arg1, sqlite3Uint64)}
 }
 
@@ -1117,7 +1126,7 @@ type MockBind_Sqlite3ClearBindings_Call struct {
 
 // Sqlite3ClearBindings is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockBind_Expecter) Sqlite3ClearBindings(arg0 interface{}) *MockBind_Sqlite3ClearBindings_Call {
+func (_e *MockBind_Expecter) Sqlite3ClearBindings(arg0 any) *MockBind_Sqlite3ClearBindings_Call {
 	return &MockBind_Sqlite3ClearBindings_Call{Call: _e.mock.On("Sqlite3ClearBindings", arg0)}
 }
 

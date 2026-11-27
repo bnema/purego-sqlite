@@ -15,10 +15,19 @@ func NewMockStmt(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStmt {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStmt{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -121,17 +130,17 @@ type MockStmt_Exec_Call struct {
 
 // Exec is a helper method to define mock.On call
 //   - args ...any
-func (_e *MockStmt_Expecter) Exec(args ...interface{}) *MockStmt_Exec_Call {
+func (_e *MockStmt_Expecter) Exec(args ...any) *MockStmt_Exec_Call {
 	return &MockStmt_Exec_Call{Call: _e.mock.On("Exec",
-		append([]interface{}{}, args...)...)}
+		append([]any{}, args...)...)}
 }
 
 func (_c *MockStmt_Exec_Call) Run(run func(args ...any)) *MockStmt_Exec_Call {
-	_c.Call.Run(func(args mock.Arguments) {
+	_c.Call.Run(func(args1 mock.Arguments) {
 		var arg0 []any
 		var variadicArgs []any
-		if len(args) > 0 {
-			variadicArgs = args[0].([]any)
+		if len(args1) > 0 {
+			variadicArgs = args1[0].([]any)
 		}
 		arg0 = variadicArgs
 		run(
@@ -236,17 +245,17 @@ type MockStmt_Query_Call struct {
 
 // Query is a helper method to define mock.On call
 //   - args ...any
-func (_e *MockStmt_Expecter) Query(args ...interface{}) *MockStmt_Query_Call {
+func (_e *MockStmt_Expecter) Query(args ...any) *MockStmt_Query_Call {
 	return &MockStmt_Query_Call{Call: _e.mock.On("Query",
-		append([]interface{}{}, args...)...)}
+		append([]any{}, args...)...)}
 }
 
 func (_c *MockStmt_Query_Call) Run(run func(args ...any)) *MockStmt_Query_Call {
-	_c.Call.Run(func(args mock.Arguments) {
+	_c.Call.Run(func(args1 mock.Arguments) {
 		var arg0 []any
 		var variadicArgs []any
-		if len(args) > 0 {
-			variadicArgs = args[0].([]any)
+		if len(args1) > 0 {
+			variadicArgs = args1[0].([]any)
 		}
 		arg0 = variadicArgs
 		run(

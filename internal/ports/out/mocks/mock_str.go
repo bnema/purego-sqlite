@@ -16,10 +16,19 @@ func NewMockStr(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockStr {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockStr{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -52,7 +61,7 @@ type MockStr_Sqlite3StrAppend_Call struct {
 //   - arg0 unsafe.Pointer
 //   - zIn string
 //   - n int32
-func (_e *MockStr_Expecter) Sqlite3StrAppend(arg0 interface{}, zIn interface{}, n interface{}) *MockStr_Sqlite3StrAppend_Call {
+func (_e *MockStr_Expecter) Sqlite3StrAppend(arg0 any, zIn any, n any) *MockStr_Sqlite3StrAppend_Call {
 	return &MockStr_Sqlite3StrAppend_Call{Call: _e.mock.On("Sqlite3StrAppend", arg0, zIn, n)}
 }
 
@@ -103,7 +112,7 @@ type MockStr_Sqlite3StrAppendall_Call struct {
 // Sqlite3StrAppendall is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - zIn string
-func (_e *MockStr_Expecter) Sqlite3StrAppendall(arg0 interface{}, zIn interface{}) *MockStr_Sqlite3StrAppendall_Call {
+func (_e *MockStr_Expecter) Sqlite3StrAppendall(arg0 any, zIn any) *MockStr_Sqlite3StrAppendall_Call {
 	return &MockStr_Sqlite3StrAppendall_Call{Call: _e.mock.On("Sqlite3StrAppendall", arg0, zIn)}
 }
 
@@ -150,7 +159,7 @@ type MockStr_Sqlite3StrAppendchar_Call struct {
 //   - arg0 unsafe.Pointer
 //   - n int32
 //   - c uintptr
-func (_e *MockStr_Expecter) Sqlite3StrAppendchar(arg0 interface{}, n interface{}, c interface{}) *MockStr_Sqlite3StrAppendchar_Call {
+func (_e *MockStr_Expecter) Sqlite3StrAppendchar(arg0 any, n any, c any) *MockStr_Sqlite3StrAppendchar_Call {
 	return &MockStr_Sqlite3StrAppendchar_Call{Call: _e.mock.On("Sqlite3StrAppendchar", arg0, n, c)}
 }
 
@@ -211,7 +220,7 @@ type MockStr_Sqlite3StrErrcode_Call struct {
 
 // Sqlite3StrErrcode is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrErrcode(arg0 interface{}) *MockStr_Sqlite3StrErrcode_Call {
+func (_e *MockStr_Expecter) Sqlite3StrErrcode(arg0 any) *MockStr_Sqlite3StrErrcode_Call {
 	return &MockStr_Sqlite3StrErrcode_Call{Call: _e.mock.On("Sqlite3StrErrcode", arg0)}
 }
 
@@ -262,7 +271,7 @@ type MockStr_Sqlite3StrFinish_Call struct {
 
 // Sqlite3StrFinish is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrFinish(arg0 interface{}) *MockStr_Sqlite3StrFinish_Call {
+func (_e *MockStr_Expecter) Sqlite3StrFinish(arg0 any) *MockStr_Sqlite3StrFinish_Call {
 	return &MockStr_Sqlite3StrFinish_Call{Call: _e.mock.On("Sqlite3StrFinish", arg0)}
 }
 
@@ -302,7 +311,7 @@ type MockStr_Sqlite3StrFree_Call struct {
 
 // Sqlite3StrFree is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrFree(arg0 interface{}) *MockStr_Sqlite3StrFree_Call {
+func (_e *MockStr_Expecter) Sqlite3StrFree(arg0 any) *MockStr_Sqlite3StrFree_Call {
 	return &MockStr_Sqlite3StrFree_Call{Call: _e.mock.On("Sqlite3StrFree", arg0)}
 }
 
@@ -353,7 +362,7 @@ type MockStr_Sqlite3StrLength_Call struct {
 
 // Sqlite3StrLength is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrLength(arg0 interface{}) *MockStr_Sqlite3StrLength_Call {
+func (_e *MockStr_Expecter) Sqlite3StrLength(arg0 any) *MockStr_Sqlite3StrLength_Call {
 	return &MockStr_Sqlite3StrLength_Call{Call: _e.mock.On("Sqlite3StrLength", arg0)}
 }
 
@@ -392,7 +401,9 @@ func (_mock *MockStr) Sqlite3StrNew(arg0 unsafe.Pointer) unsafe.Pointer {
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -404,7 +415,7 @@ type MockStr_Sqlite3StrNew_Call struct {
 
 // Sqlite3StrNew is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrNew(arg0 interface{}) *MockStr_Sqlite3StrNew_Call {
+func (_e *MockStr_Expecter) Sqlite3StrNew(arg0 any) *MockStr_Sqlite3StrNew_Call {
 	return &MockStr_Sqlite3StrNew_Call{Call: _e.mock.On("Sqlite3StrNew", arg0)}
 }
 
@@ -444,7 +455,7 @@ type MockStr_Sqlite3StrReset_Call struct {
 
 // Sqlite3StrReset is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrReset(arg0 interface{}) *MockStr_Sqlite3StrReset_Call {
+func (_e *MockStr_Expecter) Sqlite3StrReset(arg0 any) *MockStr_Sqlite3StrReset_Call {
 	return &MockStr_Sqlite3StrReset_Call{Call: _e.mock.On("Sqlite3StrReset", arg0)}
 }
 
@@ -485,7 +496,7 @@ type MockStr_Sqlite3StrTruncate_Call struct {
 // Sqlite3StrTruncate is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - n int32
-func (_e *MockStr_Expecter) Sqlite3StrTruncate(arg0 interface{}, n interface{}) *MockStr_Sqlite3StrTruncate_Call {
+func (_e *MockStr_Expecter) Sqlite3StrTruncate(arg0 any, n any) *MockStr_Sqlite3StrTruncate_Call {
 	return &MockStr_Sqlite3StrTruncate_Call{Call: _e.mock.On("Sqlite3StrTruncate", arg0, n)}
 }
 
@@ -541,7 +552,7 @@ type MockStr_Sqlite3StrValue_Call struct {
 
 // Sqlite3StrValue is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockStr_Expecter) Sqlite3StrValue(arg0 interface{}) *MockStr_Sqlite3StrValue_Call {
+func (_e *MockStr_Expecter) Sqlite3StrValue(arg0 any) *MockStr_Sqlite3StrValue_Call {
 	return &MockStr_Sqlite3StrValue_Call{Call: _e.mock.On("Sqlite3StrValue", arg0)}
 }
 
@@ -583,7 +594,7 @@ type MockStr_Sqlite3StrVappendf_Call struct {
 //   - arg0 unsafe.Pointer
 //   - zFormat string
 //   - vaList uintptr
-func (_e *MockStr_Expecter) Sqlite3StrVappendf(arg0 interface{}, zFormat interface{}, vaList interface{}) *MockStr_Sqlite3StrVappendf_Call {
+func (_e *MockStr_Expecter) Sqlite3StrVappendf(arg0 any, zFormat any, vaList any) *MockStr_Sqlite3StrVappendf_Call {
 	return &MockStr_Sqlite3StrVappendf_Call{Call: _e.mock.On("Sqlite3StrVappendf", arg0, zFormat, vaList)}
 }
 

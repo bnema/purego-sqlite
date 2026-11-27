@@ -16,10 +16,19 @@ func NewMockConfig(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockConfig {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockConfig{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockConfig_Sqlite3CompileoptionGet_Call struct {
 
 // Sqlite3CompileoptionGet is a helper method to define mock.On call
 //   - n int32
-func (_e *MockConfig_Expecter) Sqlite3CompileoptionGet(n interface{}) *MockConfig_Sqlite3CompileoptionGet_Call {
+func (_e *MockConfig_Expecter) Sqlite3CompileoptionGet(n any) *MockConfig_Sqlite3CompileoptionGet_Call {
 	return &MockConfig_Sqlite3CompileoptionGet_Call{Call: _e.mock.On("Sqlite3CompileoptionGet", n)}
 }
 
@@ -112,7 +121,7 @@ type MockConfig_Sqlite3CompileoptionUsed_Call struct {
 
 // Sqlite3CompileoptionUsed is a helper method to define mock.On call
 //   - zOptName string
-func (_e *MockConfig_Expecter) Sqlite3CompileoptionUsed(zOptName interface{}) *MockConfig_Sqlite3CompileoptionUsed_Call {
+func (_e *MockConfig_Expecter) Sqlite3CompileoptionUsed(zOptName any) *MockConfig_Sqlite3CompileoptionUsed_Call {
 	return &MockConfig_Sqlite3CompileoptionUsed_Call{Call: _e.mock.On("Sqlite3CompileoptionUsed", zOptName)}
 }
 
@@ -164,7 +173,7 @@ type MockConfig_Sqlite3ExtendedResultCodes_Call struct {
 // Sqlite3ExtendedResultCodes is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - onoff int32
-func (_e *MockConfig_Expecter) Sqlite3ExtendedResultCodes(arg0 interface{}, onoff interface{}) *MockConfig_Sqlite3ExtendedResultCodes_Call {
+func (_e *MockConfig_Expecter) Sqlite3ExtendedResultCodes(arg0 any, onoff any) *MockConfig_Sqlite3ExtendedResultCodes_Call {
 	return &MockConfig_Sqlite3ExtendedResultCodes_Call{Call: _e.mock.On("Sqlite3ExtendedResultCodes", arg0, onoff)}
 }
 

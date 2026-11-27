@@ -16,10 +16,19 @@ func NewMockContext(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockContext {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockContext{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -49,7 +58,9 @@ func (_mock *MockContext) Sqlite3AggregateContext(arg0 unsafe.Pointer, nBytes in
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, int32) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, nBytes)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -62,7 +73,7 @@ type MockContext_Sqlite3AggregateContext_Call struct {
 // Sqlite3AggregateContext is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - nBytes int32
-func (_e *MockContext_Expecter) Sqlite3AggregateContext(arg0 interface{}, nBytes interface{}) *MockContext_Sqlite3AggregateContext_Call {
+func (_e *MockContext_Expecter) Sqlite3AggregateContext(arg0 any, nBytes any) *MockContext_Sqlite3AggregateContext_Call {
 	return &MockContext_Sqlite3AggregateContext_Call{Call: _e.mock.On("Sqlite3AggregateContext", arg0, nBytes)}
 }
 
@@ -106,7 +117,9 @@ func (_mock *MockContext) Sqlite3ContextDBHandle(arg0 unsafe.Pointer) unsafe.Poi
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -118,7 +131,7 @@ type MockContext_Sqlite3ContextDBHandle_Call struct {
 
 // Sqlite3ContextDBHandle is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockContext_Expecter) Sqlite3ContextDBHandle(arg0 interface{}) *MockContext_Sqlite3ContextDBHandle_Call {
+func (_e *MockContext_Expecter) Sqlite3ContextDBHandle(arg0 any) *MockContext_Sqlite3ContextDBHandle_Call {
 	return &MockContext_Sqlite3ContextDBHandle_Call{Call: _e.mock.On("Sqlite3ContextDBHandle", arg0)}
 }
 

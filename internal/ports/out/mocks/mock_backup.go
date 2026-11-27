@@ -16,10 +16,19 @@ func NewMockBackup(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockBackup {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockBackup{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockBackup_Sqlite3BackupFinish_Call struct {
 
 // Sqlite3BackupFinish is a helper method to define mock.On call
 //   - p unsafe.Pointer
-func (_e *MockBackup_Expecter) Sqlite3BackupFinish(p interface{}) *MockBackup_Sqlite3BackupFinish_Call {
+func (_e *MockBackup_Expecter) Sqlite3BackupFinish(p any) *MockBackup_Sqlite3BackupFinish_Call {
 	return &MockBackup_Sqlite3BackupFinish_Call{Call: _e.mock.On("Sqlite3BackupFinish", p)}
 }
 
@@ -100,7 +109,9 @@ func (_mock *MockBackup) Sqlite3BackupInit(pDest unsafe.Pointer, zDestName strin
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, string, unsafe.Pointer, string) unsafe.Pointer); ok {
 		r0 = returnFunc(pDest, zDestName, pSource, zSourceName)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -115,7 +126,7 @@ type MockBackup_Sqlite3BackupInit_Call struct {
 //   - zDestName string
 //   - pSource unsafe.Pointer
 //   - zSourceName string
-func (_e *MockBackup_Expecter) Sqlite3BackupInit(pDest interface{}, zDestName interface{}, pSource interface{}, zSourceName interface{}) *MockBackup_Sqlite3BackupInit_Call {
+func (_e *MockBackup_Expecter) Sqlite3BackupInit(pDest any, zDestName any, pSource any, zSourceName any) *MockBackup_Sqlite3BackupInit_Call {
 	return &MockBackup_Sqlite3BackupInit_Call{Call: _e.mock.On("Sqlite3BackupInit", pDest, zDestName, pSource, zSourceName)}
 }
 
@@ -181,7 +192,7 @@ type MockBackup_Sqlite3BackupPagecount_Call struct {
 
 // Sqlite3BackupPagecount is a helper method to define mock.On call
 //   - p unsafe.Pointer
-func (_e *MockBackup_Expecter) Sqlite3BackupPagecount(p interface{}) *MockBackup_Sqlite3BackupPagecount_Call {
+func (_e *MockBackup_Expecter) Sqlite3BackupPagecount(p any) *MockBackup_Sqlite3BackupPagecount_Call {
 	return &MockBackup_Sqlite3BackupPagecount_Call{Call: _e.mock.On("Sqlite3BackupPagecount", p)}
 }
 
@@ -232,7 +243,7 @@ type MockBackup_Sqlite3BackupRemaining_Call struct {
 
 // Sqlite3BackupRemaining is a helper method to define mock.On call
 //   - p unsafe.Pointer
-func (_e *MockBackup_Expecter) Sqlite3BackupRemaining(p interface{}) *MockBackup_Sqlite3BackupRemaining_Call {
+func (_e *MockBackup_Expecter) Sqlite3BackupRemaining(p any) *MockBackup_Sqlite3BackupRemaining_Call {
 	return &MockBackup_Sqlite3BackupRemaining_Call{Call: _e.mock.On("Sqlite3BackupRemaining", p)}
 }
 
@@ -284,7 +295,7 @@ type MockBackup_Sqlite3BackupStep_Call struct {
 // Sqlite3BackupStep is a helper method to define mock.On call
 //   - p unsafe.Pointer
 //   - nPage int32
-func (_e *MockBackup_Expecter) Sqlite3BackupStep(p interface{}, nPage interface{}) *MockBackup_Sqlite3BackupStep_Call {
+func (_e *MockBackup_Expecter) Sqlite3BackupStep(p any, nPage any) *MockBackup_Sqlite3BackupStep_Call {
 	return &MockBackup_Sqlite3BackupStep_Call{Call: _e.mock.On("Sqlite3BackupStep", p, nPage)}
 }
 

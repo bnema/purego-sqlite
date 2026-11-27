@@ -16,10 +16,19 @@ func NewMockTrace(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockTrace {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockTrace{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -49,7 +58,9 @@ func (_mock *MockTrace) Sqlite3Profile(arg0 unsafe.Pointer, arg1 unsafe.Pointer,
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -63,7 +74,7 @@ type MockTrace_Sqlite3Profile_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockTrace_Expecter) Sqlite3Profile(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockTrace_Sqlite3Profile_Call {
+func (_e *MockTrace_Expecter) Sqlite3Profile(arg0 any, arg1 any, arg2 any) *MockTrace_Sqlite3Profile_Call {
 	return &MockTrace_Sqlite3Profile_Call{Call: _e.mock.On("Sqlite3Profile", arg0, arg1, arg2)}
 }
 
@@ -112,7 +123,9 @@ func (_mock *MockTrace) Sqlite3Trace(arg0 unsafe.Pointer, arg1 unsafe.Pointer, a
 	if returnFunc, ok := ret.Get(0).(func(unsafe.Pointer, unsafe.Pointer, unsafe.Pointer) unsafe.Pointer); ok {
 		r0 = returnFunc(arg0, arg1, arg2)
 	} else {
-		r0 = ret.Get(0).(unsafe.Pointer)
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(unsafe.Pointer)
+		}
 	}
 	return r0
 }
@@ -126,7 +139,7 @@ type MockTrace_Sqlite3Trace_Call struct {
 //   - arg0 unsafe.Pointer
 //   - arg1 unsafe.Pointer
 //   - arg2 unsafe.Pointer
-func (_e *MockTrace_Expecter) Sqlite3Trace(arg0 interface{}, arg1 interface{}, arg2 interface{}) *MockTrace_Sqlite3Trace_Call {
+func (_e *MockTrace_Expecter) Sqlite3Trace(arg0 any, arg1 any, arg2 any) *MockTrace_Sqlite3Trace_Call {
 	return &MockTrace_Sqlite3Trace_Call{Call: _e.mock.On("Sqlite3Trace", arg0, arg1, arg2)}
 }
 
@@ -190,7 +203,7 @@ type MockTrace_Sqlite3TraceV2_Call struct {
 //   - uMask uintptr
 //   - arg1 unsafe.Pointer
 //   - pCtx unsafe.Pointer
-func (_e *MockTrace_Expecter) Sqlite3TraceV2(arg0 interface{}, uMask interface{}, arg1 interface{}, pCtx interface{}) *MockTrace_Sqlite3TraceV2_Call {
+func (_e *MockTrace_Expecter) Sqlite3TraceV2(arg0 any, uMask any, arg1 any, pCtx any) *MockTrace_Sqlite3TraceV2_Call {
 	return &MockTrace_Sqlite3TraceV2_Call{Call: _e.mock.On("Sqlite3TraceV2", arg0, uMask, arg1, pCtx)}
 }
 

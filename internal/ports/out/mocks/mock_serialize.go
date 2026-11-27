@@ -16,10 +16,19 @@ func NewMockSerialize(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockSerialize {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockSerialize{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -66,7 +75,7 @@ type MockSerialize_Sqlite3Deserialize_Call struct {
 //   - szDb int64
 //   - szBuf int64
 //   - mFlags uintptr
-func (_e *MockSerialize_Expecter) Sqlite3Deserialize(dB interface{}, zSchema interface{}, pData interface{}, szDb interface{}, szBuf interface{}, mFlags interface{}) *MockSerialize_Sqlite3Deserialize_Call {
+func (_e *MockSerialize_Expecter) Sqlite3Deserialize(dB any, zSchema any, pData any, szDb any, szBuf any, mFlags any) *MockSerialize_Sqlite3Deserialize_Call {
 	return &MockSerialize_Sqlite3Deserialize_Call{Call: _e.mock.On("Sqlite3Deserialize", dB, zSchema, pData, szDb, szBuf, mFlags)}
 }
 
@@ -147,7 +156,7 @@ type MockSerialize_Sqlite3Serialize_Call struct {
 //   - zSchema string
 //   - piSize int64
 //   - mFlags uint32
-func (_e *MockSerialize_Expecter) Sqlite3Serialize(dB interface{}, zSchema interface{}, piSize interface{}, mFlags interface{}) *MockSerialize_Sqlite3Serialize_Call {
+func (_e *MockSerialize_Expecter) Sqlite3Serialize(dB any, zSchema any, piSize any, mFlags any) *MockSerialize_Sqlite3Serialize_Call {
 	return &MockSerialize_Sqlite3Serialize_Call{Call: _e.mock.On("Sqlite3Serialize", dB, zSchema, piSize, mFlags)}
 }
 

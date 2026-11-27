@@ -16,10 +16,19 @@ func NewMockBlob(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockBlob {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockBlob{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -61,7 +70,7 @@ type MockBlob_Sqlite3BlobBytes_Call struct {
 
 // Sqlite3BlobBytes is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockBlob_Expecter) Sqlite3BlobBytes(arg0 interface{}) *MockBlob_Sqlite3BlobBytes_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobBytes(arg0 any) *MockBlob_Sqlite3BlobBytes_Call {
 	return &MockBlob_Sqlite3BlobBytes_Call{Call: _e.mock.On("Sqlite3BlobBytes", arg0)}
 }
 
@@ -112,7 +121,7 @@ type MockBlob_Sqlite3BlobClose_Call struct {
 
 // Sqlite3BlobClose is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
-func (_e *MockBlob_Expecter) Sqlite3BlobClose(arg0 interface{}) *MockBlob_Sqlite3BlobClose_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobClose(arg0 any) *MockBlob_Sqlite3BlobClose_Call {
 	return &MockBlob_Sqlite3BlobClose_Call{Call: _e.mock.On("Sqlite3BlobClose", arg0)}
 }
 
@@ -169,7 +178,7 @@ type MockBlob_Sqlite3BlobOpen_Call struct {
 //   - iRow int64
 //   - flags int32
 //   - ppBlob unsafe.Pointer
-func (_e *MockBlob_Expecter) Sqlite3BlobOpen(arg0 interface{}, zDb interface{}, zTable interface{}, zColumn interface{}, iRow interface{}, flags interface{}, ppBlob interface{}) *MockBlob_Sqlite3BlobOpen_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobOpen(arg0 any, zDb any, zTable any, zColumn any, iRow any, flags any, ppBlob any) *MockBlob_Sqlite3BlobOpen_Call {
 	return &MockBlob_Sqlite3BlobOpen_Call{Call: _e.mock.On("Sqlite3BlobOpen", arg0, zDb, zTable, zColumn, iRow, flags, ppBlob)}
 }
 
@@ -253,7 +262,7 @@ type MockBlob_Sqlite3BlobRead_Call struct {
 //   - z unsafe.Pointer
 //   - n int32
 //   - iOffset int32
-func (_e *MockBlob_Expecter) Sqlite3BlobRead(arg0 interface{}, z interface{}, n interface{}, iOffset interface{}) *MockBlob_Sqlite3BlobRead_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobRead(arg0 any, z any, n any, iOffset any) *MockBlob_Sqlite3BlobRead_Call {
 	return &MockBlob_Sqlite3BlobRead_Call{Call: _e.mock.On("Sqlite3BlobRead", arg0, z, n, iOffset)}
 }
 
@@ -320,7 +329,7 @@ type MockBlob_Sqlite3BlobReopen_Call struct {
 // Sqlite3BlobReopen is a helper method to define mock.On call
 //   - arg0 unsafe.Pointer
 //   - sqlite3Int64 uintptr
-func (_e *MockBlob_Expecter) Sqlite3BlobReopen(arg0 interface{}, sqlite3Int64 interface{}) *MockBlob_Sqlite3BlobReopen_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobReopen(arg0 any, sqlite3Int64 any) *MockBlob_Sqlite3BlobReopen_Call {
 	return &MockBlob_Sqlite3BlobReopen_Call{Call: _e.mock.On("Sqlite3BlobReopen", arg0, sqlite3Int64)}
 }
 
@@ -379,7 +388,7 @@ type MockBlob_Sqlite3BlobWrite_Call struct {
 //   - z unsafe.Pointer
 //   - n int32
 //   - iOffset int32
-func (_e *MockBlob_Expecter) Sqlite3BlobWrite(arg0 interface{}, z interface{}, n interface{}, iOffset interface{}) *MockBlob_Sqlite3BlobWrite_Call {
+func (_e *MockBlob_Expecter) Sqlite3BlobWrite(arg0 any, z any, n any, iOffset any) *MockBlob_Sqlite3BlobWrite_Call {
 	return &MockBlob_Sqlite3BlobWrite_Call{Call: _e.mock.On("Sqlite3BlobWrite", arg0, z, n, iOffset)}
 }
 
