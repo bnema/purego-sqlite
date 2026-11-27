@@ -72,12 +72,13 @@ type SkipRule struct {
 }
 
 type Spec struct {
-	Handles     []Handle
-	IntReturns  []IntReturnRule
-	Annotations map[string]Annotation
-	Skips       []SkipRule
-	Initialisms map[string]bool
-	TargetDir   string // directory containing hand-written Go methods
+	Handles       []Handle
+	IntReturns    []IntReturnRule
+	Annotations   map[string]Annotation
+	Skips         []SkipRule
+	Initialisms   map[string]bool
+	StripPrefixes []string // tried in order for functions without a receiver
+	TargetDir     string   // directory containing hand-written Go methods
 }
 
 // Validate rejects stale policy selectors against the complete parsed inventory,

@@ -12,7 +12,7 @@ import (
 func TestGeneratedFiles(t *testing.T) {
 	root := filepath.Join("..", "..")
 	out := t.TempDir()
-	if err := run("", out); err != nil {
+	if err := run("", root, out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,7 +61,7 @@ SQLITE_API int sqlite3_unknown(int, ...);
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(header, out); err != nil {
+	if err := run(header, filepath.Join("..", ".."), out); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"variadic_gen.go", "register_gen.go"} {

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
+	"bnema.dev/purego-sqlite/internal/bindgen/naming"
 )
 
 // Config describes generated source and selection of bindings.
@@ -77,7 +77,7 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	// Separate regular functions from variadic functions with supported arities.
 	var regular []loweredFunction
 	var variadic []variadicFuncData
-	defs, err := selectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
+	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
 	if err != nil {
 		return err
 	}
@@ -206,7 +206,7 @@ func sanitizeParams(fn *loweredFunction) {
 			unnamed++
 		} else {
 			// Lowercase the first letter for Go param convention.
-			fn.Params[i].GoName = lowerFirst(fn.Params[i].GoName)
+			fn.Params[i].GoName = naming.LowerFirst(fn.Params[i].GoName)
 		}
 	}
 
@@ -230,14 +230,4 @@ func sanitizeParams(fn *loweredFunction) {
 			}
 		}
 	}
-}
-
-// lowerFirst lowercases the first character of a string.
-func lowerFirst(s string) string {
-	if s == "" {
-		return s
-	}
-	r := []rune(s)
-	r[0] = unicode.ToLower(r[0])
-	return string(r)
 }

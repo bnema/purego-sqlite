@@ -3,6 +3,7 @@ package emit
 import (
 	"testing"
 
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
 )
 
@@ -19,7 +20,7 @@ FOO_API const char *foo_borrowed(foo_callback *slot);
 	if len(h.Functions) != 2 {
 		t.Fatalf("expected two functions, got %d", len(h.Functions))
 	}
-	defs, err := selectTypedefs(h.Typedefs, nil)
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ foo_buf foo_get(foo_callback cb);
 	if len(h.Functions) != 1 {
 		t.Fatalf("functions: %+v", h.Functions)
 	}
-	defs, err := selectTypedefs(h.Typedefs, nil)
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,216 @@
+package classify
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
+	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
+)
+
+var fooConfig = cparse.Config{
+	APIMacro:            "FOO_API",
+	Markers:             map[string]string{"FOO_OLD": "deprecated"},
+	FunctionNamePattern: `foo_\w+`,
+}
+
+const fooHeader = `
+typedef struct foo foo;
+typedef struct foo_item foo_item;
+typedef long long foo_int64;
+typedef void (*foo_dtor)(void*);
+FOO_API int foo_open(const char *path, foo **out);
+FOO_API int foo_close(foo*);
+FOO_API int foo_count(foo*);
+FOO_API int foo_item_new(foo*, int kind, foo_item **item);
+FOO_API int foo_item_set_blob(foo_item*, int col, const void *data, int n, void(*)(void*));
+FOO_API int foo_item_set_raw(foo_item*, const void *data, foo_int64 n, foo_dtor);
+FOO_API int foo_item_read(foo_item*, void *buf, int n);
+FOO_API int foo_status(foo*, int op, int *cur, foo_int64 *hi);
+FOO_API int foo_exec(foo*, const char *sql, char **errmsg);
+FOO_API int foo_busy_handler(foo*, int(*)(void*,int), void*);
+FOO_API const char *foo_errmsg(foo*);
+FOO_API char *foo_expanded(foo*);
+FOO_API char *foo_temp(foo*);
+FOO_API foo *foo_item_owner(foo_item*);
+FOO_API void foo_free(void*);
+FOO_API int foo_item_peek(foo_item*, const void *raw);
+FOO_API FOO_OLD int foo_legacy(foo*);
+FOO_API int foo_printf(foo*, const char*, ...);
+FOO_API int foo_conflict(foo*);
+FOO_API int foo_written(foo*);
+FOO_API double foo_ratio(foo*);
+FOO_API void foo_free_list(char **result);
+`
+
+func fooSpec() Spec {
+	return Spec{
+		Handles: []Handle{
+			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: Self},
+			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_", "foo_"}, ErrSource: Parent, ParentAccessor: "foo_item_owner"},
+		},
+		IntReturns: []IntReturnRule{
+			{"foo_count", Value},
+			{"foo_*", RC},
+		},
+		Annotations: map[string]Annotation{
+			"foo_expanded": {OwnedReturn: Free},
+			"foo_written":  {HandWritten: true},
+		},
+		Skips:         []SkipRule{{Deprecated: true, Reason: "deprecated"}},
+		Initialisms:   map[string]bool{"SQL": true},
+		StripPrefixes: []string{"foo_"},
+	}
+}
+
+func classifyFoo(t *testing.T, spec Spec) map[string]Binding {
+	t.Helper()
+	h := cparse.Parse([]byte(fooHeader), fooConfig)
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := spec.Validate(h.Functions); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := Classify(h.Functions, defs, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make(map[string]Binding, len(bindings))
+	for _, b := range bindings {
+		out[b.Func.CName] = b
+	}
+	return out
+}
+
+func kinds(ms []Marshal) string {
+	parts := make([]string, len(ms))
+	for i, m := range ms {
+		parts[i] = m.Kind.String()
+	}
+	return strings.Join(parts, ",")
+}
+
+func TestClassify(t *testing.T) {
+	bindings := classifyFoo(t, fooSpec())
+	for _, tc := range []struct {
+		name, status, reason, symbol, params, results string
+	}{
+		{"foo_open", "safe", "", "Open", "strIn,outHandle", "outHandle,resultCode"},
+		{"foo_close", "safe", "", "DB.Close", "receiver", "resultCode"},
+		{"foo_count", "safe", "", "DB.Count", "receiver", "scalar"},
+		{"foo_item_new", "safe", "", "DB.ItemNew", "receiver,scalar,outHandle", "outHandle,resultCode"},
+		{"foo_item_set_blob", "safe", "", "Item.SetBlob", "receiver,scalar,bytesIn", "resultCode"},
+		{"foo_item_set_raw", "safe", "", "Item.SetRaw", "receiver,bytesIn", "resultCode"},
+		{"foo_item_read", "safe", "", "Item.Read", "receiver,bytesOut", "resultCode"},
+		{"foo_status", "safe", "", "DB.Status", "receiver,scalar,outScalar,outScalar", "outScalar,outScalar,resultCode"},
+		{"foo_exec", "safe", "", "DB.Exec", "receiver,strIn,errmsgOut", "errmsgOut,resultCode"},
+		{"foo_busy_handler", "raw", "callback", "", "", ""},
+		{"foo_errmsg", "safe", "", "DB.Errmsg", "receiver", "borrowedStrRet"},
+		{"foo_expanded", "safe", "", "DB.Expanded", "receiver", "ownedStrRet"},
+		{"foo_temp", "raw", "ambiguous-ownership", "", "", ""},
+		{"foo_item_owner", "safe", "", "Item.Owner", "receiver", "handleRet"},
+		{"foo_free", "raw", "unclaimed-param:0:void*", "", "", ""},
+		{"foo_item_peek", "raw", "unclaimed-param:1:const void*", "", "", ""},
+		{"foo_legacy", "skipped", "deprecated", "", "", ""},
+		{"foo_printf", "raw", "variadic", "", "", ""},
+		{"foo_written", "skipped", "hand-written", "", "", ""},
+		{"foo_ratio", "safe", "", "DB.Ratio", "receiver", "scalar"},
+		{"foo_free_list", "raw", "unclaimed-param:0:char**", "", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b, ok := bindings[tc.name]
+			if !ok {
+				t.Fatal("not classified")
+			}
+			got := []string{b.Status.String(), b.Reason, b.Symbol(), kinds(b.Params), kinds(b.Results)}
+			if b.Status != Safe {
+				got[2] = ""
+			}
+			want := []string{tc.status, tc.reason, tc.symbol, tc.params, tc.results}
+			if strings.Join(got, "|") != strings.Join(want, "|") {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
+	}
+
+	blob := bindings["foo_item_set_blob"].Params[2]
+	if blob.Len != 3 || blob.Dtor != 4 {
+		t.Errorf("set_blob bytesIn: %+v", blob)
+	}
+	if raw := bindings["foo_item_set_raw"].Params[1]; raw.Len != 2 || raw.Dtor != 3 {
+		t.Errorf("set_raw bytesIn: %+v", raw)
+	}
+	if out := bindings["foo_open"].Params[1]; out.Handle == nil || out.Handle.GoType != "DB" {
+		t.Errorf("open constructor handle: %+v", out)
+	}
+	if b := bindings["foo_item_read"]; b.ErrSource != Parent || b.Receiver.GoType != "Item" {
+		t.Errorf("item error source: %+v", b)
+	}
+}
+
+func TestClassifyUnmatchedIntReturn(t *testing.T) {
+	spec := fooSpec()
+	spec.IntReturns = []IntReturnRule{{"foo_count", Value}}
+	b := classifyFoo(t, spec)["foo_close"]
+	if b.Status != Raw || b.Reason != "ambiguous-int-return" {
+		t.Fatalf("got %v %q", b.Status, b.Reason)
+	}
+}
+
+func TestClassifyNullable(t *testing.T) {
+	spec := fooSpec()
+	spec.Annotations["foo_open"] = Annotation{Nullable: []int{0}}
+	if got := classifyFoo(t, spec)["foo_open"].Params[0].Kind; got != StrInNullable {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestClassifyCollisions(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("db.go", "package foo\ntype DB struct{}\nfunc (db *DB) Conflict() error { return nil }\nfunc (db *DB) Written() {}\n")
+	write("wrap_gen.go", "package foo\nfunc (db *DB) Count() int { return 0 }\n")
+	write("db_test.go", "package foo\nfunc (db *DB) Close() {}\n")
+
+	spec := fooSpec()
+	spec.TargetDir = dir
+	h := cparse.Parse([]byte(fooHeader), fooConfig)
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Classify(h.Functions, defs, spec); err == nil || !strings.Contains(err.Error(), "foo_conflict: DB.Conflict collides") {
+		t.Fatalf("got %v, want collision error", err)
+	}
+
+	for _, ann := range []Annotation{{Rename: "ConflictRaw"}, {Skip: true, Reason: "manual"}, {HandWritten: true}} {
+		spec.Annotations["foo_conflict"] = ann
+		bindings, err := Classify(h.Functions, defs, spec)
+		if err != nil {
+			t.Fatalf("%+v: %v", ann, err)
+		}
+		for _, b := range bindings {
+			if b.Func.CName == "foo_conflict" && ann.HandWritten && (b.Status != Skipped || b.Reason != "hand-written") {
+				t.Fatalf("hand-written: %+v", b)
+			}
+		}
+	}
+}
+
+func TestClassifyDuplicateSymbol(t *testing.T) {
+	spec := fooSpec()
+	spec.Annotations["foo_conflict"] = Annotation{Rename: "Close"}
+	h := cparse.Parse([]byte(fooHeader), fooConfig)
+	defs, _ := cmodel.SelectTypedefs(h.Typedefs, nil)
+	if _, err := Classify(h.Functions, defs, spec); err == nil || !strings.Contains(err.Error(), "both map to DB.Close") {
+		t.Fatalf("got %v", err)
+	}
+}

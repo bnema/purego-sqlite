@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"strings"
 
+	"bnema.dev/purego-sqlite/internal/bindgen/classify"
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
 	"bnema.dev/purego-sqlite/internal/bindgen/emit"
@@ -125,4 +126,101 @@ var emitConfig = emit.Config{
 		{Template: "variadic.tmpl", Path: "internal/capi/variadic_gen.go"},
 		{Template: "register.tmpl", Path: "internal/capi/register_gen.go"},
 	},
+}
+
+// targetDir holds the hand-written public API checked for name collisions.
+const targetDir = "sqlite"
+
+var classifySpec = classify.Spec{
+	Handles: []classify.Handle{
+		{CType: "sqlite3", GoType: "Conn", StripPrefixes: []string{"sqlite3_"}, ErrSource: classify.Self, Dtor: "sqlite3_close_v2"},
+		{CType: "sqlite3_stmt", GoType: "Stmt", StripPrefixes: []string{"sqlite3_stmt_", "sqlite3_"}, ErrSource: classify.Parent, ParentAccessor: "sqlite3_db_handle", Dtor: "sqlite3_finalize"},
+		// SQLite has no accessor for the connection of a blob or backup; the
+		// Go wrapper keeps its parent Conn.
+		{CType: "sqlite3_blob", GoType: "Blob", StripPrefixes: []string{"sqlite3_blob_", "sqlite3_"}, ErrSource: classify.Parent, Dtor: "sqlite3_blob_close"},
+		{CType: "sqlite3_backup", GoType: "Backup", StripPrefixes: []string{"sqlite3_backup_", "sqlite3_"}, ErrSource: classify.Parent, Dtor: "sqlite3_backup_finish"},
+	},
+	// First match wins: specific Value and Bool rules precede broad RC globs.
+	IntReturns: []classify.IntReturnRule{
+		{Pattern: "sqlite3_bind_parameter_*", Kind: classify.Value},
+		{Pattern: "sqlite3_column_*", Kind: classify.Value},
+		{Pattern: "sqlite3_*changes*", Kind: classify.Value},
+		{Pattern: "sqlite3_*_count", Kind: classify.Value},
+		{Pattern: "sqlite3_data_count", Kind: classify.Value},
+		{Pattern: "sqlite3_limit", Kind: classify.Value}, // previous limit value
+		{Pattern: "sqlite3_blob_bytes", Kind: classify.Value},
+		{Pattern: "sqlite3_backup_remaining", Kind: classify.Value},
+		{Pattern: "sqlite3_backup_pagecount", Kind: classify.Value},
+		{Pattern: "sqlite3_errcode", Kind: classify.Value},
+		{Pattern: "sqlite3_extended_errcode", Kind: classify.Value},
+		{Pattern: "sqlite3_error_offset", Kind: classify.Value},
+		{Pattern: "sqlite3_system_errno", Kind: classify.Value},
+		{Pattern: "sqlite3_libversion_number", Kind: classify.Value},
+		{Pattern: "sqlite3_txn_state", Kind: classify.Value},
+		{Pattern: "sqlite3_stmt_isexplain", Kind: classify.Value}, // 0, 1 or 2
+		{Pattern: "sqlite3_db_readonly", Kind: classify.Value},    // -1 for an unknown schema
+		{Pattern: "sqlite3_stmt_status", Kind: classify.Value},
+		{Pattern: "sqlite3_get_autocommit", Kind: classify.Bool},
+		{Pattern: "sqlite3_stmt_readonly", Kind: classify.Bool},
+		{Pattern: "sqlite3_stmt_busy", Kind: classify.Bool},
+		{Pattern: "sqlite3_is_interrupted", Kind: classify.Bool},
+		{Pattern: "sqlite3_compileoption_used", Kind: classify.Bool},
+		{Pattern: "sqlite3_complete", Kind: classify.Bool},
+		{Pattern: "sqlite3_bind_*", Kind: classify.RC},
+		{Pattern: "sqlite3_open*", Kind: classify.RC},
+		{Pattern: "sqlite3_prepare*", Kind: classify.RC},
+		{Pattern: "sqlite3_close*", Kind: classify.RC},
+		{Pattern: "sqlite3_exec", Kind: classify.RC},
+		{Pattern: "sqlite3_reset", Kind: classify.RC},
+		{Pattern: "sqlite3_finalize", Kind: classify.RC},
+		{Pattern: "sqlite3_clear_bindings", Kind: classify.RC},
+		{Pattern: "sqlite3_busy_timeout", Kind: classify.RC},
+		{Pattern: "sqlite3_extended_result_codes", Kind: classify.RC},
+		{Pattern: "sqlite3_blob_open", Kind: classify.RC},
+		{Pattern: "sqlite3_blob_reopen", Kind: classify.RC},
+		{Pattern: "sqlite3_blob_read", Kind: classify.RC},
+		{Pattern: "sqlite3_blob_write", Kind: classify.RC},
+		{Pattern: "sqlite3_blob_close", Kind: classify.RC},
+		{Pattern: "sqlite3_backup_step", Kind: classify.RC},
+		{Pattern: "sqlite3_backup_finish", Kind: classify.RC},
+		{Pattern: "sqlite3_wal_checkpoint*", Kind: classify.RC},
+		{Pattern: "sqlite3_wal_autocheckpoint", Kind: classify.RC},
+		{Pattern: "sqlite3_db_cacheflush", Kind: classify.RC},
+		{Pattern: "sqlite3_db_release_memory", Kind: classify.RC},
+		{Pattern: "sqlite3_db_status*", Kind: classify.RC},
+		{Pattern: "sqlite3_status*", Kind: classify.RC},
+		{Pattern: "sqlite3_table_column_metadata", Kind: classify.RC},
+		{Pattern: "sqlite3_enable_load_extension", Kind: classify.RC},
+		{Pattern: "sqlite3_load_extension", Kind: classify.RC},
+		{Pattern: "sqlite3_initialize", Kind: classify.RC},
+		{Pattern: "sqlite3_shutdown", Kind: classify.RC},
+	},
+	Annotations: map[string]classify.Annotation{
+		"sqlite3_expanded_sql":   {OwnedReturn: classify.Free},
+		"sqlite3_txn_state":      {Nullable: []int{1}}, // NULL selects every schema
+		"sqlite3_load_extension": {Nullable: []int{2}}, // NULL selects the default entry point
+		// Step returns SQLITE_ROW or SQLITE_DONE on success.
+		"sqlite3_step": {HandWritten: true},
+		// Implemented by the hand-written Conn, Stmt and Rows API.
+		"sqlite3_open":           {HandWritten: true},
+		"sqlite3_open_v2":        {HandWritten: true},
+		"sqlite3_close":          {HandWritten: true},
+		"sqlite3_close_v2":       {HandWritten: true},
+		"sqlite3_prepare":        {HandWritten: true},
+		"sqlite3_prepare_v2":     {HandWritten: true},
+		"sqlite3_prepare_v3":     {HandWritten: true},
+		"sqlite3_exec":           {HandWritten: true},
+		"sqlite3_finalize":       {HandWritten: true},
+		"sqlite3_reset":          {HandWritten: true},
+		"sqlite3_clear_bindings": {HandWritten: true},
+		"sqlite3_interrupt":      {HandWritten: true},
+	},
+	Skips: []classify.SkipRule{
+		{Pattern: "*16*", Reason: "utf16"},
+		{Deprecated: true, Reason: "deprecated"},
+		{Variadic: true, Reason: "variadic"},
+	},
+	Initialisms:   emitConfig.Initialisms,
+	StripPrefixes: []string{"sqlite3_", "sqlite3"},
+	TargetDir:     targetDir,
 }

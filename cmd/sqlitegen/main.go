@@ -7,25 +7,31 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
+	"bnema.dev/purego-sqlite/internal/bindgen/classify"
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
 	"bnema.dev/purego-sqlite/internal/bindgen/emit"
 )
 
 func main() {
 	header := flag.String("header", os.Getenv(headerEnv), headerHelp)
-	outputDir := flag.String("output-dir", ".", "project root directory")
+	outputDir := flag.String("output-dir", ".", "output root directory")
+	srcRoot := flag.String("source-root", ".", "project root containing hand-written code")
 	flag.Parse()
 
 	log.SetFlags(0)
 	log.SetPrefix(emitConfig.GeneratorName + ": ")
 
-	if err := run(*header, *outputDir); err != nil {
+	if err := run(*header, *srcRoot, *outputDir); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(header, outDir string) error {
+// run generates bindings into outDir. srcRoot is the project root scanned for
+// hand-written methods that generated wrappers must not shadow.
+func run(header, srcRoot, outDir string) error {
 	data := defaultHeader
 	if header != "" {
 		var err error
@@ -45,6 +51,36 @@ func run(header, outDir string) error {
 	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
 		return err
 	}
+	if _, err := classifyHeader(hdr.Header, srcRoot, cfg.AllowMissingOverrides); err != nil {
+		return err
+	}
 	log.Println("done")
 	return nil
+}
+
+// classifyHeader classifies every parsed function. Stale spec selectors are
+// errors for the vendored header and warnings for partial headers.
+func classifyHeader(hdr *cmodel.Header, srcRoot string, partial bool) ([]classify.Binding, error) {
+	spec := classifySpec
+	if err := spec.Validate(hdr.Functions); err != nil {
+		if !partial {
+			return nil, fmt.Errorf("classification spec: %w", err)
+		}
+		log.Printf("warning: classification spec: %v", err)
+	}
+	spec.TargetDir = filepath.Join(srcRoot, spec.TargetDir)
+	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, emitConfig.TypedefChoice)
+	if err != nil {
+		return nil, err
+	}
+	bindings, err := classify.Classify(hdr.Functions, defs, spec)
+	if err != nil {
+		return nil, err
+	}
+	counts := make(map[classify.Status]int)
+	for _, b := range bindings {
+		counts[b.Status]++
+	}
+	log.Printf("classified: safe %d, raw %d, skipped %d", counts[classify.Safe], counts[classify.Raw], counts[classify.Skipped])
+	return bindings, nil
 }
