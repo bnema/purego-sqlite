@@ -31,6 +31,7 @@ func Open(dsn string) (*Conn, error) {
 			return
 		}
 		capi.Register(handle)
+		initErr = validateRequiredSymbols()
 	})
 	if initErr != nil {
 		return nil, initErr
