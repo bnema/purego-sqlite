@@ -6,6 +6,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"bnema.dev/purego-sqlite/sqlite/mocks"
@@ -91,17 +92,20 @@ func TestPreCanceledContextDoesNotCallSQLite(t *testing.T) {
 }
 
 func TestCancellationTokenCannotInterruptReusedOperation(t *testing.T) {
-	db := &contextBenchmarkDB{}
-	c := &conn{db: db}
-	ctx, cancel := context.WithCancel(context.Background())
-	op, err := c.beginOperation(ctx)
-	require.NoError(t, err)
-	c.finishOperation(op)
-	reused, err := c.beginOperation(context.Background())
-	require.NoError(t, err)
-	cancel()
-	require.Never(t, func() bool { return db.interrupts.Load() != 0 }, 20*time.Millisecond, time.Millisecond)
-	c.finishOperation(reused)
+	synctest.Test(t, func(t *testing.T) {
+		db := &contextBenchmarkDB{}
+		c := &conn{db: db}
+		ctx, cancel := context.WithCancel(context.Background())
+		op, err := c.beginOperation(ctx)
+		require.NoError(t, err)
+		c.finishOperation(op)
+		reused, err := c.beginOperation(context.Background())
+		require.NoError(t, err)
+		cancel()
+		synctest.Wait()
+		require.Zero(t, db.interrupts.Load())
+		c.finishOperation(reused)
+	})
 }
 
 func TestPreCanceledStatementContextDoesNotCallSQLite(t *testing.T) {
@@ -123,42 +127,37 @@ func TestConcurrentOperationsSerializeAndCanceledWaiterCannotInterrupt(t *testin
 		_, err := c.ExecContext(context.Background(), "owner", nil)
 		ownerDone <- err
 	}()
-	<-db.ownerStarted
+	awaitOperation(t, db.ownerStarted)
 
 	waiterCtx, cancelWaiter := context.WithCancel(context.Background())
-	waiterAttempted := make(chan struct{})
+	defer cancelWaiter()
+	checked := make(chan struct{})
 	waiterDone := make(chan error, 1)
 	go func() {
-		close(waiterAttempted)
-		_, err := c.ExecContext(waiterCtx, "waiter", nil)
+		_, err := c.ExecContext(&gateContext{Context: waiterCtx, checked: checked}, "waiter", nil)
 		waiterDone <- err
 	}()
-	<-waiterAttempted
+	// The waiter has observed a live context before entering the operation gate.
+	awaitOperation(t, checked)
+	if c.opMu.TryLock() {
+		c.opMu.Unlock()
+		t.Error("owner did not hold the operation gate")
+	}
 	cancelWaiter()
-
-	// The owner remains in SQLite while the canceled operation waits for opMu.
-	require.Never(t, func() bool {
-		select {
-		case <-waiterDone:
-			return true
-		default:
-			return db.interrupts.Load() != 0
-		}
-	}, 20*time.Millisecond, time.Millisecond)
 	close(db.ownerRelease)
-	require.NoError(t, <-ownerDone)
-	require.ErrorIs(t, <-waiterDone, context.Canceled)
+	require.NoError(t, awaitOperation(t, ownerDone))
+	require.ErrorIs(t, awaitOperation(t, waiterDone), context.Canceled)
+	require.False(t, db.waiterReached.Load(), "canceled waiter reached SQLite")
 
-	// A non-owner cancellation also cannot reach a later reused operation.
 	reusedDone := make(chan error, 1)
 	go func() {
 		_, err := c.ExecContext(context.Background(), "reused", nil)
 		reusedDone <- err
 	}()
-	<-db.reusedStarted
+	awaitOperation(t, db.reusedStarted)
 	require.Zero(t, db.interrupts.Load())
 	close(db.reusedRelease)
-	require.NoError(t, <-reusedDone)
+	require.NoError(t, awaitOperation(t, reusedDone))
 	require.Zero(t, db.interrupts.Load())
 }
 
@@ -238,10 +237,39 @@ func assertOperationReleased(t *testing.T, c *conn) {
 	c.finishOperation(op)
 }
 
+// gateContext signals after the initial context check has captured its result,
+// so canceling the waiter cannot short-circuit that check.
+type gateContext struct {
+	context.Context
+	checked chan struct{}
+}
+
+func (c *gateContext) Err() error {
+	err := c.Context.Err()
+	if c.checked != nil {
+		close(c.checked)
+		c.checked = nil
+	}
+	return err
+}
+
+func awaitOperation[T any](t *testing.T, ch <-chan T) T {
+	t.Helper()
+	select {
+	case value := <-ch:
+		return value
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for operation")
+		var zero T
+		return zero
+	}
+}
+
 type controlledOperationDB struct {
 	ownerStarted, ownerRelease   chan struct{}
 	reusedStarted, reusedRelease chan struct{}
 	interrupts                   atomic.Int64
+	waiterReached                atomic.Bool
 }
 
 func newControlledOperationDB() *controlledOperationDB {
@@ -270,6 +298,7 @@ func (d *controlledOperationDB) Exec(query string, _ ...any) (sqliteiface.Result
 		close(d.reusedStarted)
 		<-d.reusedRelease
 	default:
+		d.waiterReached.Store(true)
 		return nil, errors.New("non-owner reached SQLite")
 	}
 	return contextBenchmarkResult{}, nil

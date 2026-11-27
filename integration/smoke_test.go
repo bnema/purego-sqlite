@@ -3,10 +3,15 @@
 package integration
 
 import (
+	"context"
 	"database/sql"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"bnema.dev/purego"
 	_ "bnema.dev/purego-sqlite/driver"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -146,7 +151,26 @@ func TestSmoke_Float64(t *testing.T) {
 }
 
 func TestSmoke_EnvOverride(t *testing.T) {
-	t.Setenv("SQLITE_LIB_PATH", "libsqlite3.so")
+	const child = "PUREGO_SQLITE_TEST_LIB_OVERRIDE"
+	if os.Getenv(child) != "1" {
+		var lib string
+		for _, candidate := range []string{"libsqlite3.so", "libsqlite3.so.0"} {
+			handle, err := purego.Dlopen(candidate, purego.RTLD_NOW)
+			if err == nil {
+				require.NoError(t, purego.Dlclose(handle))
+				lib = candidate
+				break
+			}
+		}
+		require.NotEmpty(t, lib, "no supported libsqlite3 SONAME found")
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSmoke_EnvOverride$")
+		cmd.Env = append(os.Environ(), child+"=1", "SQLITE_LIB_PATH="+lib)
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "%s", out)
+		return
+	}
 	db, err := sql.Open("sqlite3", ":memory:")
 	require.NoError(t, err)
 	require.NoError(t, db.Ping())

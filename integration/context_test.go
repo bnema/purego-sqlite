@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"testing"
-	"time"
 
 	_ "bnema.dev/purego-sqlite/driver"
 	"github.com/stretchr/testify/require"
@@ -28,20 +27,13 @@ func TestContextCancellationLeavesSingleConnectionHealthy(t *testing.T) {
 	rows, err := db.QueryContext(ctx, `WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT x FROM n`)
 	require.NoError(t, err)
 
-	result := make(chan error, 1)
-	go func() {
-		for rows.Next() {
-			var n int
-			if err := rows.Scan(&n); err != nil {
-				result <- err
-				return
-			}
-		}
-		result <- rows.Err()
-	}()
-	time.Sleep(10 * time.Millisecond)
+	defer cancel()
+	defer rows.Close()
+	require.True(t, rows.Next(), "iteration should start before cancellation")
 	cancel()
-	require.ErrorIs(t, <-result, context.Canceled)
+	for rows.Next() {
+	}
+	require.ErrorIs(t, rows.Err(), context.Canceled)
 	require.NoError(t, rows.Close())
 
 	var one int

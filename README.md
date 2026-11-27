@@ -5,12 +5,13 @@ Go bindings for [SQLite](https://sqlite.org/) via [purego](https://github.com/bn
 Linux only. `CGO_ENABLED=0`.
 
 > [!WARNING]
-> This is early stage. The full SQLite C API (~350 functions) is bound, but the `database/sql` driver covers the common path only. API may change.
+> This library is early stage. The `database/sql` driver covers common operations, and the public API may change.
 
 ## Architecture
 
 `sqlitegen` generates purego function bindings and variadic wrappers in
-`internal/capi` from a vendored `sqlite3.h`. The `sqlite` package loads the
+`internal/capi` from the vendored `sqlite3.h`. These bindings are not a public API.
+The `sqlite` package loads the
 SQLite shared library once and calls those bindings directly. It exposes
 concrete connection, statement, row, and result types.
 
@@ -40,6 +41,11 @@ connection remains safe to reuse after rows are closed or exhausted.
 `sqlite.Open` returns a `*sqlite.Conn`. Its methods return concrete types:
 `Prepare` returns `*sqlite.Stmt`, `Query` returns `*sqlite.Rows`, and `Exec`
 returns `*sqlite.Result`.
+
+`Stmt.Exec` and `Stmt.Query` require exactly `Stmt.NumInput()` arguments.
+`Conn.Query` and `Conn.Exec` with arguments enforce the same count for the
+prepared statement. Zero-argument `Conn.Exec` uses `sqlite3_exec` and can run
+multi-statement scripts.
 
 ```go
 import "bnema.dev/purego-sqlite/sqlite"
@@ -90,6 +96,9 @@ func (r *UserRepo) GetName(id int) (string, error) {
     }
     defer rows.Close()
     if !rows.Next() {
+        if err := rows.Err(); err != nil {
+            return "", err
+        }
         return "", fmt.Errorf("user %d not found", id)
     }
     var name string
@@ -123,7 +132,7 @@ func TestGetName(t *testing.T) {
 
     // Set up the call chain
     mockDB.EXPECT().
-        Query("SELECT name FROM users WHERE id = ?", 42).
+        Query("SELECT name FROM users WHERE id = ?", []any{42}).
         Return(mockRows, nil)
     mockRows.EXPECT().Next().Return(true)
     mockRows.EXPECT().Scan(mock.Anything).RunAndReturn(func(dest ...any) error {
