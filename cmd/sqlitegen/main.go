@@ -51,6 +51,15 @@ func run(header, srcRoot, outDir string) error {
 	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
 		return err
 	}
+	rx := reexport
+	declared, err := classify.HandWrittenMethods(filepath.Join(srcRoot, filepath.Dir(filepath.FromSlash(rx.ConstsPath))))
+	if err != nil {
+		return err
+	}
+	rx.Reserved = declared[""]
+	if err := emit.GenerateReexports(outDir, hdr.Header, cfg, rx, log.Printf); err != nil {
+		return err
+	}
 	bindings, err := classifyHeader(hdr.Header, srcRoot, cfg.AllowMissingOverrides)
 	if err != nil {
 		return err

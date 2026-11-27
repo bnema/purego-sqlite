@@ -227,3 +227,57 @@ var classifySpec = classify.Spec{
 	StripPrefixes: []string{"sqlite3_", "sqlite3"},
 	TargetDir:     targetDir,
 }
+
+// reexport generates constants and error sentinels into the public package.
+var reexport = emit.Reexport{
+	PackageName:      "sqlite",
+	SourceImportPath: "bnema.dev/purego-sqlite/internal/capi",
+	ConstsPath:       "sqlite/consts_gen.go",
+	ErrorsPath:       "sqlite/errors_gen.go",
+	Errors: emit.ErrorSentinels{
+		Category:   "Result",
+		TrimPrefix: "SQLITE_",
+		NamePrefix: "Err",
+		TypeName:   "Error",
+		// Success codes and the SQLITE_RESULT_SUBTYPE function flag.
+		Exclude: []string{"SQLITE_OK", "SQLITE_ROW", "SQLITE_DONE", "SQLITE_RESULT_SUBTYPE"},
+		// sqlite3_errstr text for each primary code; the integration tests
+		// compare them with the loaded library.
+		Messages: map[string]string{
+			"SQLITE_ERROR":      "SQL logic error",
+			"SQLITE_INTERNAL":   "unknown error",
+			"SQLITE_PERM":       "access permission denied",
+			"SQLITE_ABORT":      "query aborted",
+			"SQLITE_BUSY":       "database is locked",
+			"SQLITE_LOCKED":     "database table is locked",
+			"SQLITE_NOMEM":      "out of memory",
+			"SQLITE_READONLY":   "attempt to write a readonly database",
+			"SQLITE_INTERRUPT":  "interrupted",
+			"SQLITE_IOERR":      "disk I/O error",
+			"SQLITE_CORRUPT":    "database disk image is malformed",
+			"SQLITE_NOTFOUND":   "unknown operation",
+			"SQLITE_FULL":       "database or disk is full",
+			"SQLITE_CANTOPEN":   "unable to open database file",
+			"SQLITE_PROTOCOL":   "locking protocol",
+			"SQLITE_EMPTY":      "unknown error",
+			"SQLITE_SCHEMA":     "database schema has changed",
+			"SQLITE_TOOBIG":     "string or blob too big",
+			"SQLITE_CONSTRAINT": "constraint failed",
+			"SQLITE_MISMATCH":   "datatype mismatch",
+			"SQLITE_MISUSE":     "bad parameter or other API misuse",
+			"SQLITE_NOLFS":      "unknown error",
+			"SQLITE_AUTH":       "authorization denied",
+			"SQLITE_FORMAT":     "unknown error",
+			"SQLITE_RANGE":      "column index out of range",
+			"SQLITE_NOTADB":     "file is not a database",
+			"SQLITE_NOTICE":     "notification message",
+			"SQLITE_WARNING":    "warning message",
+		},
+		Renames: map[string]string{
+			"SQLITE_NOMEM":                 "ErrNoMem",
+			"SQLITE_CONSTRAINT_FOREIGNKEY": "ErrConstraintForeignKey",
+			"SQLITE_CONSTRAINT_PRIMARYKEY": "ErrConstraintPrimaryKey",
+			"SQLITE_CONSTRAINT_NOTNULL":    "ErrConstraintNotNull",
+		},
+	},
+}

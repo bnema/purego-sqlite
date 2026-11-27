@@ -76,9 +76,6 @@ func (s *Stmt) Close() error {
 	rc := capi.Sqlite3Finalize(s.ptr)
 	s.ptr = nil
 	if rc != capi.SQLITE_OK {
-		if s.db.ptr == nil {
-			return &Error{Code: int(rc), Msg: "failed to finalize statement"}
-		}
 		return s.db.lastError(rc)
 	}
 	return nil

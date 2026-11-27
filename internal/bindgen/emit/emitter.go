@@ -15,7 +15,7 @@ import (
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-func emitTemplate(name string, data templateData) (string, error) {
+func emitTemplate(name string, data any) (string, error) {
 	tmpl, err := template.New("root").ParseFS(templateFS, "templates/*.tmpl")
 	if err != nil {
 		return "", fmt.Errorf("parse templates: %w", err)

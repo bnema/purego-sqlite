@@ -49,12 +49,11 @@ func Open(dsn string) (*Conn, error) {
 	if rc != capi.SQLITE_OK {
 		// If open partially succeeded, there might be a handle to extract
 		// an error message from, but we close it anyway.
+		err := newError(db.ptr, rc)
 		if db.ptr != nil {
-			msg := capi.Sqlite3Errmsg(db.ptr)
 			capi.Sqlite3CloseV2(db.ptr)
-			return nil, &Error{Code: int(rc), Msg: msg}
 		}
-		return nil, &Error{Code: int(rc), Msg: "failed to open database"}
+		return nil, err
 	}
 	return db, nil
 }
@@ -62,7 +61,7 @@ func Open(dsn string) (*Conn, error) {
 // Prepare prepares a SQL statement for execution.
 func (db *Conn) Prepare(sql string) (*Stmt, error) {
 	if len(sql) > math.MaxInt32 {
-		return nil, &Error{Code: capi.SQLITE_TOOBIG, Msg: "SQL string too long"}
+		return nil, newError(nil, capi.SQLITE_TOOBIG)
 	}
 	var stmtPtr unsafe.Pointer
 	rc := capi.Sqlite3PrepareV2(
@@ -154,6 +153,5 @@ func (db *Conn) Close() error {
 
 // lastError creates an Error from the last SQLite error on this connection.
 func (db *Conn) lastError(rc int32) error {
-	msg := capi.Sqlite3Errmsg(db.ptr)
-	return &Error{Code: int(rc), Msg: msg}
+	return newError(db.ptr, rc)
 }

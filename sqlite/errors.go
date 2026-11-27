@@ -2,38 +2,59 @@ package sqlite
 
 import (
 	"fmt"
+	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// Error represents a SQLite error with a result code and message.
+// Error represents a SQLite error. Generated sentinels such as ErrBusy and
+// ErrConstraintUnique identify result codes for use with errors.Is.
 type Error struct {
-	// Code is the SQLite result code.
+	// Code is the primary SQLite result code.
 	Code int
+	// ExtendedCode is the extended result code, or zero when unknown.
+	ExtendedCode int
 	// Msg is the SQLite error message.
 	Msg string
 }
 
-// Error formats the SQLite message and result code.
+// Error formats the SQLite message and result code, followed by the extended
+// code when it adds information.
 func (e *Error) Error() string {
+	if e.ExtendedCode != 0 && e.ExtendedCode != e.Code {
+		return fmt.Sprintf("sqlite3: %s (%d, extended %d)", e.Msg, e.Code, e.ExtendedCode)
+	}
 	return fmt.Sprintf("sqlite3: %s (%d)", e.Msg, e.Code)
 }
 
-// Is reports whether target is a non-nil *Error with exactly the same SQLite
-// result code. It ignores messages and does not mask extended result codes.
+// Is reports whether target is a non-nil *Error with the same result code.
+// A target with an ExtendedCode matches only that extended code; otherwise
+// the target matches any error with the same primary Code. Messages are
+// ignored, so errors.Is(err, ErrConstraint) and
+// errors.Is(err, ErrConstraintUnique) both hold for a UNIQUE violation.
 func (e *Error) Is(target error) bool {
 	t, ok := target.(*Error)
-	return e != nil && ok && t != nil && e.Code == t.Code
+	if e == nil || !ok || t == nil {
+		return false
+	}
+	if t.ExtendedCode != 0 {
+		return e.ExtendedCode == t.ExtendedCode
+	}
+	return e.Code == t.Code
 }
 
-// Common SQLite error sentinels for use with errors.Is.
-var (
-	// ErrBusy indicates that the database is locked.
-	ErrBusy = &Error{Code: capi.SQLITE_BUSY, Msg: "database is locked"}
-	// ErrLocked indicates that a database table is locked.
-	ErrLocked = &Error{Code: capi.SQLITE_LOCKED, Msg: "database table is locked"}
-	// ErrNoMem indicates that SQLite ran out of memory.
-	ErrNoMem = &Error{Code: capi.SQLITE_NOMEM, Msg: "out of memory"}
-	// ErrReadonly indicates an attempt to write a read-only database.
-	ErrReadonly = &Error{Code: capi.SQLITE_READONLY, Msg: "attempt to write a readonly database"}
-)
+// newError builds an Error for the primary result code rc. With a non-nil
+// connection it reads the message and extended code of the most recent
+// failure on that connection; otherwise it uses the static description of rc.
+// An extended code whose primary part differs from rc belongs to another
+// failure and is dropped.
+func newError(db unsafe.Pointer, rc int32) *Error {
+	if db == nil {
+		return &Error{Code: int(rc), Msg: capi.Sqlite3Errstr(rc)}
+	}
+	err := &Error{Code: int(rc), Msg: capi.Sqlite3Errmsg(db)}
+	if ext := capi.Sqlite3ExtendedErrcode(db); ext&0xff == rc {
+		err.ExtendedCode = int(ext)
+	}
+	return err
+}
