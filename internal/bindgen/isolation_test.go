@@ -1,12 +1,13 @@
 package bindgen_test
 
 import (
-	"bufio"
 	"bytes"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -14,7 +15,8 @@ import (
 )
 
 func TestIsolation(t *testing.T) {
-	prefix := modulePath(t) + "/internal/bindgen"
+	prefix := modulePath(t) + "/internal/bindgen/"
+	std := standardPackages(t)
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -38,14 +40,14 @@ func TestIsolation(t *testing.T) {
 				if err != nil {
 					return err
 				}
-				if importPath == prefix || strings.HasPrefix(importPath, prefix+"/") {
+				if isBindgenImport(importPath, prefix) {
 					start := fset.Position(spec.Path.Pos()).Offset
 					end := fset.Position(spec.Path.End()).Offset
 					// Mask just the literal, preserving offsets and line numbers.
 					for i := start; i < end; i++ {
 						src[i] = ' '
 					}
-				} else if first, _, _ := strings.Cut(importPath, "/"); strings.Contains(first, ".") {
+				} else if importPath == "C" || !std[importPath] {
 					t.Errorf("%s: non-stdlib import %q", fset.Position(spec.Pos()), importPath)
 				}
 			}
@@ -64,15 +66,12 @@ func TestIsolation(t *testing.T) {
 
 func modulePath(t *testing.T) string {
 	t.Helper()
-	f, err := os.Open("../../go.mod")
+	data, err := os.ReadFile("../../go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
-
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		fields := strings.Fields(scanner.Text())
+	for _, line := range strings.Split(string(data), "\n") {
+		fields := strings.Fields(line)
 		if len(fields) >= 2 && fields[0] == "module" {
 			if strings.HasPrefix(fields[1], `"`) || strings.HasPrefix(fields[1], "`") {
 				path, err := strconv.Unquote(fields[1])
@@ -84,9 +83,27 @@ func modulePath(t *testing.T) string {
 			return fields[1]
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		t.Fatal(err)
-	}
 	t.Fatal("go.mod does not declare a module")
 	return ""
+}
+
+func isBindgenImport(importPath, prefix string) bool {
+	return path.Clean(importPath) == importPath && strings.HasPrefix(importPath, prefix)
+}
+
+func standardPackages(t *testing.T) map[string]bool {
+	t.Helper()
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skipf("go binary unavailable: %v", err)
+	}
+	out, err := exec.CommandContext(t.Context(), goBin, "list", "std").Output()
+	if err != nil {
+		t.Fatalf("go list std: %v", err)
+	}
+	std := make(map[string]bool)
+	for _, name := range strings.Fields(string(out)) {
+		std[name] = true
+	}
+	return std
 }

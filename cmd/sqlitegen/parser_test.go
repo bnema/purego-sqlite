@@ -97,7 +97,7 @@ func TestParseRealHeader(t *testing.T) {
 	t.Logf("Functions: %d", len(h.Functions))
 	t.Logf("Defines:   %d", len(h.Defines))
 
-	assert.GreaterOrEqual(t, len(h.Functions), 300, "expected 300+ functions")
+	assert.Len(t, h.Functions, 367)
 	assert.GreaterOrEqual(t, len(h.Defines), 100, "expected 100+ defines")
 
 	// Spot-check sqlite3_open_v2
@@ -152,8 +152,13 @@ func TestUnnamedTypes(t *testing.T) {
 
 func TestVendoredHeaderMetadata(t *testing.T) {
 	h := cparse.Parse(defaultHeader, parseConfig)
+	require.Len(t, h.Functions, 367)
 	var deprecated, experimental int
+	var variadics []string
 	for _, fn := range h.Functions {
+		if fn.IsVariadic {
+			variadics = append(variadics, fn.CName)
+		}
 		if fn.Deprecated {
 			deprecated++
 		}
@@ -161,6 +166,7 @@ func TestVendoredHeaderMetadata(t *testing.T) {
 			experimental++
 		}
 	}
+	assert.ElementsMatch(t, []string{"sqlite3_config", "sqlite3_db_config", "sqlite3_mprintf", "sqlite3_snprintf", "sqlite3_test_control", "sqlite3_str_appendf", "sqlite3_log", "sqlite3_vtab_config"}, variadics)
 	assert.Equal(t, 9, deprecated)
 	assert.Zero(t, experimental)
 	require.Equal(t, []cparse.Diagnostic{

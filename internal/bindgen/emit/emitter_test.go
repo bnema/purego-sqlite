@@ -1,7 +1,10 @@
 package emit
 
 import (
+	"go/ast"
 	"go/format"
+	"go/parser"
+	"go/token"
 	"strings"
 	"testing"
 
@@ -100,18 +103,28 @@ func TestEmitFunctionsTemplate_VoidReturn(t *testing.T) {
 		t.Fatalf("EmitTemplate failed: %v", err)
 	}
 
-	if !strings.Contains(out, "var FooFree func(") {
-		t.Errorf("expected 'var FooFree func(' in output, got:\n%s", out)
+	f, err := parser.ParseFile(token.NewFileSet(), "functions.go", out, 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// No trailing return type for void functions.
-	if strings.Contains(out, "FooFree func() ") {
-		t.Errorf("void return should produce no return type, got:\n%s", out)
+	for _, decl := range f.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			v, ok := spec.(*ast.ValueSpec)
+			if !ok || v.Names[0].Name != "FooFree" {
+				continue
+			}
+			ft, ok := v.Type.(*ast.FuncType)
+			if !ok || ft.Results != nil {
+				t.Fatalf("FooFree should be a function with no results: %s", out)
+			}
+			return
+		}
 	}
-
-	if !isValidGo(out) {
-		t.Errorf("output is not valid Go:\n%s", out)
-	}
+	t.Fatalf("FooFree missing: %s", out)
 }
 
 func TestEmitEnumsTemplate(t *testing.T) {
