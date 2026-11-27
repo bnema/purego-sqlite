@@ -3,6 +3,7 @@
 package sqlite_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"bnema.dev/purego-sqlite/sqlite"
@@ -110,4 +111,67 @@ func TestConnExecReportsStepErrorOnce(t *testing.T) {
 	var sqliteErr *sqlite.Error
 	require.ErrorAs(t, err, &sqliteErr)
 	require.Same(t, sqliteErr, err, "finalize must not repeat the step error")
+}
+
+func TestEmptyAndClosedStatements(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	for _, sql := range []string{"", " \t\n", "-- comment\n/* another comment */"} {
+		_, err := db.Prepare(sql)
+		require.EqualError(t, err, "sqlite3: empty statement")
+		_, err = db.Query(sql)
+		require.EqualError(t, err, "sqlite3: empty statement")
+		_, err = db.Exec(sql, 1)
+		require.EqualError(t, err, "sqlite3: empty statement")
+		_, err = db.Exec(sql)
+		require.NoError(t, err)
+	}
+	stmt, err := db.Prepare("SELECT ?")
+	require.NoError(t, err)
+	require.NoError(t, stmt.Close())
+	_, err = stmt.Exec()
+	require.EqualError(t, err, "sqlite3: statement is closed")
+	_, err = stmt.Query(1)
+	require.EqualError(t, err, "sqlite3: statement is closed")
+}
+
+func TestReturningUnderLock(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "locked.db")
+	a, err := sqlite.Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, a.Close()) })
+	_, err = a.Exec("PRAGMA journal_mode=DELETE; CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (0);")
+	require.NoError(t, err)
+	b, err := sqlite.Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, b.Close()) })
+	_, err = b.Exec("PRAGMA busy_timeout=0")
+	require.NoError(t, err)
+	stmt, err := b.Prepare("INSERT INTO t VALUES (1) RETURNING n")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = stmt.Close() })
+
+	_, err = a.Exec("BEGIN IMMEDIATE")
+	require.NoError(t, err)
+	_, err = stmt.Exec()
+	require.ErrorIs(t, err, sqlite.ErrBusy)
+	_, err = a.Exec("ROLLBACK")
+	require.NoError(t, err)
+
+	// A reader in rollback-journal mode allows RETURNING to produce a row,
+	// but prevents the writer from committing when the statement completes.
+	reader, err := a.Query("SELECT n FROM t")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, reader.Close()) })
+	require.True(t, reader.Next())
+	rows, err := stmt.Query()
+	require.NoError(t, err)
+	require.True(t, rows.Next())
+	require.ErrorIs(t, rows.Close(), sqlite.ErrBusy)
+	_, err = stmt.Exec()
+	require.ErrorIs(t, err, sqlite.ErrBusy)
+	require.NoError(t, reader.Close())
+	_, err = stmt.Exec()
+	require.NoError(t, err)
 }

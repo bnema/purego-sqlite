@@ -89,19 +89,22 @@ func New(db sqliteiface.DB) *UserRepo {
     return &UserRepo{db: db}
 }
 
-func (r *UserRepo) GetName(id int) (string, error) {
+func (r *UserRepo) GetName(id int) (name string, err error) {
     rows, err := r.db.Query("SELECT name FROM users WHERE id = ?", id)
     if err != nil {
         return "", err
     }
-    defer rows.Close()
+    defer func() {
+        if closeErr := rows.Close(); err == nil && closeErr != nil {
+            name, err = "", closeErr
+        }
+    }()
     if !rows.Next() {
         if err := rows.Err(); err != nil {
             return "", err
         }
         return "", fmt.Errorf("user %d not found", id)
     }
-    var name string
     if err := rows.Scan(&name); err != nil {
         return "", err
     }
@@ -117,6 +120,7 @@ In production, construct the repository with `userrepo.New(sqliteiface.Wrap(conn
 package userrepo_test
 
 import (
+    "errors"
     "testing"
 
     "example.com/myapp/userrepo"
@@ -126,7 +130,11 @@ import (
 )
 
 func TestGetName(t *testing.T) {
-    // Create mocks — expectations are auto-asserted on cleanup
+    t.Run("success", func(t *testing.T) { testGetName(t, nil) })
+    t.Run("close failure", func(t *testing.T) { testGetName(t, errors.New("close failed")) })
+}
+
+func testGetName(t *testing.T, closeErr error) {
     mockDB := mocks.NewMockDB(t)
     mockRows := mocks.NewMockRows(t)
 
@@ -139,13 +147,18 @@ func TestGetName(t *testing.T) {
         *(dest[0].(*string)) = "Alice"
         return nil
     })
-    mockRows.EXPECT().Close().Return(nil)
+    mockRows.EXPECT().Close().Return(closeErr)
 
     // Test
     repo := userrepo.New(mockDB)
     name, err := repo.GetName(42)
-    require.NoError(t, err)
-    require.Equal(t, "Alice", name)
+    if closeErr != nil {
+        require.ErrorIs(t, err, closeErr)
+        require.Empty(t, name)
+    } else {
+        require.NoError(t, err)
+        require.Equal(t, "Alice", name)
+    }
 }
 ```
 
@@ -195,15 +208,14 @@ columns without a declared type likewise remain their SQLite storage type.
 go generate ./...
 ```
 
-This uses `cmd/sqlitegen/sqlite3.h` and Mockery v3.9.2. To regenerate
-against a different header, set `SQLITE_HEADER`:
+This uses `cmd/sqlitegen/sqlite3.h` and Mockery v3.9.2. To generate bindings
+against a different header, pass it explicitly:
 
 ```
-SQLITE_HEADER=/path/to/sqlite3.h go generate ./...
+go run ./cmd/sqlitegen --header /path/sqlite3.h
 ```
 
-When invoked directly, `sqlitegen` defaults to the embedded header, so the
-binary works from any directory. Pass `--header` to override it explicitly.
+When invoked directly without an override, `sqlitegen` uses the embedded header.
 
 ## Project layout
 

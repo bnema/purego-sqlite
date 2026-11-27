@@ -1,6 +1,7 @@
 package mocks_test
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -18,19 +19,22 @@ func New(db sqliteiface.DB) *UserRepo {
 	return &UserRepo{db: db}
 }
 
-func (r *UserRepo) GetName(id int) (string, error) {
+func (r *UserRepo) GetName(id int) (name string, err error) {
 	rows, err := r.db.Query("SELECT name FROM users WHERE id = ?", id)
 	if err != nil {
 		return "", err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); err == nil && closeErr != nil {
+			name, err = "", closeErr
+		}
+	}()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return "", err
 		}
 		return "", fmt.Errorf("user %d not found", id)
 	}
-	var name string
 	if err := rows.Scan(&name); err != nil {
 		return "", err
 	}
@@ -38,6 +42,11 @@ func (r *UserRepo) GetName(id int) (string, error) {
 }
 
 func TestGetName(t *testing.T) {
+	t.Run("success", func(t *testing.T) { testGetName(t, nil) })
+	t.Run("close failure", func(t *testing.T) { testGetName(t, errors.New("close failed")) })
+}
+
+func testGetName(t *testing.T, closeErr error) {
 	// Create mocks — expectations are auto-asserted on cleanup
 	mockDB := mocks.NewMockDB(t)
 	mockRows := mocks.NewMockRows(t)
@@ -51,11 +60,16 @@ func TestGetName(t *testing.T) {
 		*(dest[0].(*string)) = "Alice"
 		return nil
 	})
-	mockRows.EXPECT().Close().Return(nil)
+	mockRows.EXPECT().Close().Return(closeErr)
 
 	// Test
 	repo := New(mockDB)
 	name, err := repo.GetName(42)
-	require.NoError(t, err)
-	require.Equal(t, "Alice", name)
+	if closeErr != nil {
+		require.ErrorIs(t, err, closeErr)
+		require.Empty(t, name)
+	} else {
+		require.NoError(t, err)
+		require.Equal(t, "Alice", name)
+	}
 }

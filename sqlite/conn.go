@@ -75,6 +75,9 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 	if rc != capi.SQLITE_OK {
 		return nil, db.lastError(rc)
 	}
+	if stmtPtr == nil {
+		return nil, errors.New("sqlite3: empty statement")
+	}
 	nParams := capi.Sqlite3BindParameterCount(stmtPtr)
 	return &Stmt{
 		db:       db,

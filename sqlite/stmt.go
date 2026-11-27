@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"unsafe"
@@ -30,18 +31,28 @@ type Stmt struct {
 	numInput int
 }
 
+var errStmtClosed = errors.New("sqlite3: statement is closed")
+
 // Exec executes the prepared statement with the given arguments.
 func (s *Stmt) Exec(args ...any) (*Result, error) {
 	if err := s.bind(args); err != nil {
 		return nil, err
 	}
-	rc := capi.Sqlite3Step(s.ptr)
-	if rc != capi.SQLITE_DONE && rc != capi.SQLITE_ROW {
+	// RETURNING can produce rows before the statement completes or fails.
+	for {
+		rc := capi.Sqlite3Step(s.ptr)
+		if rc == capi.SQLITE_DONE {
+			break
+		}
+		if rc != capi.SQLITE_ROW {
+			return nil, s.db.lastError(rc)
+		}
+	}
+	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK {
 		return nil, s.db.lastError(rc)
 	}
 	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)
 	changes := capi.Sqlite3Changes(s.db.ptr)
-	capi.Sqlite3Reset(s.ptr)
 	return &Result{lastID: lastID, changes: int64(changes)}, nil
 }
 
@@ -64,12 +75,15 @@ func (s *Stmt) NumInput() int {
 
 // Close finalizes the prepared statement.
 func (s *Stmt) Close() error {
-	if s.ptr == nil {
+	if s == nil || s.ptr == nil {
 		return nil
 	}
 	rc := capi.Sqlite3Finalize(s.ptr)
 	s.ptr = nil
 	if rc != capi.SQLITE_OK {
+		if s.db.ptr == nil {
+			return &Error{Code: int(rc), Msg: "failed to finalize statement"}
+		}
 		return s.db.lastError(rc)
 	}
 	return nil
@@ -77,6 +91,9 @@ func (s *Stmt) Close() error {
 
 // bind binds arguments to the prepared statement. SQLite uses 1-based indices.
 func (s *Stmt) bind(args []any) error {
+	if s == nil || s.ptr == nil || s.db.ptr == nil {
+		return errStmtClosed
+	}
 	if len(args) != s.NumInput() {
 		return fmt.Errorf("sqlite3: expected %d arguments, got %d", s.NumInput(), len(args))
 	}
@@ -109,6 +126,9 @@ func (s *Stmt) bind(args []any) error {
 			}
 			rc = capi.Sqlite3BindInt64(s.ptr, idx, n)
 		case string:
+			if len(v) > math.MaxInt32 {
+				return fmt.Errorf("text too large (%d bytes)", len(v))
+			}
 			rc = capi.Sqlite3BindText(s.ptr, idx, v, int32(len(v)), sqliteTransient())
 		case []byte:
 			if len(v) == 0 {

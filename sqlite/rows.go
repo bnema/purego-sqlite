@@ -26,6 +26,12 @@ func (r *Rows) Next() bool {
 	if r.stmt == nil || r.exhausted {
 		return false
 	}
+	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
+		r.lastErr = errStmtClosed
+		r.exhausted = true
+		r.hasRow = false
+		return false
+	}
 	rc := capi.Sqlite3Step(r.stmt.ptr)
 	switch rc {
 	case capi.SQLITE_ROW:
@@ -48,6 +54,10 @@ func (r *Rows) Next() bool {
 func (r *Rows) Scan(dest ...any) error {
 	if r.stmt == nil {
 		return errRowsClosed
+	}
+
+	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
+		return errStmtClosed
 	}
 	if r.lastErr != nil {
 		return r.lastErr
@@ -129,6 +139,10 @@ func (r *Rows) Columns() ([]string, error) {
 	if r.stmt == nil {
 		return nil, errRowsClosed
 	}
+
+	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
+		return nil, errStmtClosed
+	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	names := make([]string, ncols)
@@ -144,6 +158,10 @@ func (r *Rows) ColumnDeclTypes() ([]string, error) {
 	if r.stmt == nil {
 		return nil, errRowsClosed
 	}
+
+	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
+		return nil, errStmtClosed
+	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	types := make([]string, ncols)
@@ -157,16 +175,20 @@ func (r *Rows) ColumnDeclTypes() ([]string, error) {
 func (r *Rows) Close() error {
 	r.exhausted = true
 	r.hasRow = false
-	if r.stmt == nil {
+	s := r.stmt
+	r.stmt = nil
+	if s == nil || s.ptr == nil {
 		return nil
 	}
 	if r.ownsStmt {
-		err := r.stmt.Close()
-		r.stmt = nil
-		return err
+		return s.Close()
 	}
-	capi.Sqlite3Reset(r.stmt.ptr)
-	r.stmt = nil
+	if s.db.ptr == nil {
+		return errStmtClosed
+	}
+	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK && r.lastErr == nil {
+		return s.db.lastError(rc)
+	}
 	return nil
 }
 
