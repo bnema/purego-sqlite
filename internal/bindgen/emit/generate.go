@@ -2,10 +2,8 @@ package emit
 
 import (
 	"fmt"
-	"go/token"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -15,6 +13,10 @@ import (
 
 // Config describes generated source and selection of bindings.
 type Config struct {
+	Initialisms            map[string]bool
+	NameTransform          func(string) string
+	ReturnTypes            map[string]string // result-specific mappings, before shared CTypes
+	DefineCategory         func(string) string
 	PackageName            string
 	GeneratorName          string
 	PuregoImportPath       string // import must declare package purego
@@ -34,9 +36,16 @@ type File struct {
 	Path     string
 }
 
+type loweredParam struct{ GoName, GoType string }
+type loweredFunction struct {
+	CName, GoName, ReturnGoType string
+	IsVariadic                  bool
+	Params                      []loweredParam
+}
+
 type templateData struct {
 	Config
-	Functions         []cmodel.Function
+	Functions         []loweredFunction
 	VariadicFunctions []variadicFuncData
 	Groups            []enumGroup
 }
@@ -46,7 +55,7 @@ type variadicAritySlot struct {
 	Args  []struct{} // len == Arity
 }
 type variadicFuncData struct {
-	cmodel.Function
+	loweredFunction
 	Arities []variadicAritySlot
 }
 
@@ -64,44 +73,35 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 		return err
 	}
 	// Separate regular functions from variadic functions with supported arities.
-	var regular []cmodel.Function
+	var regular []loweredFunction
 	var variadic []variadicFuncData
 	defs, err := selectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
 	if err != nil {
 		return err
 	}
 	for _, fn := range hdr.Functions {
-		fn.Params = slices.Clone(fn.Params)
 		ovr := cmodel.LookupOverride(cfg.Overrides, fn.CName)
 		if ovr != nil && ovr.Skip {
 			continue
 		}
-		if err := lowerABI(&fn, defs, cfg.CTypes, cfg.ParamOverrides[fn.CName]); err != nil {
+		lowered, err := lowerABI(fn, defs, cfg)
+		if err != nil {
 			return err
 		}
-		if !token.IsIdentifier(fn.GoName) || fn.GoName == "_" {
-			return fmt.Errorf("%s: invalid Go function name %q", fn.CName, fn.GoName)
-		}
-		for _, p := range fn.Params {
-			if (p.GoName != "" || p.CName != "" && p.Type.Kind != cmodel.TypeFuncPtr) && !token.IsIdentifier(p.GoName) {
-				return fmt.Errorf("%s: invalid Go parameter name %q", fn.CName, p.GoName)
-			}
-		}
-		sanitizeParams(&fn)
 		if fn.IsVariadic {
-			if err := validateVariadic(fn, defs); err != nil {
+			if err := validateVariadic(fn, lowered, defs); err != nil {
 				return err
 			}
 		}
 		if !fn.IsVariadic {
-			regular = append(regular, fn)
+			regular = append(regular, lowered)
 			continue
 		}
 		if ovr == nil || len(ovr.Arities) == 0 {
 			logf("skipping variadic %s: no arity override", fn.CName)
 			continue
 		}
-		vd := variadicFuncData{Function: fn}
+		vd := variadicFuncData{loweredFunction: lowered}
 		for _, arity := range ovr.Arities {
 			vd.Arities = append(vd.Arities, variadicAritySlot{Arity: arity, Args: make([]struct{}, arity)})
 		}
@@ -109,7 +109,7 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	}
 	logf("regular: %d, variadic: %d", len(regular), len(variadic))
 
-	enumGroups := groupDefines(hdr.Defines, cfg.Defines, logf)
+	enumGroups := groupDefines(hdr.Defines, cfg, logf)
 	logf("enum groups: %d", len(enumGroups))
 
 	data := templateData{Config: cfg, Functions: regular, VariadicFunctions: variadic, Groups: enumGroups}
@@ -128,13 +128,16 @@ type enumGroup struct {
 }
 
 // groupDefines groups #define constants by their prefix category.
-func groupDefines(defines []cmodel.Define, cfg cmodel.DefineConfig, logf func(string, ...any)) []enumGroup {
+func groupDefines(defines []cmodel.Define, cfg Config, logf func(string, ...any)) []enumGroup {
 	// Build a map of prefix -> defines.
 	// The spec controls grouping and filtering.
 	groupMap := make(map[string][]cmodel.Define)
 
-	for _, d := range lowerDefines(defines, cfg, logf) {
-		cat := cfg.Category(d.CName)
+	for _, d := range lowerDefines(defines, cfg.Defines, logf) {
+		cat := "Other"
+		if cfg.DefineCategory != nil {
+			cat = cfg.DefineCategory(d.CName)
+		}
 		groupMap[cat] = append(groupMap[cat], d)
 	}
 
@@ -191,7 +194,7 @@ var goKeywords = map[string]bool{
 }
 
 // sanitizeParams ensures all params have valid Go names and no duplicates.
-func sanitizeParams(fn *cmodel.Function) {
+func sanitizeParams(fn *loweredFunction) {
 	// Assign synthetic names to unnamed params or params with keyword names.
 	unnamed := 0
 	for i := range fn.Params {

@@ -9,10 +9,8 @@ type Header struct {
 
 // Function represents a parsed C function declaration.
 type Function struct {
-	CName        string // e.g. "foo_open_v2"
-	GoName       string // e.g. "FooOpenV2"
-	ReturnCType  string // e.g. "int"
-	ReturnGoType string // e.g. "int32"
+	CName        string
+	ReturnCType  string // diagnostic spelling
 	ReturnType   Type
 	Params       []Param
 	IsVariadic   bool
@@ -22,10 +20,8 @@ type Function struct {
 
 // Param represents a function parameter.
 type Param struct {
-	CName   string // e.g. "filename"
-	GoName  string // e.g. "filename"
-	CType   string // e.g. "const char*"
-	GoType  string // e.g. "string"
+	CName   string
+	CType   string // diagnostic spelling
 	Type    Type
 	Unnamed bool
 }

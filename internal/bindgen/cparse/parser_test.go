@@ -2,7 +2,6 @@ package cparse
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -14,9 +13,7 @@ func TestParseSyntheticHeader(t *testing.T) {
 		Markers:             map[string]string{"FOO_OLD": "deprecated", "FOO_PREVIEW": "experimental"},
 		FunctionNamePattern: `foo_\w+`,
 		DefineNamePattern:   `FOO_FLAG_\w+`,
-		CTypes:              map[string]string{"int": "int32", "foo_t*": "*byte", "foo_count": "uint64"},
 		ScalarTypedefs:      map[string]bool{"const foo_scalar": true},
-		Initialisms:         map[string]bool{"IO": true},
 	}
 	h := Parse([]byte(`/* FOO_API int foo_hidden(void); */
 FOO_API int foo_bar(foo_t*, int);
@@ -30,13 +27,13 @@ OTHER_API int foo_other(void);
 `), cfg)
 	want := &cmodel.Header{
 		Functions: []cmodel.Function{
-			{CName: "foo_bar", GoName: "FooBar", ReturnCType: "int", ReturnGoType: "int32", ReturnType: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}, Params: []cmodel.Param{
-				{CType: "foo_t*", GoType: "*byte", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypePointer, Elem: &cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_t"}}},
-				{CType: "int", GoType: "int32", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}},
+			{CName: "foo_bar", ReturnCType: "int", ReturnType: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}, Params: []cmodel.Param{
+				{CType: "foo_t*", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypePointer, Elem: &cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_t"}}},
+				{CType: "int", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}},
 			}},
-			{CName: "foo_io", GoName: "FooIO", ReturnCType: "foo_count", ReturnGoType: "uint64", ReturnType: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}, Deprecated: true, Experimental: true, IsVariadic: true, Params: []cmodel.Param{
-				{CType: "const foo_scalar", GoType: "uintptr", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_scalar", Const: true}},
-				{CName: "count", GoName: "Count", CType: "foo_count", GoType: "uint64", Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}},
+			{CName: "foo_io", ReturnCType: "foo_count", ReturnType: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}, Deprecated: true, Experimental: true, IsVariadic: true, Params: []cmodel.Param{
+				{CType: "const foo_scalar", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_scalar", Const: true}},
+				{CName: "count", CType: "foo_count", Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}},
 			}},
 		},
 		Defines: []cmodel.Define{{CName: "FOO_FLAG_ONE", Value: "(1 << 0)"}},
@@ -45,12 +42,6 @@ OTHER_API int foo_other(void);
 		t.Fatalf("parsed header:\n%+v\nwant:\n%+v", h, want)
 	}
 
-	cfg.NameTransform = strings.ToUpper
-	h = Parse([]byte(`FOO_API int foo_bar(foo_t *value);`), cfg)
-	if len(h.Functions) != 1 || h.Functions[0].GoName != "FOO_BAR" ||
-		len(h.Functions[0].Params) != 1 || h.Functions[0].Params[0].GoName != "VALUE" {
-		t.Fatalf("custom name transform not applied: %+v", h.Functions)
-	}
 }
 
 func TestStripComments(t *testing.T) {

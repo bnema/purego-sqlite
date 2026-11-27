@@ -6,7 +6,6 @@ import (
 	"os"
 	"regexp"
 	"strings"
-	"unicode"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 )
@@ -14,14 +13,13 @@ import (
 // Config describes the declarations and ABI of a library header.
 type Config struct {
 	APIMacro            string
-	CallConvMacros      []string            // optional macros before the star in callback declarators
-	Markers             map[string]string   // marker macro to "deprecated", "experimental", or empty to strip only
-	FunctionNamePattern string              // regexp for the full C name, without capture groups
-	DefineNamePattern   string              // regexp for the full macro name, without capture groups
-	CTypes              map[string]string   // normalized C types to Go types
-	ScalarTypedefs      map[string]bool     // additional known unnamed parameter types
-	Initialisms         map[string]bool     // uppercase tokens to preserve in Go names
-	NameTransform       func(string) string // optional replacement for the default PascalCase transform
+	CallConvMacros      []string          // optional macros before the star in callback declarators
+	Markers             map[string]string // marker macro to "deprecated", "experimental", or empty to strip only
+	FunctionNamePattern string            // regexp for the full C name, without capture groups
+	DefineNamePattern   string            // regexp for the full macro name, without capture groups
+
+	ScalarTypedefs map[string]bool // additional known unnamed parameter types
+
 }
 
 type parser struct {
@@ -129,10 +127,10 @@ func (p parser) parseFunction(line string) (cmodel.Function, error) {
 	}
 
 	return cmodel.Function{
-		CName:        cname,
-		GoName:       p.goName(cname),
-		ReturnCType:  retC,
-		ReturnGoType: p.mapType(retC),
+		CName: cname,
+
+		ReturnCType: retC,
+
 		ReturnType:   parseType(retC),
 		Deprecated:   deprecated,
 		Experimental: experimental,
@@ -197,70 +195,11 @@ func splitParams(s string) []string {
 func (p parser) parseSingleParam(param string) (cmodel.Param, bool) {
 	if name, typ, ok := p.parseFuncPtr(param); ok {
 		// Keep the legacy generated parameter name for inline callbacks.
-		return cmodel.Param{CName: name, CType: param, GoType: "unsafe.Pointer", Type: typ, Unnamed: name == ""}, true
+		return cmodel.Param{CName: name, CType: param, Type: typ, Unnamed: name == ""}, true
 	}
 	ctype, cname, ok := p.splitDeclarator(param)
 	if !ok {
 		return cmodel.Param{}, false
 	}
-	goName := ""
-	if cname != "" {
-		goName = p.goName(cname)
-	}
-	return cmodel.Param{CName: cname, GoName: goName, CType: ctype,
-		GoType: p.mapType(ctype), Type: parseType(ctype), Unnamed: cname == ""}, true
-}
-
-func normalizeType(ctype string) string {
-	return strings.ReplaceAll(strings.Join(strings.Fields(ctype), " "), " *", "*")
-}
-
-// mapType maps a C type string to a Go type string.
-func (p parser) mapType(ctype string) string {
-	ctype = normalizeType(ctype)
-	if goType, ok := p.CTypes[ctype]; ok {
-		return goType
-	}
-
-	// Any pointer type -> unsafe.Pointer
-	if strings.Contains(ctype, "*") {
-		return "unsafe.Pointer"
-	}
-
-	// Unknown non-pointer
-	return "uintptr"
-}
-
-// goName converts a C identifier using the configured transform or PascalCase.
-func (p parser) goName(name string) string {
-	if p.NameTransform != nil {
-		return p.NameTransform(name)
-	}
-	// Replace dots and hyphens with underscores
-	name = strings.NewReplacer(".", "_", "-", "_").Replace(name)
-
-	parts := strings.Split(name, "_")
-	var b strings.Builder
-	for _, token := range parts {
-		if token == "" {
-			continue
-		}
-		b.WriteString(p.titleToken(token))
-	}
-	return b.String()
-}
-
-// titleToken converts a single token to title case, with special cases.
-func (p parser) titleToken(token string) string {
-	upper := strings.ToUpper(token)
-	if p.Initialisms[upper] {
-		return upper
-	}
-	// Uppercase the first rune and preserve the rest.
-	if len(token) == 0 {
-		return token
-	}
-	runes := []rune(token)
-	runes[0] = unicode.ToUpper(runes[0])
-	return string(runes)
+	return cmodel.Param{CName: cname, CType: ctype, Type: parseType(ctype), Unnamed: cname == ""}, true
 }

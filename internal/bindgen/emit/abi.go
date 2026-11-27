@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"go/token"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -90,63 +91,83 @@ func (defs typedefs) resolve(t cmodel.Type) (cmodel.Type, error) {
 	return t, nil
 }
 
-func lowerABI(fn *cmodel.Function, defs typedefs, mappings map[string]string, overrides map[int]string) error {
+func lowerABI(fn cmodel.Function, defs typedefs, cfg Config) (loweredFunction, error) {
+	out := loweredFunction{CName: fn.CName, GoName: cfg.goName(fn.CName), IsVariadic: fn.IsVariadic, Params: make([]loweredParam, len(fn.Params))}
+	if !token.IsIdentifier(out.GoName) || out.GoName == "_" {
+		return out, fmt.Errorf("%s: invalid Go function name %q", fn.CName, out.GoName)
+	}
 	lower := func(t cmodel.Type, raw string, result bool) (string, error) {
 		resolved, err := defs.resolve(t)
 		if err != nil {
 			return "", err
 		}
-		if resolved.Kind == cmodel.TypeVoid && result {
+		if result && resolved.Kind == cmodel.TypeVoid {
 			return "", nil
 		}
-		if resolved.Kind == cmodel.TypeFuncPtr {
-			return "uintptr", nil
-		}
-		if result && resolved.Kind == cmodel.TypePointer && resolved.Elem != nil {
+		original, target := typeSpelling(t), typeSpelling(resolved)
+		if resolved.Kind == cmodel.TypePointer && resolved.Elem != nil {
 			elem, err := defs.resolve(*resolved.Elem)
 			if err != nil {
 				return "", err
 			}
-			if elem.Kind == cmodel.TypeScalar && elem.Name == "char" && !elem.Const {
-				return "*byte", nil
+			resolved.Elem = &elem
+			target = typeSpelling(resolved)
+		}
+		if result {
+			if v := cfg.ReturnTypes[original]; v != "" {
+				return v, nil
 			}
 		}
-		key := strings.ReplaceAll(strings.Join(strings.Fields(raw), " "), " *", "*")
-		if goType, ok := mappings[key]; ok && goType != "" {
-			return goType, nil
+		if v := cfg.CTypes[original]; v != "" && original != target {
+			return v, nil
 		}
-		spelling := typeSpelling(resolved)
-		if goType, ok := mappings[spelling]; ok && goType != "" {
-			return goType, nil
+		if result {
+			if v := cfg.ReturnTypes[target]; v != "" {
+				return v, nil
+			}
+		}
+		if v := cfg.CTypes[target]; v != "" {
+			return v, nil
 		}
 		if resolved.Const {
 			resolved.Const = false
-			if goType, ok := mappings[typeSpelling(resolved)]; ok && goType != "" {
-				return goType, nil
+			if v := cfg.CTypes[typeSpelling(resolved)]; v != "" {
+				return v, nil
 			}
 		}
-		if resolved.Kind == cmodel.TypePointer {
+		switch resolved.Kind {
+		case cmodel.TypeFuncPtr:
+			return "uintptr", nil
+		case cmodel.TypePointer:
 			return "unsafe.Pointer", nil
 		}
 		return "", fmt.Errorf("unmapped by-value type %q", raw)
 	}
 	var err error
-	fn.ReturnGoType, err = lower(fn.ReturnType, fn.ReturnCType, true)
+	out.ReturnGoType, err = lower(fn.ReturnType, fn.ReturnCType, true)
 	if err != nil {
-		return fmt.Errorf("%s return: %w", fn.CName, err)
+		return out, fmt.Errorf("%s return: %w", fn.CName, err)
 	}
-	for i := range fn.Params {
-		p := &fn.Params[i]
-		if goType, ok := overrides[i]; ok {
-			p.GoType = goType
+	for i, p := range fn.Params {
+		dst := &out.Params[i]
+		// Preserve synthetic names for inline callbacks in generated bindings.
+		if p.CName != "" && p.Type.Kind != cmodel.TypeFuncPtr {
+			dst.GoName = cfg.goName(p.CName)
+			if !token.IsIdentifier(dst.GoName) {
+				return out, fmt.Errorf("%s: invalid Go parameter name %q", fn.CName, dst.GoName)
+			}
+		}
+		if v, ok := cfg.ParamOverrides[fn.CName][i]; ok {
+			dst.GoType = v
 			continue
 		}
-		p.GoType, err = lower(p.Type, p.CType, false)
+		dst.GoType, err = lower(p.Type, p.CType, false)
 		if err != nil {
-			return fmt.Errorf("%s parameter %d: %w", fn.CName, i, err)
+			return out, fmt.Errorf("%s parameter %d: %w", fn.CName, i, err)
 		}
 	}
-	return nil
+	sanitizeParams(&out)
+	return out, nil
 }
 
 func validateOverrides(hdr *cmodel.Header, cfg Config) error {
@@ -183,7 +204,7 @@ func validateOverrides(hdr *cmodel.Header, cfg Config) error {
 	return nil
 }
 
-func validateVariadic(fn cmodel.Function, defs typedefs) error {
+func validateVariadic(fn cmodel.Function, lowered loweredFunction, defs typedefs) error {
 	needsFloat := func(t cmodel.Type, goType string) bool {
 		t, _ = defs.resolve(t)
 		switch goType {
@@ -192,11 +213,11 @@ func validateVariadic(fn cmodel.Function, defs typedefs) error {
 		}
 		return t.Kind == cmodel.TypeScalar && (strings.Contains(t.Name, "float") || strings.Contains(t.Name, "double"))
 	}
-	if needsFloat(fn.ReturnType, fn.ReturnGoType) {
+	if needsFloat(fn.ReturnType, lowered.ReturnGoType) {
 		return fmt.Errorf("%s: variadic return needs floating-point ABI", fn.CName)
 	}
 	for i, p := range fn.Params {
-		if needsFloat(p.Type, p.GoType) {
+		if needsFloat(p.Type, lowered.Params[i].GoType) {
 			return fmt.Errorf("%s: variadic parameter %d needs floating-point ABI", fn.CName, i)
 		}
 	}

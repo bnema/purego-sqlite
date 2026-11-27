@@ -30,8 +30,8 @@ func TestGenerateSafety(t *testing.T) {
 			c.ParamOverrides = map[string]map[int]string{"foo_ok": {0: "*byte"}}
 		}},
 		{"bad path", "FOO_API void foo_ok(void);", "non-local output path", func(c *Config, _ *cparse.Config) { c.Files = append(c.Files, File{"functions.tmpl", "../escape.go"}) }},
-		{"bad function name", "FOO_API void foo_ok(void);", "invalid Go function name", func(_ *Config, p *cparse.Config) { p.NameTransform = func(string) string { return "not-valid" } }},
-		{"bad parameter name", "FOO_API void foo_ok(int arg);", "invalid Go parameter name", func(_ *Config, p *cparse.Config) {
+		{"bad function name", "FOO_API void foo_ok(void);", "invalid Go function name", func(p *Config, _ *cparse.Config) { p.NameTransform = func(string) string { return "not-valid" } }},
+		{"bad parameter name", "FOO_API void foo_ok(int arg);", "invalid Go parameter name", func(p *Config, _ *cparse.Config) {
 			p.NameTransform = func(s string) string {
 				if s == "arg" {
 					return ""
@@ -78,12 +78,13 @@ func TestGenerateSafety(t *testing.T) {
 
 func safetyConfig() (Config, cparse.Config) {
 	types := map[string]string{"int": "int32", "double": "float64", "char*": "string"}
-	return Config{PackageName: "bindings", GeneratorName: "testgen", CTypes: types, Files: []File{{"functions.tmpl", "functions.go"}}}, cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, CTypes: types}
+	return Config{PackageName: "bindings", GeneratorName: "testgen", CTypes: types, Files: []File{{"functions.tmpl", "functions.go"}}}, cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`}
 }
 
 func TestGeneratedSignaturesTypeCheck(t *testing.T) {
 	cfg, pc := safetyConfig()
 	cfg.TypedefChoice = map[string]string{"foo_cb": "funcptr"}
+	cfg.ReturnTypes = map[string]string{"char*": "*byte"}
 	cfg.ParamOverrides = map[string]map[int]string{"foo_write": {0: "*byte"}}
 	h := cparse.Parse([]byte(`
 typedef char *foo_buf;

@@ -28,10 +28,7 @@ func (p parser) splitDeclarator(s string) (typ, name string, ok bool) {
 		return "", "", false
 	}
 	validBase := func(base string) bool {
-		if _, ok := p.CTypes[normalizeType(base)]; ok {
-			return true
-		}
-		if p.ScalarTypedefs[normalizeType(base)] {
+		if p.ScalarTypedefs[canonicalPointerSpacing(base)] {
 			return true
 		}
 		t := parseType(base)
@@ -66,7 +63,7 @@ func (p parser) splitDeclarator(s string) (typ, name string, ok bool) {
 		return s, "", true
 	}
 	if i == len(spans)-1 && identifier.MatchString(tok(i)) {
-		return normalizeType(s[:spans[i][0]]), tok(i), true
+		return canonicalPointerSpacing(s[:spans[i][0]]), tok(i), true
 	}
 	return "", "", false
 }
@@ -187,4 +184,8 @@ func (p parser) parseTypedef(decl string) (cmodel.Typedef, bool) {
 		return cmodel.Typedef{}, false
 	}
 	return cmodel.Typedef{Name: name, Kind: cmodel.TypedefAlias, Type: parseType(typ)}, true
+}
+
+func canonicalPointerSpacing(s string) string {
+	return strings.ReplaceAll(strings.TrimSpace(s), " *", "*")
 }

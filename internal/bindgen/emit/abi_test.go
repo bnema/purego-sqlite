@@ -15,7 +15,6 @@ FOO_API char *foo_owned(foo_alias cb, void (*direct)(void*), char *text);
 FOO_API const char *foo_borrowed(foo_callback *slot);
 `), cparse.Config{
 		APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`,
-		CTypes: mappings,
 	})
 	if len(h.Functions) != 2 {
 		t.Fatalf("expected two functions, got %d", len(h.Functions))
@@ -31,8 +30,8 @@ FOO_API const char *foo_borrowed(foo_callback *slot);
 		{"*byte", []string{"uintptr", "uintptr", "string"}},
 		{"string", []string{"unsafe.Pointer"}},
 	} {
-		fn := &h.Functions[i]
-		if err := lowerABI(fn, defs, mappings, nil); err != nil {
+		fn, err := lowerABI(h.Functions[i], defs, Config{CTypes: mappings, ReturnTypes: map[string]string{"char*": "*byte"}})
+		if err != nil {
 			t.Fatal(err)
 		}
 		if fn.ReturnGoType != want.ret || len(fn.Params) != len(want.params) {
@@ -43,5 +42,31 @@ FOO_API const char *foo_borrowed(foo_callback *slot);
 				t.Errorf("%s argument %d: got %s, want %s", fn.CName, j, p.GoType, want.params[j])
 			}
 		}
+	}
+}
+
+func TestLowerABIRespectsConfiguredMappings(t *testing.T) {
+	h := cparse.Parse([]byte(`
+typedef void (*foo_callback)(void);
+typedef char *foo_buf;
+foo_buf foo_get(foo_callback cb);
+`), cparse.Config{FunctionNamePattern: `foo_get`})
+	if len(h.Functions) != 1 {
+		t.Fatalf("functions: %+v", h.Functions)
+	}
+	defs, err := selectTypedefs(h.Typedefs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn, err := lowerABI(h.Functions[0], defs, Config{
+		CTypes:        map[string]string{"foo_callback": "unsafe.Pointer", "foo_buf": "uintptr"},
+		ReturnTypes:   map[string]string{"char*": "*byte"},
+		NameTransform: func(s string) string { return "X" + s },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fn.ReturnGoType != "uintptr" || fn.Params[0].GoType != "unsafe.Pointer" || fn.GoName != "Xfoo_get" || fn.Params[0].GoName != "xcb" {
+		t.Fatalf("lowered: %+v", fn)
 	}
 }

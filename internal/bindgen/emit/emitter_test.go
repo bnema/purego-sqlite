@@ -25,24 +25,24 @@ func isValidGo(src string) bool {
 func TestEmitFunctionsTemplate(t *testing.T) {
 	data := templateData{
 		Config: testConfig,
-		Functions: []cmodel.Function{
+		Functions: []loweredFunction{
 			{
-				CName:        "foo_close",
-				GoName:       "FooClose",
-				ReturnCType:  "int",
+				CName:  "foo_close",
+				GoName: "FooClose",
+
 				ReturnGoType: "int32",
-				Params: []cmodel.Param{
-					{CName: "db", GoName: "db", CType: "foo*", GoType: "unsafe.Pointer"},
+				Params: []loweredParam{
+					{GoName: "db", GoType: "unsafe.Pointer"},
 				},
 				IsVariadic: false,
 			},
 			{
-				CName:        "foo_config",
-				GoName:       "FooConfig",
-				ReturnCType:  "int",
+				CName:  "foo_config",
+				GoName: "FooConfig",
+
 				ReturnGoType: "int32",
-				Params: []cmodel.Param{
-					{CName: "", GoName: "", CType: "int", GoType: "int32"},
+				Params: []loweredParam{
+					{GoName: "", GoType: "int32"},
 				},
 				IsVariadic: true,
 			},
@@ -81,14 +81,14 @@ func TestEmitFunctionsTemplate(t *testing.T) {
 func TestEmitFunctionsTemplate_VoidReturn(t *testing.T) {
 	data := templateData{
 		Config: testConfig,
-		Functions: []cmodel.Function{
+		Functions: []loweredFunction{
 			{
-				CName:        "foo_free",
-				GoName:       "FooFree",
-				ReturnCType:  "void",
+				CName:  "foo_free",
+				GoName: "FooFree",
+
 				ReturnGoType: "",
-				Params: []cmodel.Param{
-					{CName: "", GoName: "", CType: "void*", GoType: "unsafe.Pointer"},
+				Params: []loweredParam{
+					{GoName: "", GoType: "unsafe.Pointer"},
 				},
 				IsVariadic: false,
 			},
@@ -162,7 +162,7 @@ func TestEmitEnumsTemplate(t *testing.T) {
 func TestEmitRegisterTemplate(t *testing.T) {
 	data := templateData{
 		Config: testConfig,
-		Functions: []cmodel.Function{
+		Functions: []loweredFunction{
 			{
 				CName:      "foo_close",
 				GoName:     "FooClose",
@@ -176,7 +176,7 @@ func TestEmitRegisterTemplate(t *testing.T) {
 		},
 		VariadicFunctions: []variadicFuncData{
 			{
-				Function: cmodel.Function{CName: "foo_config", GoName: "FooConfig"},
+				loweredFunction: loweredFunction{CName: "foo_config", GoName: "FooConfig"},
 			},
 		},
 	}
@@ -226,7 +226,7 @@ func TestEmitVariadicTemplate(t *testing.T) {
 		Config: testConfig,
 		VariadicFunctions: []variadicFuncData{
 			{
-				Function: cmodel.Function{CName: "foo_config", GoName: "FooConfig"},
+				loweredFunction: loweredFunction{CName: "foo_config", GoName: "FooConfig"},
 				Arities: []variadicAritySlot{
 					{Arity: 1, Args: []struct{}{{}}},
 					{Arity: 2, Args: []struct{}{{}, {}}},

@@ -18,12 +18,9 @@ func TestParseFunctions_Simple(t *testing.T) {
 
 	f := h.Functions[0]
 	assert.Equal(t, "sqlite3_close", f.CName)
-	assert.Equal(t, "Sqlite3Close", f.GoName)
 	assert.Equal(t, "int", f.ReturnCType)
-	assert.Equal(t, "int32", f.ReturnGoType)
 	assert.False(t, f.IsVariadic)
 	require.Len(t, f.Params, 1)
-	assert.Equal(t, "unsafe.Pointer", f.Params[0].GoType)
 }
 
 func TestParseFunctions_MultiParam(t *testing.T) {
@@ -38,15 +35,9 @@ func TestParseFunctions_MultiParam(t *testing.T) {
 
 	f := h.Functions[0]
 	assert.Equal(t, "sqlite3_open_v2", f.CName)
-	assert.Equal(t, "Sqlite3OpenV2", f.GoName)
 	assert.Equal(t, "int", f.ReturnCType)
-	assert.Equal(t, "int32", f.ReturnGoType)
 	require.Len(t, f.Params, 4)
-	assert.Equal(t, "string", f.Params[0].GoType)
 	assert.Equal(t, "filename", f.Params[0].CName)
-	assert.Equal(t, "unsafe.Pointer", f.Params[1].GoType)
-	assert.Equal(t, "int32", f.Params[2].GoType)
-	assert.Equal(t, "string", f.Params[3].GoType)
 }
 
 func TestParseFunctions_Variadic(t *testing.T) {
@@ -86,7 +77,6 @@ func TestParseFunctions_VoidReturn(t *testing.T) {
 
 	f := h.Functions[0]
 	assert.Equal(t, "void", f.ReturnCType)
-	assert.Equal(t, "", f.ReturnGoType)
 }
 
 func TestParseFunctions_CallbackParam(t *testing.T) {
@@ -98,7 +88,6 @@ func TestParseFunctions_CallbackParam(t *testing.T) {
 	assert.Equal(t, "sqlite3_exec", f.CName)
 	require.Len(t, f.Params, 5)
 	// callback param should be unsafe.Pointer
-	assert.Equal(t, "unsafe.Pointer", f.Params[2].GoType)
 }
 
 func TestParseRealHeader(t *testing.T) {
@@ -121,9 +110,7 @@ func TestParseRealHeader(t *testing.T) {
 		}
 	}
 	require.NotNil(t, openV2, "sqlite3_open_v2 not found")
-	assert.Equal(t, "Sqlite3OpenV2", openV2.GoName)
 	assert.Equal(t, "int", openV2.ReturnCType)
-	assert.Equal(t, "int32", openV2.ReturnGoType)
 	assert.Len(t, openV2.Params, 4)
 	assert.False(t, openV2.IsVariadic)
 }
@@ -141,29 +128,24 @@ SQLITE_API void sqlite3_test_double(double value);
 	unnamed := h.Functions[0].Params[2]
 	assert.Empty(t, unnamed.CName)
 	assert.Equal(t, "double", unnamed.CType)
-	assert.Equal(t, "float64", unnamed.GoType)
 
 	named := h.Functions[1].Params[0]
 	assert.Equal(t, "value", named.CName)
 	assert.Equal(t, "double", named.CType)
-	assert.Equal(t, "float64", named.GoType)
 }
 
 func TestUnnamedTypes(t *testing.T) {
-	for _, tc := range []struct{ c, goType string }{
-		{"int", "int32"}, {"unsigned int", "uint32"}, {"size_t", "uintptr"},
-		{"sqlite3_int64", "int64"}, {"sqlite_int64", "int64"},
-		{"sqlite3_uint64", "uint64"}, {"sqlite_uint64", "uint64"},
-		{"sqlite3_int64*", "*int64"}, {"sqlite3_int64 *", "*int64"},
-		{"int*", "*int32"}, {"int *", "*int32"},
+	for _, spelling := range []string{
+		"int", "unsigned int", "size_t", "sqlite3_int64", "sqlite_int64", "sqlite3_uint64", "sqlite_uint64", "sqlite3_int64*", "sqlite3_int64 *", "int*", "int *",
 	} {
-		t.Run(tc.c, func(t *testing.T) {
-			h := cparse.Parse([]byte("SQLITE_API int sqlite3_test("+tc.c+");"), parseConfig)
+		t.Run(spelling, func(t *testing.T) {
+			h := cparse.Parse([]byte("SQLITE_API int sqlite3_test("+spelling+");"), parseConfig)
 			require.Len(t, h.Functions, 1)
 			require.Len(t, h.Functions[0].Params, 1)
 			p := h.Functions[0].Params[0]
 			assert.Empty(t, p.CName)
-			assert.Equal(t, tc.goType, p.GoType)
+			assert.True(t, p.Unnamed)
+			assert.Equal(t, spelling, p.CType)
 		})
 	}
 }
