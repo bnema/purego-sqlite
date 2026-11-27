@@ -11,7 +11,7 @@ import (
 func TestParseSyntheticHeader(t *testing.T) {
 	cfg := Config{
 		APIMacro:            "FOO_API",
-		MarkerMacros:        []string{"FOO_OLD", "FOO_PREVIEW"},
+		Markers:             map[string]string{"FOO_OLD": "deprecated", "FOO_PREVIEW": "experimental"},
 		FunctionNamePattern: `foo_\w+`,
 		DefineNamePattern:   `FOO_FLAG_\w+`,
 		CTypes:              map[string]string{"int": "int32", "foo_t*": "*byte", "foo_count": "uint64"},
@@ -30,13 +30,13 @@ OTHER_API int foo_other(void);
 `), cfg)
 	want := &cmodel.Header{
 		Functions: []cmodel.Function{
-			{CName: "foo_bar", GoName: "FooBar", ReturnCType: "int", ReturnGoType: "int32", Params: []cmodel.Param{
-				{CType: "foo_t*", GoType: "*byte"},
-				{CType: "int", GoType: "int32"},
+			{CName: "foo_bar", GoName: "FooBar", ReturnCType: "int", ReturnGoType: "int32", ReturnType: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}, Params: []cmodel.Param{
+				{CType: "foo_t*", GoType: "*byte", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypePointer, Elem: &cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_t"}}},
+				{CType: "int", GoType: "int32", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}},
 			}},
-			{CName: "foo_io", GoName: "FooIO", ReturnCType: "foo_count", ReturnGoType: "uint64", IsVariadic: true, Params: []cmodel.Param{
-				{CType: "const foo_scalar", GoType: "uintptr"},
-				{CName: "count", GoName: "Count", CType: "foo_count", GoType: "uint64"},
+			{CName: "foo_io", GoName: "FooIO", ReturnCType: "foo_count", ReturnGoType: "uint64", ReturnType: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}, Deprecated: true, Experimental: true, IsVariadic: true, Params: []cmodel.Param{
+				{CType: "const foo_scalar", GoType: "uintptr", Unnamed: true, Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_scalar", Const: true}},
+				{CName: "count", GoName: "Count", CType: "foo_count", GoType: "uint64", Type: cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_count"}},
 			}},
 		},
 		Defines: []cmodel.Define{{CName: "FOO_FLAG_ONE", Value: "(1 << 0)"}},
@@ -57,5 +57,82 @@ func TestStripComments(t *testing.T) {
 	input := "/* block comment */ int x; // line comment\nint y;"
 	if got, want := stripComments(input), " int x; \nint y;"; got != want {
 		t.Errorf("stripComments = %q, want %q", got, want)
+	}
+}
+
+func TestStructuredDeclarations(t *testing.T) {
+	scalar := func(name string) cmodel.Type { return cmodel.Type{Kind: cmodel.TypeScalar, Name: name} }
+	ptr := func(elem cmodel.Type) cmodel.Type { return cmodel.Type{Kind: cmodel.TypePointer, Elem: &elem} }
+	void := cmodel.Type{Kind: cmodel.TypeVoid, Name: "void"}
+	cfg := Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`}
+	for _, tc := range []struct {
+		decl  string
+		ret   cmodel.Type
+		name  string
+		param cmodel.Type
+		args  []cmodel.Type
+	}{
+		{"FOO_API const char *foo_text(unsigned long);", ptr(cmodel.Type{Kind: cmodel.TypeScalar, Name: "char", Const: true}), "", scalar("unsigned long"), nil},
+		{"FOO_API void foo_set(void(*destroy)(void*));", void, "destroy", void, []cmodel.Type{ptr(void)}},
+		{"FOO_API int foo_run(int(*)(void*,int,char**,char**));", scalar("int"), "", scalar("int"), []cmodel.Type{ptr(void), scalar("int"), ptr(ptr(scalar("char"))), ptr(ptr(scalar("char")))}},
+	} {
+		t.Run(tc.decl, func(t *testing.T) {
+			h := Parse([]byte(tc.decl), cfg)
+			if len(h.Functions) != 1 || len(h.Functions[0].Params) != 1 {
+				t.Fatalf("expected one function with one parameter, got %+v", h.Functions)
+			}
+			f := h.Functions[0]
+			p := f.Params[0]
+			if !reflect.DeepEqual(f.ReturnType, tc.ret) || p.CName != tc.name || p.Unnamed != (tc.name == "") {
+				t.Fatalf("unexpected return or parameter: %+v", f)
+			}
+			if tc.args == nil {
+				if !reflect.DeepEqual(p.Type, tc.param) {
+					t.Fatalf("unexpected parameter type: %+v", p.Type)
+				}
+				return
+			}
+			sig := p.Type.Sig
+			if p.Type.Kind != cmodel.TypeFuncPtr || sig == nil || !reflect.DeepEqual(sig.ReturnType, tc.param) || len(sig.Params) != len(tc.args) {
+				t.Fatalf("unexpected callback signature: %+v", sig)
+			}
+			for i, arg := range sig.Params {
+				if !arg.Unnamed || !reflect.DeepEqual(arg.Type, tc.args[i]) {
+					t.Errorf("unexpected callback argument %d: %+v", i, arg)
+				}
+			}
+		})
+	}
+}
+
+func TestTypedefs(t *testing.T) {
+	for _, tc := range []struct {
+		decl   string
+		name   string
+		kind   cmodel.TypedefKind
+		target cmodel.Type
+	}{
+		{"typedef unsigned long foo_size;", "foo_size", cmodel.TypedefAlias, cmodel.Type{Kind: cmodel.TypeScalar, Name: "unsigned long"}},
+		{"typedef foo_size foo_count;", "foo_count", cmodel.TypedefAlias, cmodel.Type{Kind: cmodel.TypeNamed, Name: "foo_size"}},
+		{"typedef int (*foo_callback)(\nint code, ...\n);", "foo_callback", cmodel.TypedefFuncPtr, cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := Parse([]byte(tc.decl), Config{})
+			if len(h.Typedefs) != 1 {
+				t.Fatalf("expected one typedef, got %+v", h.Typedefs)
+			}
+			td := h.Typedefs[0]
+			if td.Name != tc.name || td.Kind != tc.kind {
+				t.Fatalf("unexpected typedef: %+v", td)
+			}
+			if tc.kind == cmodel.TypedefAlias {
+				if !reflect.DeepEqual(td.Type, tc.target) {
+					t.Fatalf("unexpected alias target: %+v", td.Type)
+				}
+			} else if sig := td.Sig; sig == nil || !reflect.DeepEqual(sig.ReturnType, tc.target) || !sig.IsVariadic ||
+				len(sig.Params) != 1 || sig.Params[0].CName != "code" || sig.Params[0].Unnamed {
+				t.Fatalf("unexpected typedef signature: %+v", sig)
+			}
+		})
 	}
 }

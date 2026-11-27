@@ -13,7 +13,7 @@ import (
 // Config describes the declarations and ABI of a library header.
 type Config struct {
 	APIMacro            string
-	MarkerMacros        []string            // optional markers immediately following the API macro
+	Markers             map[string]string   // marker macro to "deprecated", "experimental", or empty to strip only
 	FunctionNamePattern string              // regexp for the full C name, without capture groups
 	DefineNamePattern   string              // regexp for the full macro name, without capture groups
 	CTypes              map[string]string   // normalized C types to Go types
@@ -39,20 +39,9 @@ func ParseFile(path string, cfg Config) (*cmodel.Header, error) {
 // Parse extracts functions and defines from a C header. The configured name
 // patterns must be valid regular expressions with no capturing groups.
 func Parse(data []byte, cfg Config) *cmodel.Header {
-	api := ""
-	if cfg.APIMacro != "" {
-		api = regexp.QuoteMeta(cfg.APIMacro) + `\s+`
-	}
-	var markers []string
-	for _, marker := range cfg.MarkerMacros {
-		markers = append(markers, regexp.QuoteMeta(marker))
-	}
-	if len(markers) != 0 {
-		api += `(?:(?:` + strings.Join(markers, "|") + `)\s+)*`
-	}
 	p := parser{
 		Config: cfg,
-		funcRE: regexp.MustCompile(`^` + api + `([\w\s\*]+?)\s*(\*?)\s*(` + cfg.FunctionNamePattern + `)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`),
+		funcRE: regexp.MustCompile(`^([\w\s\*]+?)\s*(\*?)\s*(` + cfg.FunctionNamePattern + `)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`),
 		// Match simple tokens, parenthesized expressions and strings, not
 		// function-like macros or backslash continuations.
 		defineRE: regexp.MustCompile(`^#define\s+(` + cfg.DefineNamePattern + `)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`),
@@ -66,6 +55,11 @@ func Parse(data []byte, cfg Config) *cmodel.Header {
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
+			continue
+		}
+
+		if td, ok := p.parseTypedef(line); ok {
+			h.Typedefs = append(h.Typedefs, td)
 			continue
 		}
 
@@ -178,8 +172,23 @@ func joinLines(src string) []string {
 
 // parseFunction tries to parse an exported function declaration from a single line.
 func (p parser) parseFunction(line string) (cmodel.Function, bool) {
-	if !strings.HasPrefix(line, p.APIMacro) {
-		return cmodel.Function{}, false
+	var deprecated, experimental bool
+	if p.APIMacro != "" {
+		api, rest := takeToken(line)
+		if api != p.APIMacro {
+			return cmodel.Function{}, false
+		}
+		line = rest
+	}
+	for {
+		marker, rest := takeToken(line)
+		flag, ok := p.Markers[marker]
+		if !ok || marker == "" {
+			break
+		}
+		deprecated = deprecated || flag == "deprecated"
+		experimental = experimental || flag == "experimental"
+		line = rest
 	}
 
 	m := p.funcRE.FindStringSubmatch(line)
@@ -199,6 +208,9 @@ func (p parser) parseFunction(line string) (cmodel.Function, bool) {
 		GoName:       p.goName(cname),
 		ReturnCType:  retC,
 		ReturnGoType: p.mapType(retC),
+		ReturnType:   parseType(retC),
+		Deprecated:   deprecated,
+		Experimental: experimental,
 		Params:       params,
 		IsVariadic:   isVariadic,
 	}, true
@@ -275,11 +287,10 @@ func (p parser) parseSingleParam(param string) cmodel.Param {
 	param = strings.TrimSpace(param)
 
 	// Detect callback function pointer: type (*name)(args) or just (*)(...)
-	if strings.Contains(param, "(*") {
-		return cmodel.Param{
-			CType:  param,
-			GoType: "unsafe.Pointer",
-		}
+	if name, sig, ok := p.parseFuncPtr(param); ok {
+		// Keep the legacy generated parameter name for inline callbacks.
+		return cmodel.Param{CName: name, CType: param, GoType: "unsafe.Pointer",
+			Type: cmodel.Type{Kind: cmodel.TypeFuncPtr, Sig: sig}, Unnamed: name == ""}
 	}
 
 	// Normalize: collapse multiple spaces
@@ -297,10 +308,12 @@ func (p parser) parseSingleParam(param string) cmodel.Param {
 	}
 
 	return cmodel.Param{
-		CName:  cname,
-		GoName: goN,
-		CType:  ctype,
-		GoType: goType,
+		CName:   cname,
+		GoName:  goN,
+		CType:   ctype,
+		GoType:  goType,
+		Type:    parseType(ctype),
+		Unnamed: cname == "",
 	}
 }
 
@@ -321,7 +334,7 @@ func (p parser) splitTypeAndName(s string) (ctype, name string) {
 	// A single token must be the type, including opaque typedefs. A
 	// complete known type can also contain several tokens (unsigned int).
 	_, knownType := p.CTypes[normalizeType(s)]
-	if len(words) <= 1 || knownType || p.ScalarTypedefs[normalizeType(s)] {
+	if len(words) <= 1 || knownType || parseType(s).Kind == cmodel.TypeScalar || p.ScalarTypedefs[normalizeType(s)] {
 		return s, ""
 	}
 

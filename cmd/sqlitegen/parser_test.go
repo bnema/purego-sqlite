@@ -167,3 +167,30 @@ func TestUnnamedTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestVendoredHeaderMetadata(t *testing.T) {
+	h := cparse.Parse(defaultHeader, parseConfig)
+	var deprecated, experimental int
+	for _, fn := range h.Functions {
+		if fn.Deprecated {
+			deprecated++
+		}
+		if fn.Experimental {
+			experimental++
+		}
+	}
+	assert.Equal(t, 9, deprecated)
+	assert.Zero(t, experimental)
+
+	var aliases, callbacks []string
+	for _, td := range h.Typedefs {
+		switch td.Kind {
+		case cmodel.TypedefAlias:
+			aliases = append(aliases, td.Name)
+		case cmodel.TypedefFuncPtr:
+			callbacks = append(callbacks, td.Name)
+		}
+	}
+	assert.Equal(t, []string{"sqlite_int64", "sqlite_uint64", "sqlite_uint64", "sqlite_int64", "sqlite_uint64", "sqlite_int64", "sqlite_uint64", "sqlite3_int64", "sqlite3_uint64", "sqlite3_filename", "sqlite3_rtree_dbl", "sqlite3_rtree_dbl"}, aliases)
+	assert.Equal(t, []string{"sqlite3_callback", "sqlite3_syscall_ptr", "sqlite3_destructor_type", "fts5_extension_function"}, callbacks)
+}

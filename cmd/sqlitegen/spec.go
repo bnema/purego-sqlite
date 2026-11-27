@@ -11,7 +11,7 @@ import (
 
 var parseConfig = cparse.Config{
 	APIMacro:            "SQLITE_API",
-	MarkerMacros:        []string{"SQLITE_DEPRECATED", "SQLITE_EXPERIMENTAL"},
+	Markers:             map[string]string{"SQLITE_DEPRECATED": "deprecated", "SQLITE_EXPERIMENTAL": "experimental"},
 	FunctionNamePattern: `sqlite3\w*`,
 	DefineNamePattern:   `SQLITE_\w+|SQLITE3_TEXT`,
 	CTypes: map[string]string{
