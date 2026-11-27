@@ -1,10 +1,12 @@
 package main
 
 import (
+	_ "embed"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
+	"bnema.dev/purego-sqlite/internal/bindgen/emit"
 )
 
 var parseConfig = cparse.Config{
@@ -63,5 +65,30 @@ var defineConfig = cmodel.DefineConfig{
 	SkipValue: func(val string) bool {
 		// Skip C casts such as ((sqlite3_destructor_type)0).
 		return strings.Contains(val, "sqlite3_") && strings.Contains(val, ")")
+	},
+}
+
+//go:embed sqlite3.h
+var defaultHeader []byte
+
+const (
+	headerEnv  = "SQLITE_HEADER"
+	headerHelp = "path to sqlite3.h (defaults to " + headerEnv + " or the embedded header)"
+)
+
+var emitConfig = emit.Config{
+	PackageName:      "capi",
+	GeneratorName:    "sqlitegen",
+	PuregoImportPath: "bnema.dev/purego",
+	RegisterComment:  "// Register loads all SQLite C API symbols from the shared library handle.",
+	OptionalSymbolsComment: `// shared library, which is essential because optional SQLite APIs (e.g.
+// sqlite3_normalized_sql, sqlite3_snapshot_*) vary across builds and versions.`,
+	Overrides: functionOverrides,
+	Defines:   defineConfig,
+	Files: []emit.File{
+		{Template: "functions.tmpl", Path: "internal/capi/functions_gen.go"},
+		{Template: "enums.tmpl", Path: "internal/capi/enums_gen.go"},
+		{Template: "variadic.tmpl", Path: "internal/capi/variadic_gen.go"},
+		{Template: "register.tmpl", Path: "internal/capi/register_gen.go"},
 	},
 }

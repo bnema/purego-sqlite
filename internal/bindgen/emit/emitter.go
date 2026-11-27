@@ -1,4 +1,5 @@
-package emitter
+// Package emit renders Go bindings for C library symbols.
+package emit
 
 import (
 	"bytes"
@@ -11,7 +12,7 @@ import (
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-func EmitTemplate(name string, data any) (string, error) {
+func emitTemplate(name string, data templateData) (string, error) {
 	tmpl, err := template.New("root").ParseFS(templateFS, "templates/*.tmpl")
 	if err != nil {
 		return "", fmt.Errorf("parse templates: %w", err)
