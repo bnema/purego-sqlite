@@ -9,18 +9,8 @@ import (
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// sqliteTransientVal is the SQLITE_TRANSIENT destructor sentinel value:
-// (sqlite3_destructor_type)(-1). SQLite treats this as "make a private copy".
-// We store the raw uintptr to avoid a go-vet false positive on the conversion
-// from integer to unsafe.Pointer (which is intentional for this sentinel).
-//
-//nolint:gosec
-var sqliteTransientVal = ^uintptr(0)
-
-// sqliteTransient returns the SQLITE_TRANSIENT destructor as unsafe.Pointer.
-//
-//go:nosplit
-func sqliteTransient() unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&sqliteTransientVal)) }
+// transientDestructor is SQLITE_TRANSIENT, which tells SQLite to copy the input.
+const transientDestructor = ^uintptr(0)
 
 // Stmt is a prepared SQLite statement. A Stmt must not be copied.
 // Close its Rows before closing the Stmt, and close the Stmt before its Conn.
@@ -134,7 +124,7 @@ func (s *Stmt) bind(args []any) error {
 			if len(v) > math.MaxInt32 {
 				return fmt.Errorf("text too large (%d bytes)", len(v))
 			}
-			rc = capi.Sqlite3BindText(s.ptr, idx, v, int32(len(v)), sqliteTransient())
+			rc = capi.Sqlite3BindText(s.ptr, idx, v, int32(len(v)), transientDestructor)
 		case []byte:
 			if len(v) == 0 {
 				rc = capi.Sqlite3BindZeroblob(s.ptr, idx, 0)
@@ -142,7 +132,7 @@ func (s *Stmt) bind(args []any) error {
 				if len(v) > math.MaxInt32 {
 					return fmt.Errorf("blob too large (%d bytes)", len(v))
 				}
-				rc = capi.Sqlite3BindBlob(s.ptr, idx, unsafe.Pointer(&v[0]), int32(len(v)), sqliteTransient())
+				rc = capi.Sqlite3BindBlob(s.ptr, idx, unsafe.Pointer(&v[0]), int32(len(v)), transientDestructor)
 			}
 		default:
 			return fmt.Errorf("sqlite3: unsupported bind type %T at index %d", arg, i)

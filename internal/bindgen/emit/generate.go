@@ -54,8 +54,10 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	// Separate regular functions from variadic functions with supported arities.
 	var regular []cmodel.Function
 	var variadic []variadicFuncData
+	callbacks := callbackTypes(hdr.Typedefs)
 	for _, fn := range hdr.Functions {
 		fn.Params = slices.Clone(fn.Params)
+		lowerABI(&fn, callbacks)
 		sanitizeParams(&fn)
 		ovr := cmodel.LookupOverride(cfg.Overrides, fn.CName)
 		if ovr != nil && ovr.Skip {

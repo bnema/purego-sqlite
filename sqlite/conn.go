@@ -90,7 +90,7 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 	if len(args) == 0 {
 		// Fast path: use sqlite3_exec for argument-free statements.
-		rc := capi.Sqlite3Exec(db.ptr, sql, nil, nil, nil)
+		rc := capi.Sqlite3Exec(db.ptr, sql, 0, nil, nil)
 		if rc != capi.SQLITE_OK {
 			return nil, db.lastError(rc)
 		}
