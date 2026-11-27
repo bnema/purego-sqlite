@@ -1,4 +1,4 @@
-package core
+package sqlite
 
 import (
 	"fmt"
@@ -6,11 +6,7 @@ import (
 	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
-	portin "bnema.dev/purego-sqlite/internal/ports/in"
 )
-
-// Compile-time interface check.
-var _ portin.Stmt = (*statement)(nil)
 
 // sqliteTransientVal is the SQLITE_TRANSIENT destructor sentinel value:
 // (sqlite3_destructor_type)(-1). SQLite treats this as "make a private copy".
@@ -25,15 +21,15 @@ var sqliteTransientVal = ^uintptr(0)
 //go:nosplit
 func sqliteTransient() unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&sqliteTransientVal)) }
 
-// statement implements portin.Stmt.
-type statement struct {
-	db       *database
+// Stmt is a prepared SQLite statement.
+type Stmt struct {
+	db       *Conn
 	ptr      unsafe.Pointer // sqlite3_stmt* handle
 	numInput int
 }
 
 // Exec executes the prepared statement with the given arguments.
-func (s *statement) Exec(args ...any) (portin.Result, error) {
+func (s *Stmt) Exec(args ...any) (*Result, error) {
 	if err := s.bind(args); err != nil {
 		return nil, err
 	}
@@ -44,15 +40,15 @@ func (s *statement) Exec(args ...any) (portin.Result, error) {
 	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)
 	changes := capi.Sqlite3Changes(s.db.ptr)
 	capi.Sqlite3Reset(s.ptr)
-	return &result{lastID: lastID, changes: int64(changes)}, nil
+	return &Result{lastID: lastID, changes: int64(changes)}, nil
 }
 
 // Query executes the prepared statement and returns rows.
-func (s *statement) Query(args ...any) (portin.Rows, error) {
+func (s *Stmt) Query(args ...any) (*Rows, error) {
 	if err := s.bind(args); err != nil {
 		return nil, err
 	}
-	return &rows{
+	return &Rows{
 		stmt:      s,
 		ownsStmt:  false,
 		exhausted: false,
@@ -60,12 +56,12 @@ func (s *statement) Query(args ...any) (portin.Rows, error) {
 }
 
 // NumInput returns the number of bind parameters.
-func (s *statement) NumInput() int {
+func (s *Stmt) NumInput() int {
 	return s.numInput
 }
 
 // Close finalizes the prepared statement.
-func (s *statement) Close() error {
+func (s *Stmt) Close() error {
 	if s.ptr == nil {
 		return nil
 	}
@@ -78,7 +74,7 @@ func (s *statement) Close() error {
 }
 
 // bind binds arguments to the prepared statement. SQLite uses 1-based indices.
-func (s *statement) bind(args []any) error {
+func (s *Stmt) bind(args []any) error {
 	if len(args) == 0 {
 		return nil
 	}

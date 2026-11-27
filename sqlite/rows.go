@@ -1,20 +1,15 @@
-package core
+package sqlite
 
 import (
 	"fmt"
 	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
-	portin "bnema.dev/purego-sqlite/internal/ports/in"
 )
 
-// Compile-time interface checks.
-var _ portin.Rows = (*rows)(nil)
-var _ portin.Result = (*result)(nil)
-
-// rows implements portin.Rows.
-type rows struct {
-	stmt      *statement
+// Rows is a result set from a SQLite query.
+type Rows struct {
+	stmt      *Stmt
 	ownsStmt  bool // true when rows owns the stmt lifecycle (from db.Query)
 	exhausted bool
 	hasRow    bool // true after a successful Step returning SQLITE_ROW
@@ -22,7 +17,7 @@ type rows struct {
 }
 
 // Next advances to the next row. Returns false when exhausted or on error.
-func (r *rows) Next() bool {
+func (r *Rows) Next() bool {
 	if r.exhausted {
 		return false
 	}
@@ -45,7 +40,7 @@ func (r *rows) Next() bool {
 
 // Scan reads the current row's columns into dest pointers.
 // Supported dest types: *int, *int64, *float64, *string, *[]byte, *bool, *any.
-func (r *rows) Scan(dest ...any) error {
+func (r *Rows) Scan(dest ...any) error {
 	if r.lastErr != nil {
 		return r.lastErr
 	}
@@ -117,12 +112,12 @@ func (r *rows) Scan(dest ...any) error {
 }
 
 // Err returns the error, if any, that was encountered during iteration.
-func (r *rows) Err() error {
+func (r *Rows) Err() error {
 	return r.lastErr
 }
 
 // Columns returns the column names for the result set.
-func (r *rows) Columns() ([]string, error) {
+func (r *Rows) Columns() ([]string, error) {
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	names := make([]string, ncols)
@@ -134,7 +129,7 @@ func (r *rows) Columns() ([]string, error) {
 
 // ColumnDeclTypes returns the declared types for result-set columns. SQLite
 // returns an empty string for expressions and columns without a declared type.
-func (r *rows) ColumnDeclTypes() ([]string, error) {
+func (r *Rows) ColumnDeclTypes() ([]string, error) {
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	types := make([]string, ncols)
@@ -145,7 +140,7 @@ func (r *rows) ColumnDeclTypes() ([]string, error) {
 }
 
 // Close resets the statement (and finalizes it if rows owns it).
-func (r *rows) Close() error {
+func (r *Rows) Close() error {
 	if r.stmt == nil {
 		return nil
 	}
@@ -172,18 +167,18 @@ func columnText(stmtPtr unsafe.Pointer, col int32) string {
 	return string(unsafe.Slice(textPtr, nbytes))
 }
 
-// result implements portin.Result.
-type result struct {
+// Result describes the outcome of a SQLite exec operation.
+type Result struct {
 	lastID  int64
 	changes int64
 }
 
 // LastInsertId returns the last inserted row ID.
-func (r *result) LastInsertId() (int64, error) {
+func (r *Result) LastInsertId() (int64, error) {
 	return r.lastID, nil
 }
 
 // RowsAffected returns the number of rows affected by the statement.
-func (r *result) RowsAffected() (int64, error) {
+func (r *Result) RowsAffected() (int64, error) {
 	return r.changes, nil
 }

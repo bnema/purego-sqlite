@@ -1,19 +1,10 @@
-package core
+package sqlite
 
 import (
 	"testing"
 
-	portin "bnema.dev/purego-sqlite/internal/ports/in"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
-
-// Compile-time interface satisfaction checks.
-var (
-	_ portin.DB     = (*database)(nil)
-	_ portin.Stmt   = (*statement)(nil)
-	_ portin.Rows   = (*rows)(nil)
-	_ portin.Result = (*result)(nil)
 )
 
 func TestErrorString(t *testing.T) {
@@ -29,7 +20,7 @@ func TestErrorInterface(t *testing.T) {
 }
 
 func TestResultValues(t *testing.T) {
-	r := &result{lastID: 42, changes: 3}
+	r := &Result{lastID: 42, changes: 3}
 
 	lastID, err := r.LastInsertId()
 	require.NoError(t, err)
@@ -41,7 +32,7 @@ func TestResultValues(t *testing.T) {
 }
 
 func TestResultZero(t *testing.T) {
-	r := &result{}
+	r := &Result{}
 
 	lastID, err := r.LastInsertId()
 	require.NoError(t, err)

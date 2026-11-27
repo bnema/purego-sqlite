@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"bnema.dev/purego-sqlite/sqlite"
+	"bnema.dev/purego-sqlite/sqlite/sqliteiface"
 )
 
 type contextBenchmarkDB struct {
@@ -15,14 +15,14 @@ type contextBenchmarkDB struct {
 	interrupts       atomic.Int64
 }
 
-func (d *contextBenchmarkDB) Prepare(string) (sqlite.Stmt, error) {
+func (d *contextBenchmarkDB) Prepare(string) (sqliteiface.Stmt, error) {
 	d.prepares++
 	return &contextBenchmarkStmt{db: d}, nil
 }
-func (d *contextBenchmarkDB) Exec(string, ...any) (sqlite.Result, error) {
+func (d *contextBenchmarkDB) Exec(string, ...any) (sqliteiface.Result, error) {
 	return contextBenchmarkResult{}, nil
 }
-func (d *contextBenchmarkDB) Query(string, ...any) (sqlite.Rows, error) {
+func (d *contextBenchmarkDB) Query(string, ...any) (sqliteiface.Rows, error) {
 	return &contextBenchmarkRows{remaining: 1}, nil
 }
 func (d *contextBenchmarkDB) Interrupt()   { d.interrupts.Add(1) }
@@ -30,10 +30,10 @@ func (d *contextBenchmarkDB) Close() error { return nil }
 
 type contextBenchmarkStmt struct{ db *contextBenchmarkDB }
 
-func (s *contextBenchmarkStmt) Exec(...any) (sqlite.Result, error) {
+func (s *contextBenchmarkStmt) Exec(...any) (sqliteiface.Result, error) {
 	return contextBenchmarkResult{}, nil
 }
-func (s *contextBenchmarkStmt) Query(...any) (sqlite.Rows, error) {
+func (s *contextBenchmarkStmt) Query(...any) (sqliteiface.Rows, error) {
 	return &contextBenchmarkRows{remaining: 1}, nil
 }
 func (s *contextBenchmarkStmt) NumInput() int { return 0 }

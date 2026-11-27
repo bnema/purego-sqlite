@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"bnema.dev/purego-sqlite/sqlite"
 	"bnema.dev/purego-sqlite/sqlite/mocks"
+	"bnema.dev/purego-sqlite/sqlite/sqliteiface"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 )
@@ -253,15 +253,15 @@ func newControlledOperationDB() *controlledOperationDB {
 	}
 }
 
-func (d *controlledOperationDB) Prepare(string) (sqlite.Stmt, error) {
+func (d *controlledOperationDB) Prepare(string) (sqliteiface.Stmt, error) {
 	return nil, errors.New("unexpected Prepare")
 }
-func (d *controlledOperationDB) Query(string, ...any) (sqlite.Rows, error) {
+func (d *controlledOperationDB) Query(string, ...any) (sqliteiface.Rows, error) {
 	return nil, errors.New("unexpected Query")
 }
 func (d *controlledOperationDB) Close() error { return nil }
 func (d *controlledOperationDB) Interrupt()   { d.interrupts.Add(1) }
-func (d *controlledOperationDB) Exec(query string, _ ...any) (sqlite.Result, error) {
+func (d *controlledOperationDB) Exec(query string, _ ...any) (sqliteiface.Result, error) {
 	switch query {
 	case "owner":
 		close(d.ownerStarted)

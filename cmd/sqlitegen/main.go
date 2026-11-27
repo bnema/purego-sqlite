@@ -125,16 +125,6 @@ func run(header, outDir string) error {
 		return err
 	}
 
-	// -- internal/ports/in/ports_gen.go
-	if err := emitFile(outDir, "internal/ports/in/ports_gen.go", "port_in.tmpl", nil); err != nil {
-		return err
-	}
-
-	// -- sqlite/sqlite_gen.go
-	if err := emitFile(outDir, "sqlite/sqlite_gen.go", "public_api.tmpl", nil); err != nil {
-		return err
-	}
-
 	log.Println("done")
 	return nil
 }

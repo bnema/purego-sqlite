@@ -1,4 +1,4 @@
-package core
+package sqlite
 
 import "fmt"
 
@@ -26,10 +26,13 @@ const (
 
 // Error represents a SQLite error with a result code and message.
 type Error struct {
+	// Code is the SQLite result code.
 	Code int
-	Msg  string
+	// Msg is the SQLite error message.
+	Msg string
 }
 
+// Error formats the SQLite message and result code.
 func (e *Error) Error() string {
 	return fmt.Sprintf("sqlite3: %s (%d)", e.Msg, e.Code)
 }
@@ -44,8 +47,12 @@ func (e *Error) Is(target error) bool {
 
 // Common SQLite error sentinels for use with errors.Is.
 var (
-	ErrBusy     = &Error{Code: 5, Msg: "database is locked"}
-	ErrLocked   = &Error{Code: 6, Msg: "database table is locked"}
-	ErrNoMem    = &Error{Code: 7, Msg: "out of memory"}
+	// ErrBusy indicates that the database is locked.
+	ErrBusy = &Error{Code: 5, Msg: "database is locked"}
+	// ErrLocked indicates that a database table is locked.
+	ErrLocked = &Error{Code: 6, Msg: "database table is locked"}
+	// ErrNoMem indicates that SQLite ran out of memory.
+	ErrNoMem = &Error{Code: 7, Msg: "out of memory"}
+	// ErrReadonly indicates an attempt to write a read-only database.
 	ErrReadonly = &Error{Code: 8, Msg: "attempt to write a readonly database"}
 )

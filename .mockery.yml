@@ -1,7 +1,7 @@
 template: testify
 include-auto-generated: true
 packages:
-  bnema.dev/purego-sqlite/internal/ports/in:
+  bnema.dev/purego-sqlite/sqlite/sqliteiface:
     config:
       dir: "sqlite/mocks"
       filename: "mock_{{.InterfaceName | snakecase}}.go"

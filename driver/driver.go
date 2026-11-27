@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"bnema.dev/purego-sqlite/sqlite"
+	"bnema.dev/purego-sqlite/sqlite/sqliteiface"
 )
 
 // sqliteTimeFormats are the datetime formats SQLite's date/time functions produce.
@@ -40,12 +41,12 @@ func (d *Driver) Open(dsn string) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &conn{db: db}, nil
+	return &conn{db: sqliteiface.Wrap(db)}, nil
 }
 
 // conn implements database/sql/driver.Conn and its context-aware extensions.
 type conn struct {
-	db sqlite.DB
+	db sqliteiface.DB
 
 	// opMu serializes SQLite calls on this connection. In particular, a query
 	// retains it until its Rows are closed, so a late cancellation cannot
@@ -212,14 +213,14 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 }
 
 // tx implements database/sql/driver.Tx.
-type tx struct{ db sqlite.DB }
+type tx struct{ db sqliteiface.DB }
 
 func (t *tx) Commit() error   { _, err := t.db.Exec("COMMIT"); return err }
 func (t *tx) Rollback() error { _, err := t.db.Exec("ROLLBACK"); return err }
 
 // stmt implements database/sql/driver.Stmt and its context-aware extensions.
 type stmt struct {
-	s    sqlite.Stmt
+	s    sqliteiface.Stmt
 	conn *conn
 }
 
@@ -289,7 +290,7 @@ func (s *stmt) query(args []any, ctx context.Context, release func()) (driver.Ro
 
 // driverRows implements database/sql/driver.Rows.
 type driverRows struct {
-	rows      sqlite.Rows
+	rows      sqliteiface.Rows
 	declTypes []string
 	values    []any
 	ptrs      []any

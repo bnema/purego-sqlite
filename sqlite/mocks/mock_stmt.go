@@ -5,7 +5,7 @@
 package mocks
 
 import (
-	"bnema.dev/purego-sqlite/internal/ports/in"
+	"bnema.dev/purego-sqlite/sqlite/sqliteiface"
 	mock "github.com/stretchr/testify/mock"
 )
 
@@ -90,7 +90,7 @@ func (_c *MockStmt_Close_Call) RunAndReturn(run func() error) *MockStmt_Close_Ca
 }
 
 // Exec provides a mock function for the type MockStmt
-func (_mock *MockStmt) Exec(args ...any) (in.Result, error) {
+func (_mock *MockStmt) Exec(args ...any) (sqliteiface.Result, error) {
 	var tmpRet mock.Arguments
 	if len(args) > 0 {
 		tmpRet = _mock.Called(args)
@@ -103,16 +103,16 @@ func (_mock *MockStmt) Exec(args ...any) (in.Result, error) {
 		panic("no return value specified for Exec")
 	}
 
-	var r0 in.Result
+	var r0 sqliteiface.Result
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(...any) (in.Result, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(...any) (sqliteiface.Result, error)); ok {
 		return returnFunc(args...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(...any) in.Result); ok {
+	if returnFunc, ok := ret.Get(0).(func(...any) sqliteiface.Result); ok {
 		r0 = returnFunc(args...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(in.Result)
+			r0 = ret.Get(0).(sqliteiface.Result)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(...any) error); ok {
@@ -150,12 +150,12 @@ func (_c *MockStmt_Exec_Call) Run(run func(args ...any)) *MockStmt_Exec_Call {
 	return _c
 }
 
-func (_c *MockStmt_Exec_Call) Return(result in.Result, err error) *MockStmt_Exec_Call {
+func (_c *MockStmt_Exec_Call) Return(result sqliteiface.Result, err error) *MockStmt_Exec_Call {
 	_c.Call.Return(result, err)
 	return _c
 }
 
-func (_c *MockStmt_Exec_Call) RunAndReturn(run func(args ...any) (in.Result, error)) *MockStmt_Exec_Call {
+func (_c *MockStmt_Exec_Call) RunAndReturn(run func(args ...any) (sqliteiface.Result, error)) *MockStmt_Exec_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -205,7 +205,7 @@ func (_c *MockStmt_NumInput_Call) RunAndReturn(run func() int) *MockStmt_NumInpu
 }
 
 // Query provides a mock function for the type MockStmt
-func (_mock *MockStmt) Query(args ...any) (in.Rows, error) {
+func (_mock *MockStmt) Query(args ...any) (sqliteiface.Rows, error) {
 	var tmpRet mock.Arguments
 	if len(args) > 0 {
 		tmpRet = _mock.Called(args)
@@ -218,16 +218,16 @@ func (_mock *MockStmt) Query(args ...any) (in.Rows, error) {
 		panic("no return value specified for Query")
 	}
 
-	var r0 in.Rows
+	var r0 sqliteiface.Rows
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(...any) (in.Rows, error)); ok {
+	if returnFunc, ok := ret.Get(0).(func(...any) (sqliteiface.Rows, error)); ok {
 		return returnFunc(args...)
 	}
-	if returnFunc, ok := ret.Get(0).(func(...any) in.Rows); ok {
+	if returnFunc, ok := ret.Get(0).(func(...any) sqliteiface.Rows); ok {
 		r0 = returnFunc(args...)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(in.Rows)
+			r0 = ret.Get(0).(sqliteiface.Rows)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(...any) error); ok {
@@ -265,12 +265,12 @@ func (_c *MockStmt_Query_Call) Run(run func(args ...any)) *MockStmt_Query_Call {
 	return _c
 }
 
-func (_c *MockStmt_Query_Call) Return(rows in.Rows, err error) *MockStmt_Query_Call {
+func (_c *MockStmt_Query_Call) Return(rows sqliteiface.Rows, err error) *MockStmt_Query_Call {
 	_c.Call.Return(rows, err)
 	return _c
 }
 
-func (_c *MockStmt_Query_Call) RunAndReturn(run func(args ...any) (in.Rows, error)) *MockStmt_Query_Call {
+func (_c *MockStmt_Query_Call) RunAndReturn(run func(args ...any) (sqliteiface.Rows, error)) *MockStmt_Query_Call {
 	_c.Call.Return(run)
 	return _c
 }

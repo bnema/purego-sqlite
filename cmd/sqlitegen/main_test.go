@@ -39,16 +39,15 @@ func TestGeneratedFiles(t *testing.T) {
 	}
 
 	// Detect stale files if the generator stops emitting a previously generated file.
-	for _, dir := range []string{"internal/capi", "internal/ports/in", "sqlite"} {
-		entries, err := os.ReadDir(filepath.Join(root, dir))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, entry := range entries {
-			path := dir + "/" + entry.Name()
-			if !entry.IsDir() && strings.HasSuffix(path, "_gen.go") && !generated[path] {
-				t.Errorf("%s was not emitted by the generator", path)
-			}
+	const dir = "internal/capi"
+	entries, err := os.ReadDir(filepath.Join(root, dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		path := dir + "/" + entry.Name()
+		if !entry.IsDir() && strings.HasSuffix(path, "_gen.go") && !generated[path] {
+			t.Errorf("%s was not emitted by the generator", path)
 		}
 	}
 }
