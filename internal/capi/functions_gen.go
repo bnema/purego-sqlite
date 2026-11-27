@@ -51,7 +51,7 @@ var Sqlite3Randomness func(n int32, p unsafe.Pointer)
 var Sqlite3SetAuthorizer func(arg0 unsafe.Pointer, arg1 uintptr, pUserData unsafe.Pointer) int32
 var Sqlite3Trace func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3Profile func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) unsafe.Pointer
-var Sqlite3TraceV2 func(arg0 unsafe.Pointer, uMask uintptr, arg1 uintptr, pCtx unsafe.Pointer) int32
+var Sqlite3TraceV2 func(arg0 unsafe.Pointer, uMask uint32, arg1 uintptr, pCtx unsafe.Pointer) int32
 var Sqlite3ProgressHandler func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr, arg3 unsafe.Pointer)
 var Sqlite3Open func(filename string, ppDb unsafe.Pointer) int32
 var Sqlite3Open16 func(filename unsafe.Pointer, ppDb unsafe.Pointer) int32
@@ -193,9 +193,9 @@ var Sqlite3CollationNeeded func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 u
 var Sqlite3CollationNeeded16 func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 uintptr) int32
 var Sqlite3ActivateCerod func(zPassPhrase string)
 var Sqlite3Sleep func(arg0 int32) int32
-var Sqlite3Win32SetDirectory func(arg0 uintptr, zValue unsafe.Pointer) int32
-var Sqlite3Win32SetDirectory8 func(arg0 uintptr, zValue string) int32
-var Sqlite3Win32SetDirectory16 func(arg0 uintptr, zValue unsafe.Pointer) int32
+var Sqlite3Win32SetDirectory func(arg0 uint, zValue unsafe.Pointer) int32
+var Sqlite3Win32SetDirectory8 func(arg0 uint, zValue string) int32
+var Sqlite3Win32SetDirectory16 func(arg0 uint, zValue unsafe.Pointer) int32
 var Sqlite3GetAutocommit func(arg0 unsafe.Pointer) int32
 var Sqlite3DBHandle func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3DBName func(dB unsafe.Pointer, n int32) string
@@ -252,7 +252,7 @@ var Sqlite3ResultStr func(arg0 unsafe.Pointer, arg1 unsafe.Pointer, arg2 int32)
 var Sqlite3StrVappendf func(arg0 unsafe.Pointer, zFormat string, arg1 uintptr)
 var Sqlite3StrAppend func(arg0 unsafe.Pointer, zIn string, n int32)
 var Sqlite3StrAppendall func(arg0 unsafe.Pointer, zIn string)
-var Sqlite3StrAppendchar func(arg0 unsafe.Pointer, n int32, c uintptr)
+var Sqlite3StrAppendchar func(arg0 unsafe.Pointer, n int32, c int8)
 var Sqlite3StrReset func(arg0 unsafe.Pointer)
 var Sqlite3StrTruncate func(arg0 unsafe.Pointer, n int32)
 var Sqlite3StrErrcode func(arg0 unsafe.Pointer) int32
@@ -302,7 +302,7 @@ var Sqlite3SnapshotFree func(arg0 unsafe.Pointer)
 var Sqlite3SnapshotCmp func(p1 unsafe.Pointer, p2 unsafe.Pointer) int32
 var Sqlite3SnapshotRecover func(dB unsafe.Pointer, zDb string) int32
 var Sqlite3Serialize func(dB unsafe.Pointer, zSchema string, piSize *int64, mFlags uint32) *byte
-var Sqlite3Deserialize func(dB unsafe.Pointer, zSchema string, pData *byte, szDb int64, szBuf int64, mFlags uintptr) int32
+var Sqlite3Deserialize func(dB unsafe.Pointer, zSchema string, pData *byte, szDb int64, szBuf int64, mFlags uint32) int32
 var Sqlite3CarrayBindV2 func(pStmt unsafe.Pointer, i int32, aData unsafe.Pointer, nData int32, mFlags int32, arg0 uintptr, pDel unsafe.Pointer) int32
 var Sqlite3CarrayBind func(pStmt unsafe.Pointer, i int32, aData unsafe.Pointer, nData int32, mFlags int32, arg0 uintptr) int32
 var Sqlite3RtreeGeometryCallback func(dB unsafe.Pointer, zGeom string, arg0 uintptr, pContext unsafe.Pointer) int32

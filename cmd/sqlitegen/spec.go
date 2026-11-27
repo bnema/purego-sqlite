@@ -31,10 +31,11 @@ var parseConfig = cparse.Config{
 		"sqlite3_uint64":       "uint64",
 		"sqlite_uint64":        "uint64",
 		"double":               "float64",
-		"char":                 "uintptr",
-		"unsigned":             "uintptr",
+		"char":                 "int8", // plain char is signed on the target Linux ABI
+		"long":                 "int",
+		"unsigned":             "uint32",
 		"va_list":              "uintptr",
-		"unsigned long":        "uintptr",
+		"unsigned long":        "uint",    // LP64 Linux
 		"sqlite3_filename":     "uintptr", // preserve the opaque filename address
 		"size_t":               "uintptr",
 	},
