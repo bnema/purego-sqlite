@@ -128,6 +128,9 @@ var emitConfig = emit.Config{
 	},
 }
 
+// coverageReport is the classification report path relative to the output root.
+const coverageReport = "cmd/sqlitegen/coverage_gen.tsv"
+
 // targetDir holds the hand-written public API checked for name collisions.
 const targetDir = "sqlite"
 

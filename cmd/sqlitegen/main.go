@@ -51,9 +51,18 @@ func run(header, srcRoot, outDir string) error {
 	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
 		return err
 	}
-	if _, err := classifyHeader(hdr.Header, srcRoot, cfg.AllowMissingOverrides); err != nil {
+	bindings, err := classifyHeader(hdr.Header, srcRoot, cfg.AllowMissingOverrides)
+	if err != nil {
 		return err
 	}
+	report := filepath.Join(outDir, filepath.FromSlash(coverageReport))
+	if err := os.MkdirAll(filepath.Dir(report), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(report, []byte(classify.Report(bindings)), 0o644); err != nil {
+		return fmt.Errorf("write coverage report: %w", err)
+	}
+	log.Printf("wrote %s", coverageReport)
 	log.Println("done")
 	return nil
 }

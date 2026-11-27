@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"bnema.dev/purego-sqlite/internal/bindgen/classify"
 )
 
 func TestGeneratedFiles(t *testing.T) {
@@ -39,16 +41,51 @@ func TestGeneratedFiles(t *testing.T) {
 	}
 
 	// Detect stale files if the generator stops emitting a previously generated file.
-	const dir = "internal/capi"
-	entries, err := os.ReadDir(filepath.Join(root, dir))
+	for _, dir := range []string{"internal/capi", "cmd/sqlitegen"} {
+		entries, err := os.ReadDir(filepath.Join(root, dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			path := dir + "/" + entry.Name()
+			if !entry.IsDir() && (strings.HasSuffix(path, "_gen.go") || strings.HasSuffix(path, "_gen.tsv")) && !generated[path] {
+				t.Errorf("%s was not emitted by the generator", path)
+			}
+		}
+	}
+	if !generated[coverageReport] {
+		t.Errorf("%s was not emitted by the generator", coverageReport)
+	}
+}
+
+// maxUnclassified is the number of coverage rows whose reason starts with
+// "ambiguous-" or "unclaimed". It must only decrease: lower it whenever new
+// rules or annotations classify more functions.
+const maxUnclassified = 197
+
+func TestCoverageRatchet(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, entry := range entries {
-		path := dir + "/" + entry.Name()
-		if !entry.IsDir() && strings.HasSuffix(path, "_gen.go") && !generated[path] {
-			t.Errorf("%s was not emitted by the generator", path)
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "# safe=") || lines[1] != "c_name\tstatus\tgo_symbol\treason" {
+		t.Fatalf("malformed coverage report header: %q", lines[:min(2, len(lines))])
+	}
+	unclassified := 0
+	for _, line := range lines[2:] {
+		fields := strings.Split(line, "\t")
+		if len(fields) != 4 {
+			t.Fatalf("malformed coverage row %q", line)
 		}
+		if classify.Unclassified(fields[3]) {
+			unclassified++
+		}
+	}
+	if unclassified > maxUnclassified {
+		t.Errorf("%d unclassified functions, more than the ratchet of %d", unclassified, maxUnclassified)
+	} else if unclassified < maxUnclassified {
+		t.Logf("%d unclassified functions; lower maxUnclassified from %d", unclassified, maxUnclassified)
 	}
 }
 

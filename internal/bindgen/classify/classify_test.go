@@ -214,3 +214,24 @@ func TestClassifyDuplicateSymbol(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestReport(t *testing.T) {
+	bindings := []Binding{
+		{Func: cmodel.Function{CName: "foo_b"}, Status: Raw, Reason: "ambiguous-int-return"},
+		{Func: cmodel.Function{CName: "foo_a"}, Status: Safe, Receiver: &Handle{GoType: "DB"}, GoName: "A"},
+		{Func: cmodel.Function{CName: "foo_c"}, Status: Skipped, Reason: "hand-written"},
+	}
+	want := "# safe=1 raw=1 skipped=1 total=3\n" +
+		"c_name\tstatus\tgo_symbol\treason\n" +
+		"foo_a\tsafe\tDB.A\t\n" +
+		"foo_b\traw\t\tambiguous-int-return\n" +
+		"foo_c\tskipped\t\thand-written\n"
+	if got := Report(bindings); got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+	for reason, want := range map[string]bool{"ambiguous-ownership": true, "unclaimed-param:1:void*": true, "callback": false, "utf16": false} {
+		if Unclassified(reason) != want {
+			t.Errorf("Unclassified(%q) != %t", reason, want)
+		}
+	}
+}
