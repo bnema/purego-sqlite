@@ -41,7 +41,7 @@ OTHER_API int foo_other(void);
 		},
 		Defines: []cmodel.Define{{CName: "FOO_FLAG_ONE", Value: "(1 << 0)"}},
 	}
-	if !reflect.DeepEqual(h, want) {
+	if !reflect.DeepEqual(h.Header, want) {
 		t.Fatalf("parsed header:\n%+v\nwant:\n%+v", h, want)
 	}
 
@@ -55,7 +55,7 @@ OTHER_API int foo_other(void);
 
 func TestStripComments(t *testing.T) {
 	input := "/* block comment */ int x; // line comment\nint y;"
-	if got, want := stripComments(input), " int x; \nint y;"; got != want {
+	if got, want := stripComments(input), "  int x; \nint y;"; got != want {
 		t.Errorf("stripComments = %q, want %q", got, want)
 	}
 }
@@ -134,5 +134,55 @@ func TestTypedefs(t *testing.T) {
 				t.Fatalf("unexpected typedef signature: %+v", sig)
 			}
 		})
+	}
+}
+
+func TestRobustDeclarations(t *testing.T) {
+	h := Parse([]byte(`typedef int **foo_ptr;
+FOO_API void foo_set(
+
+ void (FOO_CDECL *cb)(void (*)(int)),
+ char * const p, const char *const *q, int **
+);
+FOO_API int other_foo_run(void);
+FOO_API void foo_bad(int a[4]);
+FOO_API void foo_unbalanced(int a;
+FOO_API int/**/foo_after(void);
+`), Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, CallConvMacros: []string{"FOO_CDECL"}})
+	if len(h.Functions) != 2 || h.Functions[0].CName != "foo_set" || h.Functions[1].CName != "foo_after" {
+		t.Fatalf("functions: %+v", h.Functions)
+	}
+	if len(h.Unsupported) != 2 || h.Unsupported[0].Line != 8 || h.Unsupported[1].Line != 9 {
+		t.Fatalf("diagnostics: %+v", h.Unsupported)
+	}
+	p := h.Functions[0].Params
+	if len(p) != 4 {
+		t.Fatalf("params: %+v", p)
+	}
+	if p[0].CName != "cb" || p[0].Type.Sig == nil {
+		t.Fatalf("callback: %+v", p[0])
+	}
+	nested := p[0].Type.Sig.Params[0]
+	if !nested.Unnamed || nested.Type.Sig == nil || nested.Type.Sig.Params[0].Type.Name != "int" {
+		t.Fatalf("nested callback: %+v", nested)
+	}
+	if p[1].CName != "p" || !p[1].Type.Const || p[2].CName != "q" || p[2].Type.Const || !p[2].Type.Elem.Const || !p[2].Type.Elem.Elem.Const || !p[3].Unnamed || p[3].Type.Elem.Elem.Name != "int" {
+		t.Fatalf("pointer declarators: %+v", p)
+	}
+	if len(h.Typedefs) != 1 || h.Typedefs[0].Name != "foo_ptr" || h.Typedefs[0].Type.Elem.Elem.Name != "int" {
+		t.Fatalf("typedefs: %+v", h.Typedefs)
+	}
+}
+
+func TestLogicalDefines(t *testing.T) {
+	h := Parse([]byte(`# define FOO_URL "https://example.org/\"/*literal*/" // comment
+#  define FOO_CHAR '/'
+#define FOO_MASK (1 | \
+    (2 << 3))
+#define FOO_CALL(x) (x)
+`), Config{DefineNamePattern: `FOO_\w+`})
+	want := []cmodel.Define{{CName: "FOO_URL", Value: `"https://example.org/\"/*literal*/"`}, {CName: "FOO_CHAR", Value: `'/'`}, {CName: "FOO_MASK", Value: "(1 |     (2 << 3))"}}
+	if !reflect.DeepEqual(h.Defines, want) {
+		t.Fatalf("defines: %#v, want %#v", h.Defines, want)
 	}
 }

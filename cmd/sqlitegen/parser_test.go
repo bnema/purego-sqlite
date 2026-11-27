@@ -181,6 +181,11 @@ func TestVendoredHeaderMetadata(t *testing.T) {
 	}
 	assert.Equal(t, 9, deprecated)
 	assert.Zero(t, experimental)
+	require.Equal(t, []cparse.Diagnostic{
+		{Line: 188, Text: "SQLITE_API SQLITE_EXTERN const char sqlite3_version[];", Reason: "exported variable (unsupported)"},
+		{Line: 6922, Text: "SQLITE_API SQLITE_EXTERN char *sqlite3_temp_directory;", Reason: "exported variable (unsupported)"},
+		{Line: 6959, Text: "SQLITE_API SQLITE_EXTERN char *sqlite3_data_directory;", Reason: "exported variable (unsupported)"},
+	}, h.Unsupported)
 
 	var aliases, callbacks []string
 	for _, td := range h.Typedefs {

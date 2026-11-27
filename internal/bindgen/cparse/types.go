@@ -2,15 +2,74 @@ package cparse
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 )
 
-var (
-	funcPtrRE = regexp.MustCompile(`^([\w\s*]+?)\(\s*\*\s*([A-Za-z_]\w*)?\s*\)\s*\((.*)\)$`)
-	aliasRE   = regexp.MustCompile(`^([\w\s*]+?)(?:\s+|\b\s*(\*)\s*)([A-Za-z_]\w*)$`)
-)
+var declaratorToken = regexp.MustCompile(`[A-Za-z_][A-Za-z_0-9]*|\*|\S`)
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9]*$`)
+
+// splitDeclarator recognizes a base type, pointer levels with qualifiers, and
+// an optional name. Keep legacy spacing in the type string for existing users.
+func (p parser) splitDeclarator(s string) (typ, name string, ok bool) {
+	s = strings.Join(strings.Fields(s), " ")
+	spans := declaratorToken.FindAllStringIndex(s, -1)
+	if len(spans) == 0 {
+		return "", "", false
+	}
+	tok := func(i int) string { return s[spans[i][0]:spans[i][1]] }
+	baseEnd := 0
+	for baseEnd < len(spans) && identifier.MatchString(tok(baseEnd)) {
+		baseEnd++
+	}
+	if baseEnd == 0 {
+		return "", "", false
+	}
+	validBase := func(base string) bool {
+		if _, ok := p.CTypes[normalizeType(base)]; ok {
+			return true
+		}
+		if p.ScalarTypedefs[normalizeType(base)] {
+			return true
+		}
+		t := parseType(base)
+		if t.Kind != cmodel.TypeNamed {
+			return true
+		}
+		words := strings.Fields(t.Name)
+		return len(words) == 1 || (len(words) == 2 && slices.Contains([]string{"struct", "union", "enum"}, words[0]))
+	}
+	if baseEnd == len(spans) {
+		if validBase(s) {
+			return s, "", true
+		}
+		last := baseEnd - 1
+		base := strings.TrimSpace(s[:spans[last][0]])
+		if validBase(base) {
+			return base, tok(last), true
+		}
+		return "", "", false
+	}
+	if !validBase(strings.TrimSpace(s[:spans[baseEnd][0]])) {
+		return "", "", false
+	}
+	i := baseEnd
+	for i < len(spans) && tok(i) == "*" {
+		i++
+		for i < len(spans) && (tok(i) == "const" || tok(i) == "restrict" || tok(i) == "volatile") {
+			i++
+		}
+	}
+	if i == len(spans) {
+		return s, "", true
+	}
+	if i == len(spans)-1 && identifier.MatchString(tok(i)) {
+		return normalizeType(s[:spans[i][0]]), tok(i), true
+	}
+	return "", "", false
+}
 
 func takeToken(s string) (word, rest string) {
 	i := strings.IndexAny(s, " \t\r\n")
@@ -57,7 +116,7 @@ func qualifiedType(kind cmodel.TypeKind, s string) cmodel.Type {
 	for _, word := range strings.Fields(s) {
 		if word == "const" {
 			t.Const = true
-		} else if kind != cmodel.TypePointer {
+		} else if kind != cmodel.TypePointer && word != "volatile" && word != "restrict" {
 			words = append(words, word)
 		}
 	}
@@ -65,33 +124,67 @@ func qualifiedType(kind cmodel.TypeKind, s string) cmodel.Type {
 	return t
 }
 
-func (p parser) parseFuncPtr(s string) (string, *cmodel.FuncSig, bool) {
-	m := funcPtrRE.FindStringSubmatch(s)
-	if m == nil {
-		return "", nil, false
+func (p parser) parseFuncPtr(s string) (string, cmodel.Type, bool) {
+	ret, _, found := strings.Cut(s, "(")
+	if !found {
+		return "", cmodel.Type{}, false
 	}
-	params, variadic := p.parseParams(m[3])
-	return m[2], &cmodel.FuncSig{ReturnType: parseType(m[1]), Params: params, IsVariadic: variadic}, true
+	retType, retName, ok := p.splitDeclarator(ret)
+	if !ok || retName != "" {
+		return "", cmodel.Type{}, false
+	}
+	decl, tail, ok := parenthesized(s[len(ret):])
+	if !ok {
+		return "", cmodel.Type{}, false
+	}
+	words := declaratorToken.FindAllString(decl, -1)
+	for len(words) > 0 && slices.Contains(p.CallConvMacros, words[0]) {
+		words = words[1:]
+	}
+	if len(words) == 0 || words[0] != "*" {
+		return "", cmodel.Type{}, false
+	}
+	words = words[1:]
+	typ := cmodel.Type{Kind: cmodel.TypeFuncPtr}
+	for len(words) > 0 && words[0] == "const" {
+		typ.Const = true
+		words = words[1:]
+	}
+	name := ""
+	if len(words) == 1 && identifier.MatchString(words[0]) {
+		name = words[0]
+	} else if len(words) != 0 {
+		return "", cmodel.Type{}, false
+	}
+	raw, tail, ok := parenthesized(strings.TrimSpace(tail))
+	if !ok || strings.TrimSpace(tail) != "" {
+		return "", cmodel.Type{}, false
+	}
+	params, variadic, err := p.parseParams(raw)
+	if err != nil {
+		return "", cmodel.Type{}, false
+	}
+	typ.Sig = &cmodel.FuncSig{ReturnType: parseType(retType), Params: params, IsVariadic: variadic}
+	return name, typ, true
 }
 
-func (p parser) parseTypedef(line string) (cmodel.Typedef, bool) {
-	keyword, decl := takeToken(line)
+func (p parser) parseTypedef(decl string) (cmodel.Typedef, bool) {
 	decl, ok := strings.CutSuffix(decl, ";")
-	if keyword != "typedef" || !ok {
+	if !ok {
 		return cmodel.Typedef{}, false
 	}
 	decl = strings.TrimSpace(decl)
-	if name, sig, ok := p.parseFuncPtr(decl); ok && name != "" {
-		return cmodel.Typedef{Name: name, Kind: cmodel.TypedefFuncPtr, Sig: sig}, true
+	if name, typ, ok := p.parseFuncPtr(decl); ok && name != "" {
+		return cmodel.Typedef{Name: name, Kind: cmodel.TypedefFuncPtr, Sig: typ.Sig}, true
 	}
-	m := aliasRE.FindStringSubmatch(decl)
-	if m == nil {
+	typ, name, ok := p.splitDeclarator(decl)
+	if !ok || name == "" {
 		return cmodel.Typedef{}, false
 	}
-	base, _ := takeToken(m[1])
+	base, _ := takeToken(typ)
 	switch base {
 	case "struct", "union", "enum":
-		return cmodel.Typedef{}, false // aggregate declarations are outside the simple alias subset
+		return cmodel.Typedef{}, false
 	}
-	return cmodel.Typedef{Name: m[3], Kind: cmodel.TypedefAlias, Type: parseType(m[1] + m[2])}, true
+	return cmodel.Typedef{Name: name, Kind: cmodel.TypedefAlias, Type: parseType(typ)}, true
 }

@@ -2,6 +2,7 @@
 package cparse
 
 import (
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 // Config describes the declarations and ABI of a library header.
 type Config struct {
 	APIMacro            string
+	CallConvMacros      []string            // optional macros before the star in callback declarators
 	Markers             map[string]string   // marker macro to "deprecated", "experimental", or empty to strip only
 	FunctionNamePattern string              // regexp for the full C name, without capture groups
 	DefineNamePattern   string              // regexp for the full macro name, without capture groups
@@ -24,11 +26,24 @@ type Config struct {
 
 type parser struct {
 	Config
-	funcRE, defineRE *regexp.Regexp
+	functionName, defineName *regexp.Regexp
+}
+
+// Diagnostic describes unsupported syntax at a physical header line.
+type Diagnostic struct {
+	Line   int
+	Text   string
+	Reason string
+}
+
+// Result contains the parsed IR and declarations the parser could not represent.
+type Result struct {
+	*cmodel.Header
+	Unsupported []Diagnostic
 }
 
 // ParseFile reads the file at path then calls Parse.
-func ParseFile(path string, cfg Config) (*cmodel.Header, error) {
+func ParseFile(path string, cfg Config) (*Result, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -36,150 +51,49 @@ func ParseFile(path string, cfg Config) (*cmodel.Header, error) {
 	return Parse(data, cfg), nil
 }
 
-// Parse extracts functions and defines from a C header. The configured name
-// patterns must be valid regular expressions with no capturing groups.
-func Parse(data []byte, cfg Config) *cmodel.Header {
-	p := parser{
-		Config: cfg,
-		funcRE: regexp.MustCompile(`^([\w\s\*]+?)\s*(\*?)\s*(` + cfg.FunctionNamePattern + `)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`),
-		// Match simple tokens, parenthesized expressions and strings, not
-		// function-like macros or backslash continuations.
-		defineRE: regexp.MustCompile(`^#define\s+(` + cfg.DefineNamePattern + `)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`),
+// Parse extracts declarations matching the configured name patterns from a C header.
+func Parse(data []byte, cfg Config) *Result {
+	p := parser{Config: cfg,
+		functionName: regexp.MustCompile(`^(?:` + cfg.FunctionNamePattern + `)$`),
+		defineName:   regexp.MustCompile(`^(?:` + cfg.DefineNamePattern + `)$`),
 	}
-	src := string(data)
-
-	src = stripComments(src)
-	lines := joinLines(src)
-
-	h := &cmodel.Header{}
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-
-		if td, ok := p.parseTypedef(line); ok {
-			h.Typedefs = append(h.Typedefs, td)
-			continue
-		}
-
-		// Try function
-		if f, ok := p.parseFunction(line); ok {
-			h.Functions = append(h.Functions, f)
-			continue
-		}
-
-		// Try define
-		if d, ok := p.parseDefine(line); ok {
-			h.Defines = append(h.Defines, d)
-		}
-	}
-
-	return h
-}
-
-// stripComments removes block /* */ and line // comments from src.
-func stripComments(src string) string {
-	// Remove block comments
-	var b strings.Builder
-	b.Grow(len(src))
-	i := 0
-	for i < len(src) {
-		if i+1 < len(src) && src[i] == '/' && src[i+1] == '*' {
-			// Find closing */
-			end := strings.Index(src[i+2:], "*/")
-			if end < 0 {
-				break
+	result := &Result{Header: &cmodel.Header{}}
+	for _, line := range joinLines(stripComments(string(data)), cfg.APIMacro) {
+		word, rest := takeToken(line.text)
+		if word == "typedef" {
+			if td, ok := p.parseTypedef(rest); ok {
+				result.Typedefs = append(result.Typedefs, td)
 			}
-			// Preserve newlines so line numbers stay roughly correct
-			for _, c := range src[i : i+2+end+2] {
-				if c == '\n' {
-					b.WriteByte('\n')
-				}
+			continue
+		}
+		if strings.HasPrefix(line.text, "#") {
+			if d, ok := p.parseDefine(line.text); ok {
+				result.Defines = append(result.Defines, d)
 			}
-			i = i + 2 + end + 2
 			continue
 		}
-		if i+1 < len(src) && src[i] == '/' && src[i+1] == '/' {
-			// Find end of line
-			end := strings.IndexByte(src[i:], '\n')
-			if end < 0 {
-				break
+		if cfg.APIMacro != "" && word != cfg.APIMacro {
+			continue
+		}
+		decl := line.text
+		if cfg.APIMacro != "" {
+			decl = rest
+		}
+		f, err := p.parseFunction(decl)
+		if err != nil {
+			if cfg.APIMacro != "" {
+				result.Unsupported = append(result.Unsupported, Diagnostic{line.line, line.text, err.Error()})
 			}
-			i = i + end // keep the newline
-			continue
-		}
-		b.WriteByte(src[i])
-		i++
-	}
-	return b.String()
-}
-
-// isCompleteLine reports whether a preprocessor or non-function line stands alone.
-func isCompleteLine(s string) bool {
-	// Preprocessor directives are always complete on their own line.
-	if strings.HasPrefix(s, "#") {
-		return true
-	}
-	return false
-}
-
-// joinLines collapses multi-line declarations into single lines.
-// Lines ending with ; { } are statement terminators.
-// Preprocessor lines (#define, #ifdef, etc.) always stand alone.
-// Other lines that don't end with ; { } are continuations of the next line.
-func joinLines(src string) []string {
-	rawLines := strings.Split(src, "\n")
-	var result []string
-	var current strings.Builder
-
-	flush := func() {
-		if current.Len() > 0 {
-			result = append(result, current.String())
-			current.Reset()
+		} else if f.CName != "" {
+			result.Functions = append(result.Functions, f)
 		}
 	}
-
-	for _, line := range rawLines {
-		trimmed := strings.TrimRight(line, " \t\r")
-		stripped := strings.TrimSpace(trimmed)
-
-		if stripped == "" {
-			flush()
-			continue
-		}
-
-		// Preprocessor directives always stand alone.
-		if isCompleteLine(stripped) {
-			flush()
-			result = append(result, stripped)
-			continue
-		}
-
-		if current.Len() > 0 {
-			current.WriteByte(' ')
-		}
-		current.WriteString(stripped)
-
-		last := stripped[len(stripped)-1]
-		if last == ';' || last == '{' || last == '}' {
-			flush()
-		}
-	}
-	flush()
 	return result
 }
 
 // parseFunction tries to parse an exported function declaration from a single line.
-func (p parser) parseFunction(line string) (cmodel.Function, bool) {
+func (p parser) parseFunction(line string) (cmodel.Function, error) {
 	var deprecated, experimental bool
-	if p.APIMacro != "" {
-		api, rest := takeToken(line)
-		if api != p.APIMacro {
-			return cmodel.Function{}, false
-		}
-		line = rest
-	}
 	for {
 		marker, rest := takeToken(line)
 		flag, ok := p.Markers[marker]
@@ -191,17 +105,28 @@ func (p parser) parseFunction(line string) (cmodel.Function, bool) {
 		line = rest
 	}
 
-	m := p.funcRE.FindStringSubmatch(line)
-	if m == nil {
-		return cmodel.Function{}, false
+	prefix, args, ok := strings.Cut(line, "(")
+	if !ok {
+		if strings.HasSuffix(line, ";") {
+			return cmodel.Function{}, fmt.Errorf("exported variable (unsupported)")
+		}
+		return cmodel.Function{}, fmt.Errorf("expected function declaration")
 	}
-
-	// m[1] = base return type, m[2] = optional *, m[3] = C name, m[4] = params
-	retC := strings.TrimSpace(m[1]) + m[2]
-	cname := strings.TrimSpace(m[3])
-	rawParams := strings.TrimSpace(m[4])
-
-	params, isVariadic := p.parseParams(rawParams)
+	retC, cname, ok := p.splitDeclarator(prefix)
+	if !ok || cname == "" {
+		return cmodel.Function{}, fmt.Errorf("unsupported return declarator")
+	}
+	if !p.functionName.MatchString(cname) {
+		return cmodel.Function{}, nil
+	}
+	rawParams, tail, ok := parenthesized("(" + args)
+	if !ok || strings.TrimSpace(tail) != ";" {
+		return cmodel.Function{}, fmt.Errorf("expected balanced parameter list followed by semicolon")
+	}
+	params, isVariadic, err := p.parseParams(rawParams)
+	if err != nil {
+		return cmodel.Function{}, err
+	}
 
 	return cmodel.Function{
 		CName:        cname,
@@ -213,51 +138,37 @@ func (p parser) parseFunction(line string) (cmodel.Function, bool) {
 		Experimental: experimental,
 		Params:       params,
 		IsVariadic:   isVariadic,
-	}, true
+	}, nil
 }
 
 // parseDefine tries to parse a #define constant.
 func (p parser) parseDefine(line string) (cmodel.Define, bool) {
-	if !strings.HasPrefix(line, "#define") {
+	directive, rest := takeToken(strings.TrimSpace(strings.TrimPrefix(line, "#")))
+	name, value := takeToken(rest)
+	if directive != "define" || !identifier.MatchString(name) || !p.defineName.MatchString(name) {
 		return cmodel.Define{}, false
 	}
-
-	m := p.defineRE.FindStringSubmatch(line)
-	if m == nil {
-		return cmodel.Define{}, false
-	}
-
-	return cmodel.Define{
-		CName: m[1],
-		Value: m[2],
-	}, true
+	return cmodel.Define{CName: name, Value: value}, true
 }
 
-// parseParams splits a raw parameter string into cmodel.Param slices.
-// It handles nested parens (callback function pointers) and detects variadic.
-func (p parser) parseParams(raw string) ([]cmodel.Param, bool) {
-	if strings.TrimSpace(raw) == "" || strings.TrimSpace(raw) == "void" {
-		return nil, false
+func (p parser) parseParams(raw string) ([]cmodel.Param, bool, error) {
+	if raw = strings.TrimSpace(raw); raw == "" || raw == "void" {
+		return nil, false, nil
 	}
-
 	parts := splitParams(raw)
-	isVariadic := false
 	var params []cmodel.Param
-
-	for _, part := range parts {
+	for i, part := range parts {
 		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
+		if part == "..." && i == len(parts)-1 {
+			return params, true, nil
 		}
-		if part == "..." {
-			isVariadic = true
-			continue
+		param, ok := p.parseSingleParam(part)
+		if !ok {
+			return nil, false, fmt.Errorf("unsupported parameter declarator %q", part)
 		}
-
-		params = append(params, p.parseSingleParam(part))
+		params = append(params, param)
 	}
-
-	return params, isVariadic
+	return params, false, nil
 }
 
 // splitParams splits a parameter list by commas, respecting nested parentheses.
@@ -283,83 +194,21 @@ func splitParams(s string) []string {
 }
 
 // parseSingleParam parses a single C parameter declaration into a cmodel.Param.
-func (p parser) parseSingleParam(param string) cmodel.Param {
-	param = strings.TrimSpace(param)
-
-	// Detect callback function pointer: type (*name)(args) or just (*)(...)
-	if name, sig, ok := p.parseFuncPtr(param); ok {
+func (p parser) parseSingleParam(param string) (cmodel.Param, bool) {
+	if name, typ, ok := p.parseFuncPtr(param); ok {
 		// Keep the legacy generated parameter name for inline callbacks.
-		return cmodel.Param{CName: name, CType: param, GoType: "unsafe.Pointer",
-			Type: cmodel.Type{Kind: cmodel.TypeFuncPtr, Sig: sig}, Unnamed: name == ""}
+		return cmodel.Param{CName: name, CType: param, GoType: "unsafe.Pointer", Type: typ, Unnamed: name == ""}, true
 	}
-
-	// Normalize: collapse multiple spaces
-	param = strings.Join(strings.Fields(param), " ")
-
-	// Split into type and name
-	// The name is the last word (if it's an identifier), otherwise anonymous
-	ctype, cname := p.splitTypeAndName(param)
-
-	goType := p.mapType(ctype)
-
-	goN := ""
+	ctype, cname, ok := p.splitDeclarator(param)
+	if !ok {
+		return cmodel.Param{}, false
+	}
+	goName := ""
 	if cname != "" {
-		goN = p.goName(cname)
+		goName = p.goName(cname)
 	}
-
-	return cmodel.Param{
-		CName:   cname,
-		GoName:  goN,
-		CType:   ctype,
-		GoType:  goType,
-		Type:    parseType(ctype),
-		Unnamed: cname == "",
-	}
-}
-
-// splitTypeAndName splits a C declaration like "const char *filename" into
-// type "const char*" and name "filename". Returns empty name for anonymous params.
-//
-// Examples:
-//
-//	"const char *filename"  -> type="const char*", name="filename"
-//	"foo_t*"              -> type="foo_t*",    name=""
-//	"foo_t **ppDb"        -> type="foo_t**",   name="ppDb"
-//	"int flags"             -> type="int",          name="flags"
-//	"void *"                -> type="void*",        name=""
-func (p parser) splitTypeAndName(s string) (ctype, name string) {
-	s = strings.TrimSpace(s)
-
-	words := strings.Fields(s)
-	// A single token must be the type, including opaque typedefs. A
-	// complete known type can also contain several tokens (unsigned int).
-	_, knownType := p.CTypes[normalizeType(s)]
-	if len(words) <= 1 || knownType || parseType(s).Kind == cmodel.TypeScalar || p.ScalarTypedefs[normalizeType(s)] {
-		return s, ""
-	}
-
-	last := words[len(words)-1]
-
-	// Strip leading stars from the last word to find the identifier part.
-	namePart := strings.TrimLeft(last, "*")
-
-	if namePart != "" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
-		// Check that namePart does NOT itself end with '*' (e.g. "foo_t*" where
-		// the star trails the type-name token). If it does, treat as anonymous.
-		if !strings.Contains(namePart, "*") {
-			// Leading stars were on the name token (pointer-to-name syntax)
-			starsOnName := len(last) - len(namePart)
-			typeWords := words[:len(words)-1]
-			typePart := strings.Join(typeWords, " ")
-			if starsOnName > 0 {
-				typePart += strings.Repeat("*", starsOnName)
-			}
-			return typePart, namePart
-		}
-	}
-
-	// Anonymous param (e.g. "foo_t*", "void *", "int"): the whole thing is the type.
-	return s, ""
+	return cmodel.Param{CName: cname, GoName: goName, CType: ctype,
+		GoType: p.mapType(ctype), Type: parseType(ctype), Unnamed: cname == ""}, true
 }
 
 func normalizeType(ctype string) string {

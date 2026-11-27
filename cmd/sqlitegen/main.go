@@ -35,8 +35,11 @@ func run(header, outDir string) error {
 	}
 	hdr := cparse.Parse(data, parseConfig)
 	log.Printf("parsed %d functions, %d defines", len(hdr.Functions), len(hdr.Defines))
+	for _, d := range hdr.Unsupported {
+		log.Printf("header:%d: %s: %s", d.Line, d.Reason, d.Text)
+	}
 
-	if err := emit.Generate(outDir, hdr, emitConfig, log.Printf); err != nil {
+	if err := emit.Generate(outDir, hdr.Header, emitConfig, log.Printf); err != nil {
 		return err
 	}
 	log.Println("done")

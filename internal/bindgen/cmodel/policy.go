@@ -25,6 +25,7 @@ type DefineConfig struct {
 	NameGroups        map[string]string // full-name exceptions
 	SingleTokenGroups map[string]string // exceptions after removing Prefix
 	SkipValue         func(string) bool
+	SkipDefines       []string // exact build/configuration macro names to omit
 }
 
 // Category groups by the first token after Prefix unless overridden.

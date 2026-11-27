@@ -79,7 +79,7 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	}
 	logf("regular: %d, variadic: %d", len(regular), len(variadic))
 
-	enumGroups := groupDefines(hdr.Defines, cfg.Defines)
+	enumGroups := groupDefines(hdr.Defines, cfg.Defines, logf)
 	logf("enum groups: %d", len(enumGroups))
 
 	data := templateData{Config: cfg, Functions: regular, VariadicFunctions: variadic, Groups: enumGroups}
@@ -98,15 +98,12 @@ type enumGroup struct {
 }
 
 // groupDefines groups #define constants by their prefix category.
-func groupDefines(defines []cmodel.Define, cfg cmodel.DefineConfig) []enumGroup {
+func groupDefines(defines []cmodel.Define, cfg cmodel.DefineConfig, logf func(string, ...any)) []enumGroup {
 	// Build a map of prefix -> defines.
 	// The spec controls grouping and filtering.
 	groupMap := make(map[string][]cmodel.Define)
 
-	for _, d := range defines {
-		if d.Value == "" || (cfg.SkipValue != nil && cfg.SkipValue(d.Value)) {
-			continue
-		}
+	for _, d := range lowerDefines(defines, cfg, logf) {
 		cat := cfg.Category(d.CName)
 		groupMap[cat] = append(groupMap[cat], d)
 	}

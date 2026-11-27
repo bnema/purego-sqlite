@@ -2,7 +2,6 @@ package main
 
 import (
 	_ "embed"
-	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
@@ -11,6 +10,7 @@ import (
 
 var parseConfig = cparse.Config{
 	APIMacro:            "SQLITE_API",
+	CallConvMacros:      []string{"SQLITE_CALLBACK", "SQLITE_CDECL", "SQLITE_APICALL", "SQLITE_STDCALL"},
 	Markers:             map[string]string{"SQLITE_DEPRECATED": "deprecated", "SQLITE_EXPERIMENTAL": "experimental"},
 	FunctionNamePattern: `sqlite3\w*`,
 	DefineNamePattern:   `SQLITE_\w+|SQLITE3_TEXT`,
@@ -33,6 +33,8 @@ var parseConfig = cparse.Config{
 		"double":               "float64",
 		"size_t":               "uintptr",
 	},
+	// Alternate scalar spellings in conditional typedef declarations.
+	ScalarTypedefs: map[string]bool{"unsigned SQLITE_INT64_TYPE": true, "unsigned __int64": true},
 	Initialisms: map[string]bool{
 		"ID": true, "URL": true, "SQL": true, "DB": true, "VFS": true,
 		"WAL": true, "API": true, "V2": true, "V3": true,
@@ -62,10 +64,8 @@ var defineConfig = cmodel.DefineConfig{
 		"FORMAT": "Result", "RANGE": "Result", "NOTADB": "Result", "NOTICE": "Result",
 		"WARNING": "Result", "ROW": "Result", "DONE": "Result",
 	},
-	SkipValue: func(val string) bool {
-		// Skip C casts such as ((sqlite3_destructor_type)0).
-		return strings.Contains(val, "sqlite3_") && strings.Contains(val, ")")
-	},
+	// Build configuration and calling convention macros are not API constants.
+	SkipDefines: []string{"SQLITE_THREADSAFE", "SQLITE_WASI", "SQLITE_STDCALL"},
 }
 
 //go:embed sqlite3.h

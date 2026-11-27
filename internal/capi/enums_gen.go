@@ -806,6 +806,7 @@ const (
 
 // Text constants.
 const (
+	SQLITE_TEXT  = 3
 	SQLITE3_TEXT = 3
 )
 
