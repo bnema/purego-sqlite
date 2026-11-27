@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
+	"bnema.dev/purego"
 	"bnema.dev/purego-sqlite/internal/capi"
 	"bnema.dev/purego-sqlite/internal/loader"
 	"github.com/stretchr/testify/require"
@@ -21,16 +22,20 @@ func TestNativeBindingABI(t *testing.T) {
 	var db, stmt unsafe.Pointer
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Open(":memory:", unsafe.Pointer(&db)))
 	t.Cleanup(func() { require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Close(db)) })
+	callback := purego.NewCallback(func(unsafe.Pointer, int32) int32 { return 0 })
+	require.NotZero(t, callback)
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, callback, nil))
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, 0, nil))
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Exec(db, "CREATE TABLE abi_probe (v)", 0, nil, nil))
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3PrepareV2(db, "SELECT ?1, ?2", -1, unsafe.Pointer(&stmt), nil))
 	t.Cleanup(func() { require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Finalize(stmt)) })
 	const transient = ^uintptr(0)
 	text := []byte{'a', 'b', 'i', 0}
 	blob := []byte{1, 2, 3}
-	// Share a NUL-terminated Go buffer with the call, rather than using a
-	// string conversion that would copy it before SQLite sees it.
+	// Include the trailing NUL in the Go string so purego can pass through
+	// the backing buffer without copying. Exclude it from SQLite's nByte.
 	bindText := func() int32 {
-		return capi.Sqlite3BindText(stmt, 1, unsafe.String(&text[0], len(text)-1), int32(len(text)-1), transient)
+		return capi.Sqlite3BindText(stmt, 1, unsafe.String(&text[0], len(text)), int32(len(text)-1), transient)
 	}
 	require.EqualValues(t, capi.SQLITE_OK, bindText())
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BindBlob(stmt, 2, unsafe.Pointer(&blob[0]), int32(len(blob)), transient))
