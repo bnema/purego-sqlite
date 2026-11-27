@@ -39,10 +39,3 @@ type Typedef struct {
 	CName  string // e.g. "sqlite3"
 	GoName string // e.g. "Sqlite3"
 }
-
-// Group holds parsed functions assigned to a specific outbound port group.
-type Group struct {
-	Name      string     // Go interface name: "Lifecycle", "Column"
-	File      string     // output filename stem: "lifecycle", "column"
-	Functions []Function // functions belonging to this group
-}

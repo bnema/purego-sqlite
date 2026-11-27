@@ -7,9 +7,3 @@ packages:
       filename: "mock_{{.InterfaceName | snakecase}}.go"
       pkgname: "mocks"
       all: true
-  bnema.dev/purego-sqlite/internal/ports/out:
-    config:
-      dir: "internal/ports/out/mocks"
-      filename: "mock_{{.InterfaceName | snakecase}}.go"
-      pkgname: "mocks"
-      all: true

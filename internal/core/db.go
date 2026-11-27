@@ -4,22 +4,21 @@ import (
 	"math"
 	"unsafe"
 
+	"bnema.dev/purego-sqlite/internal/capi"
 	portin "bnema.dev/purego-sqlite/internal/ports/in"
-	portout "bnema.dev/purego-sqlite/internal/ports/out"
 )
 
 // Compile-time interface check.
 var _ portin.DB = (*database)(nil)
 
-// database implements portin.DB using the outbound CAPI.
+// database implements portin.DB using the SQLite C bindings.
 type database struct {
-	capi portout.CAPI
-	ptr  unsafe.Pointer // sqlite3* handle
+	ptr unsafe.Pointer // sqlite3* handle
 }
 
 // OpenDB opens a SQLite database at the given DSN (file path or ":memory:").
-func OpenDB(capi portout.CAPI, dsn string) (*database, error) {
-	db := &database{capi: capi}
+func OpenDB(dsn string) (*database, error) {
+	db := &database{}
 	// Use sqlite3_open rather than sqlite3_open_v2 because purego maps Go
 	// string "" to a non-NULL char* "\0", but sqlite3_open_v2 requires a
 	// real NULL pointer for the zVfs parameter to select the default VFS.
@@ -45,7 +44,7 @@ func (db *database) Prepare(sql string) (portin.Stmt, error) {
 		return nil, &Error{Code: 18, Msg: "SQL string too long"} // SQLITE_TOOBIG = 18
 	}
 	var stmtPtr unsafe.Pointer
-	rc := db.capi.Sqlite3PrepareV2(
+	rc := capi.Sqlite3PrepareV2(
 		db.ptr,
 		sql,
 		int32(len(sql)),
@@ -55,7 +54,7 @@ func (db *database) Prepare(sql string) (portin.Stmt, error) {
 	if rc != sqliteOK {
 		return nil, db.lastError(rc)
 	}
-	nParams := db.capi.Sqlite3BindParameterCount(stmtPtr)
+	nParams := capi.Sqlite3BindParameterCount(stmtPtr)
 	return &statement{
 		db:       db,
 		ptr:      stmtPtr,
@@ -67,12 +66,12 @@ func (db *database) Prepare(sql string) (portin.Stmt, error) {
 func (db *database) Exec(sql string, args ...any) (portin.Result, error) {
 	if len(args) == 0 {
 		// Fast path: use sqlite3_exec for argument-free statements.
-		rc := db.capi.Sqlite3Exec(db.ptr, sql, nil, nil, nil)
+		rc := capi.Sqlite3Exec(db.ptr, sql, nil, nil, nil)
 		if rc != sqliteOK {
 			return nil, db.lastError(rc)
 		}
-		lastID := db.capi.Sqlite3LastInsertRowid(db.ptr)
-		changes := db.capi.Sqlite3Changes(db.ptr)
+		lastID := capi.Sqlite3LastInsertRowid(db.ptr)
+		changes := capi.Sqlite3Changes(db.ptr)
 		return &result{lastID: lastID, changes: int64(changes)}, nil
 	}
 
@@ -106,7 +105,7 @@ func (db *database) Query(sql string, args ...any) (portin.Rows, error) {
 // permits this call from a different goroutine than the interrupted operation.
 func (db *database) Interrupt() {
 	if db.ptr != nil {
-		db.capi.Sqlite3Interrupt(db.ptr)
+		capi.Sqlite3Interrupt(db.ptr)
 	}
 }
 
@@ -115,7 +114,7 @@ func (db *database) Close() error {
 	if db.ptr == nil {
 		return nil
 	}
-	rc := db.capi.Sqlite3CloseV2(db.ptr)
+	rc := capi.Sqlite3CloseV2(db.ptr)
 	if rc != sqliteOK {
 		return db.lastError(rc)
 	}
@@ -125,6 +124,6 @@ func (db *database) Close() error {
 
 // lastError creates an Error from the last SQLite error on this connection.
 func (db *database) lastError(rc int32) error {
-	msg := db.capi.Sqlite3Errmsg(db.ptr)
+	msg := capi.Sqlite3Errmsg(db.ptr)
 	return &Error{Code: int(rc), Msg: msg}
 }

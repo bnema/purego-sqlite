@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"unsafe"
 
+	"bnema.dev/purego-sqlite/internal/capi"
 	portin "bnema.dev/purego-sqlite/internal/ports/in"
 )
 
@@ -25,7 +26,7 @@ func (r *rows) Next() bool {
 	if r.exhausted {
 		return false
 	}
-	rc := r.stmt.db.capi.Sqlite3Step(r.stmt.ptr)
+	rc := capi.Sqlite3Step(r.stmt.ptr)
 	switch rc {
 	case sqliteRow:
 		r.hasRow = true
@@ -52,7 +53,6 @@ func (r *rows) Scan(dest ...any) error {
 		return fmt.Errorf("sqlite3: Scan called without a valid row")
 	}
 
-	capi := r.stmt.db.capi
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	if len(dest) > ncols {
@@ -71,7 +71,7 @@ func (r *rows) Scan(dest ...any) error {
 		case *float64:
 			*dp = capi.Sqlite3ColumnDouble(stmtPtr, col)
 		case *string:
-			*dp = columnText(capi, stmtPtr, col)
+			*dp = columnText(stmtPtr, col)
 		case *[]byte:
 			if colType == sqliteNull {
 				*dp = nil
@@ -95,7 +95,7 @@ func (r *rows) Scan(dest ...any) error {
 			case sqliteFloat:
 				*dp = capi.Sqlite3ColumnDouble(stmtPtr, col)
 			case sqliteText:
-				*dp = columnText(capi, stmtPtr, col)
+				*dp = columnText(stmtPtr, col)
 			case sqliteBlob:
 				blobPtr := capi.Sqlite3ColumnBlob(stmtPtr, col)
 				nbytes := capi.Sqlite3ColumnBytes(stmtPtr, col)
@@ -123,7 +123,6 @@ func (r *rows) Err() error {
 
 // Columns returns the column names for the result set.
 func (r *rows) Columns() ([]string, error) {
-	capi := r.stmt.db.capi
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	names := make([]string, ncols)
@@ -136,7 +135,6 @@ func (r *rows) Columns() ([]string, error) {
 // ColumnDeclTypes returns the declared types for result-set columns. SQLite
 // returns an empty string for expressions and columns without a declared type.
 func (r *rows) ColumnDeclTypes() ([]string, error) {
-	capi := r.stmt.db.capi
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	types := make([]string, ncols)
@@ -156,16 +154,13 @@ func (r *rows) Close() error {
 		r.stmt = nil
 		return err
 	}
-	r.stmt.db.capi.Sqlite3Reset(r.stmt.ptr)
+	capi.Sqlite3Reset(r.stmt.ptr)
 	r.stmt = nil
 	return nil
 }
 
 // columnText extracts a string from Sqlite3ColumnText (*byte) return.
-func columnText(capi interface {
-	Sqlite3ColumnText(unsafe.Pointer, int32) *byte
-	Sqlite3ColumnBytes(unsafe.Pointer, int32) int32
-}, stmtPtr unsafe.Pointer, col int32) string {
+func columnText(stmtPtr unsafe.Pointer, col int32) string {
 	textPtr := capi.Sqlite3ColumnText(stmtPtr, col)
 	if textPtr == nil {
 		return ""

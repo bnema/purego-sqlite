@@ -38,8 +38,8 @@ func TestGeneratedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Detect stale files if the generator stops emitting a previously generated port.
-	for _, dir := range []string{"internal/capi", "internal/ports/in", "internal/ports/out", "sqlite"} {
+	// Detect stale files if the generator stops emitting a previously generated file.
+	for _, dir := range []string{"internal/capi", "internal/ports/in", "sqlite"} {
 		entries, err := os.ReadDir(filepath.Join(root, dir))
 		if err != nil {
 			t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"math"
 	"unsafe"
 
+	"bnema.dev/purego-sqlite/internal/capi"
 	portin "bnema.dev/purego-sqlite/internal/ports/in"
 )
 
@@ -36,13 +37,13 @@ func (s *statement) Exec(args ...any) (portin.Result, error) {
 	if err := s.bind(args); err != nil {
 		return nil, err
 	}
-	rc := s.db.capi.Sqlite3Step(s.ptr)
+	rc := capi.Sqlite3Step(s.ptr)
 	if rc != sqliteDone && rc != sqliteRow {
 		return nil, s.db.lastError(rc)
 	}
-	lastID := s.db.capi.Sqlite3LastInsertRowid(s.db.ptr)
-	changes := s.db.capi.Sqlite3Changes(s.db.ptr)
-	s.db.capi.Sqlite3Reset(s.ptr)
+	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)
+	changes := capi.Sqlite3Changes(s.db.ptr)
+	capi.Sqlite3Reset(s.ptr)
 	return &result{lastID: lastID, changes: int64(changes)}, nil
 }
 
@@ -68,7 +69,7 @@ func (s *statement) Close() error {
 	if s.ptr == nil {
 		return nil
 	}
-	rc := s.db.capi.Sqlite3Finalize(s.ptr)
+	rc := capi.Sqlite3Finalize(s.ptr)
 	s.ptr = nil
 	if rc != sqliteOK {
 		return s.db.lastError(rc)
@@ -81,41 +82,41 @@ func (s *statement) bind(args []any) error {
 	if len(args) == 0 {
 		return nil
 	}
-	s.db.capi.Sqlite3Reset(s.ptr)
-	s.db.capi.Sqlite3ClearBindings(s.ptr)
+	capi.Sqlite3Reset(s.ptr)
+	capi.Sqlite3ClearBindings(s.ptr)
 
 	for i, arg := range args {
 		idx := uintptr(i + 1) // SQLite bind indices are 1-based
 		var rc int32
 		switch v := arg.(type) {
 		case nil:
-			rc = s.db.capi.Sqlite3BindNull(s.ptr, idx)
+			rc = capi.Sqlite3BindNull(s.ptr, idx)
 		case int:
-			rc = s.db.capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
 		case int32:
-			rc = s.db.capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(int64(v)))
 		case int64:
-			rc = s.db.capi.Sqlite3BindInt64(s.ptr, idx, uintptr(v))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(v))
 		case float64:
-			rc = s.db.capi.Sqlite3BindDouble(s.ptr, idx, v)
+			rc = capi.Sqlite3BindDouble(s.ptr, idx, v)
 		case float32:
-			rc = s.db.capi.Sqlite3BindDouble(s.ptr, idx, float64(v))
+			rc = capi.Sqlite3BindDouble(s.ptr, idx, float64(v))
 		case bool:
 			var n int64
 			if v {
 				n = 1
 			}
-			rc = s.db.capi.Sqlite3BindInt64(s.ptr, idx, uintptr(n))
+			rc = capi.Sqlite3BindInt64(s.ptr, idx, uintptr(n))
 		case string:
-			rc = s.db.capi.Sqlite3BindText(s.ptr, idx, v, uintptr(len(v)), sqliteTransient())
+			rc = capi.Sqlite3BindText(s.ptr, idx, v, uintptr(len(v)), sqliteTransient())
 		case []byte:
 			if len(v) == 0 {
-				rc = s.db.capi.Sqlite3BindZeroblob(s.ptr, idx, 0)
+				rc = capi.Sqlite3BindZeroblob(s.ptr, idx, 0)
 			} else {
 				if len(v) > math.MaxInt32 {
 					return fmt.Errorf("blob too large (%d bytes)", len(v))
 				}
-				rc = s.db.capi.Sqlite3BindBlob(s.ptr, idx, unsafe.Pointer(&v[0]), int32(len(v)), sqliteTransient())
+				rc = capi.Sqlite3BindBlob(s.ptr, idx, unsafe.Pointer(&v[0]), int32(len(v)), sqliteTransient())
 			}
 		default:
 			return fmt.Errorf("sqlite3: unsupported bind type %T at index %d", arg, i)

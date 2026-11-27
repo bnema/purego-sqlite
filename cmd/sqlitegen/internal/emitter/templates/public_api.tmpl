@@ -9,7 +9,6 @@ import (
 	"bnema.dev/purego-sqlite/internal/core"
 	"bnema.dev/purego-sqlite/internal/loader"
 	portin "bnema.dev/purego-sqlite/internal/ports/in"
-	portout "bnema.dev/purego-sqlite/internal/ports/out"
 )
 
 // DB is the public database interface.
@@ -24,9 +23,8 @@ type Rows = portin.Rows
 // Result is the public exec result interface.
 type Result = portin.Result
 
-// bridge is the singleton CAPI implementation, initialized by first Open call.
+// The first Open call loads SQLite and registers its symbols.
 var (
-	bridge   portout.CAPI
 	initOnce sync.Once
 	initErr  error
 )
@@ -40,11 +38,10 @@ func Open(dsn string) (DB, error) {
 			return
 		}
 		capi.Register(handle)
-		bridge = capi.NewBridge()
 	})
 	if initErr != nil {
 		return nil, initErr
 	}
-	return core.OpenDB(bridge, dsn)
+	return core.OpenDB(dsn)
 }
 {{end}}
