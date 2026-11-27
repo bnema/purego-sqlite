@@ -1,15 +1,15 @@
-package model
+package cmodel
 
-// Header represents the parsed content of sqlite3.h.
+// Header represents the parsed content of a C header.
 type Header struct {
 	Functions []Function
 	Defines   []Define
 }
 
-// Function represents a parsed SQLITE_API function declaration.
+// Function represents a parsed C function declaration.
 type Function struct {
-	CName        string // e.g. "sqlite3_open_v2"
-	GoName       string // e.g. "Sqlite3OpenV2"
+	CName        string // e.g. "foo_open_v2"
+	GoName       string // e.g. "FooOpenV2"
 	ReturnCType  string // e.g. "int"
 	ReturnGoType string // e.g. "int32"
 	Params       []Param
@@ -26,6 +26,6 @@ type Param struct {
 
 // Define represents a #define constant.
 type Define struct {
-	CName string // e.g. "SQLITE_OK"
+	CName string // e.g. "FOO_OK"
 	Value string // e.g. "0"
 }

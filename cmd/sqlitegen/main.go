@@ -13,9 +13,8 @@ import (
 	"unicode"
 
 	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/emitter"
-	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
-	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/overrides"
-	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/parser"
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
+	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
 )
 
 //go:embed sqlite3.h
@@ -43,7 +42,7 @@ func run(header, outDir string) error {
 			return fmt.Errorf("read header %s: %w", header, err)
 		}
 	}
-	hdr := parser.Parse(data)
+	hdr := cparse.Parse(data, parseConfig)
 	log.Printf("parsed %d functions, %d defines", len(hdr.Functions), len(hdr.Defines))
 
 	// Sanitize parameter names (assign synthetic names to anonymous params,
@@ -57,18 +56,21 @@ func run(header, outDir string) error {
 		Args  []struct{} // len == Arity
 	}
 	type variadicFuncData struct {
-		model.Function
+		cmodel.Function
 		Arities []variadicAritySlot
 	}
 	// Separate regular functions from variadic functions with supported arities.
-	var regular []model.Function
+	var regular []cmodel.Function
 	var variadic []variadicFuncData
 	for _, fn := range hdr.Functions {
+		ovr := cmodel.LookupOverride(functionOverrides, fn.CName)
+		if ovr != nil && ovr.Skip {
+			continue
+		}
 		if !fn.IsVariadic {
 			regular = append(regular, fn)
 			continue
 		}
-		ovr := overrides.LookupOverride(fn.CName)
 		if ovr == nil || len(ovr.Arities) == 0 {
 			log.Printf("skipping variadic %s: no arity override", fn.CName)
 			continue
@@ -88,7 +90,7 @@ func run(header, outDir string) error {
 
 	// -- internal/capi/functions_gen.go
 	if err := emitFile(outDir, "internal/capi/functions_gen.go", "functions.tmpl", struct {
-		Functions []model.Function
+		Functions []cmodel.Function
 	}{Functions: regular}); err != nil {
 		return err
 	}
@@ -109,7 +111,7 @@ func run(header, outDir string) error {
 
 	// -- internal/capi/register_gen.go
 	if err := emitFile(outDir, "internal/capi/register_gen.go", "register.tmpl", struct {
-		Functions         []model.Function
+		Functions         []cmodel.Function
 		VariadicFunctions []variadicFuncData
 	}{Functions: regular, VariadicFunctions: variadic}); err != nil {
 		return err
@@ -122,34 +124,20 @@ func run(header, outDir string) error {
 // enumGroup holds a named group of #define constants.
 type enumGroup struct {
 	Name    string
-	Defines []model.Define
-}
-
-// isValidGoConstValue checks if a #define value can be used as a Go constant.
-func isValidGoConstValue(val string) bool {
-	// Skip C casts like ((sqlite3_destructor_type)0)
-	if strings.Contains(val, "sqlite3_") && strings.Contains(val, ")") {
-		return false
-	}
-	// Skip empty values
-	if val == "" {
-		return false
-	}
-	return true
+	Defines []cmodel.Define
 }
 
 // groupDefines groups #define constants by their prefix category.
-func groupDefines(defines []model.Define) []enumGroup {
+func groupDefines(defines []cmodel.Define) []enumGroup {
 	// Build a map of prefix -> defines.
-	// The category is derived from the define name by stripping the last
-	// component. E.g. SQLITE_OK -> "Result", SQLITE_OPEN_READONLY -> "Open".
-	groupMap := make(map[string][]model.Define)
+	// The spec controls grouping and filtering.
+	groupMap := make(map[string][]cmodel.Define)
 
 	for _, d := range defines {
-		if !isValidGoConstValue(d.Value) {
+		if d.Value == "" || defineConfig.SkipValue(d.Value) {
 			continue
 		}
-		cat := defineCategory(d.CName)
+		cat := defineConfig.Category(d.CName)
 		groupMap[cat] = append(groupMap[cat], d)
 	}
 
@@ -165,42 +153,6 @@ func groupDefines(defines []model.Define) []enumGroup {
 		result = append(result, enumGroup{Name: c, Defines: groupMap[c]})
 	}
 	return result
-}
-
-// defineCategory extracts a category name from a SQLITE_ define name.
-// SQLITE_OK -> "Result", SQLITE_OPEN_READONLY -> "Open", etc.
-func defineCategory(name string) string {
-	// SQLite 3 names its text storage-class constant SQLITE3_TEXT.
-	if name == "SQLITE3_TEXT" {
-		return "Text"
-	}
-	// Strip the SQLITE_ prefix.
-	trimmed := strings.TrimPrefix(name, "SQLITE_")
-	if trimmed == name {
-		return "Other"
-	}
-
-	// Known result codes (single-word defines): map to "Result".
-	resultCodes := map[string]bool{
-		"OK": true, "ERROR": true, "INTERNAL": true, "PERM": true,
-		"ABORT": true, "BUSY": true, "LOCKED": true, "NOMEM": true,
-		"READONLY": true, "INTERRUPT": true, "IOERR": true, "CORRUPT": true,
-		"NOTFOUND": true, "FULL": true, "CANTOPEN": true, "PROTOCOL": true,
-		"EMPTY": true, "SCHEMA": true, "TOOBIG": true, "CONSTRAINT": true,
-		"MISMATCH": true, "MISUSE": true, "NOLFS": true, "AUTH": true,
-		"FORMAT": true, "RANGE": true, "NOTADB": true, "NOTICE": true,
-		"WARNING": true, "ROW": true, "DONE": true,
-	}
-
-	// Split by underscore; use first word as category.
-	parts := strings.SplitN(trimmed, "_", 2)
-	first := parts[0]
-
-	if resultCodes[first] && len(parts) == 1 {
-		return "Result"
-	}
-
-	return first[0:1] + strings.ToLower(first[1:])
 }
 
 // emitFile renders a template with data and writes the result to outPath.
@@ -242,7 +194,7 @@ var goKeywords = map[string]bool{
 }
 
 // sanitizeParams ensures all params have valid Go names and no duplicates.
-func sanitizeParams(fn *model.Function) {
+func sanitizeParams(fn *cmodel.Function) {
 	// Assign synthetic names to unnamed params or params with keyword names.
 	unnamed := 0
 	for i := range fn.Params {

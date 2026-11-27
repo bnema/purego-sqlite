@@ -1,6 +1,5 @@
-// Package parser extracts SQLITE_API function declarations and #define constants
-// from sqlite3.h.
-package parser
+// Package cparse extracts exported functions and constants from C headers.
+package cparse
 
 import (
 	"os"
@@ -8,41 +7,62 @@ import (
 	"strings"
 	"unicode"
 
-	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 )
 
-var (
-	// funcRE matches SQLITE_API [SQLITE_DEPRECATED] <return> [*] <name>(<params>);
-	// on a single joined line.  Group 1 = base return type, group 2 = optional *,
-	// group 3 = C function name, group 4 = raw params.
-	// The name may be sqlite3_* or sqlite3session_* etc. (any sqlite3 prefix).
-	funcRE = regexp.MustCompile(
-		`^SQLITE_API\s+(?:SQLITE_DEPRECATED\s+)?(?:SQLITE_EXPERIMENTAL\s+)?([\w\s\*]+?)\s*(\*?)\s*(sqlite3[\w]*)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`,
-	)
+// Config describes the declarations and ABI of a library header.
+type Config struct {
+	APIMacro            string
+	MarkerMacros        []string            // optional markers immediately following the API macro
+	FunctionNamePattern string              // regexp for the full C name, without capture groups
+	DefineNamePattern   string              // regexp for the full macro name, without capture groups
+	CTypes              map[string]string   // normalized C types to Go types
+	ScalarTypedefs      map[string]bool     // additional known unnamed parameter types
+	Initialisms         map[string]bool     // uppercase tokens to preserve in Go names
+	NameTransform       func(string) string // optional replacement for the default PascalCase transform
+}
 
-	// defineRE matches #define SQLITE_NAME value, plus SQLITE3_TEXT.
-	// Captures: simple tokens, parenthesized expressions, and quoted strings.
-	// Excludes: function-like macros (name followed by '(') and backslash continuations.
-	defineRE = regexp.MustCompile(`^#define\s+(SQLITE_\w+|SQLITE3_TEXT)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`)
-)
+type parser struct {
+	Config
+	funcRE, defineRE *regexp.Regexp
+}
 
 // ParseFile reads the file at path then calls Parse.
-func ParseFile(path string) (*model.Header, error) {
+func ParseFile(path string, cfg Config) (*cmodel.Header, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	return Parse(data), nil
+	return Parse(data, cfg), nil
 }
 
-// Parse extracts functions and defines from sqlite3.h content.
-func Parse(data []byte) *model.Header {
+// Parse extracts functions and defines from a C header. The configured name
+// patterns must be valid regular expressions with no capturing groups.
+func Parse(data []byte, cfg Config) *cmodel.Header {
+	api := ""
+	if cfg.APIMacro != "" {
+		api = regexp.QuoteMeta(cfg.APIMacro) + `\s+`
+	}
+	var markers []string
+	for _, marker := range cfg.MarkerMacros {
+		markers = append(markers, regexp.QuoteMeta(marker))
+	}
+	if len(markers) != 0 {
+		api += `(?:(?:` + strings.Join(markers, "|") + `)\s+)*`
+	}
+	p := parser{
+		Config: cfg,
+		funcRE: regexp.MustCompile(`^` + api + `([\w\s\*]+?)\s*(\*?)\s*(` + cfg.FunctionNamePattern + `)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`),
+		// Match simple tokens, parenthesized expressions and strings, not
+		// function-like macros or backslash continuations.
+		defineRE: regexp.MustCompile(`^#define\s+(` + cfg.DefineNamePattern + `)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`),
+	}
 	src := string(data)
 
 	src = stripComments(src)
 	lines := joinLines(src)
 
-	h := &model.Header{}
+	h := &cmodel.Header{}
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" {
@@ -50,13 +70,13 @@ func Parse(data []byte) *model.Header {
 		}
 
 		// Try function
-		if f, ok := parseFunction(line); ok {
+		if f, ok := p.parseFunction(line); ok {
 			h.Functions = append(h.Functions, f)
 			continue
 		}
 
 		// Try define
-		if d, ok := parseDefine(line); ok {
+		if d, ok := p.parseDefine(line); ok {
 			h.Defines = append(h.Defines, d)
 		}
 	}
@@ -156,15 +176,15 @@ func joinLines(src string) []string {
 	return result
 }
 
-// parseFunction tries to parse a SQLITE_API function declaration from a single line.
-func parseFunction(line string) (model.Function, bool) {
-	if !strings.HasPrefix(line, "SQLITE_API") {
-		return model.Function{}, false
+// parseFunction tries to parse an exported function declaration from a single line.
+func (p parser) parseFunction(line string) (cmodel.Function, bool) {
+	if !strings.HasPrefix(line, p.APIMacro) {
+		return cmodel.Function{}, false
 	}
 
-	m := funcRE.FindStringSubmatch(line)
+	m := p.funcRE.FindStringSubmatch(line)
 	if m == nil {
-		return model.Function{}, false
+		return cmodel.Function{}, false
 	}
 
 	// m[1] = base return type, m[2] = optional *, m[3] = C name, m[4] = params
@@ -172,45 +192,45 @@ func parseFunction(line string) (model.Function, bool) {
 	cname := strings.TrimSpace(m[3])
 	rawParams := strings.TrimSpace(m[4])
 
-	params, isVariadic := parseParams(rawParams)
+	params, isVariadic := p.parseParams(rawParams)
 
-	return model.Function{
+	return cmodel.Function{
 		CName:        cname,
-		GoName:       goName(cname),
+		GoName:       p.goName(cname),
 		ReturnCType:  retC,
-		ReturnGoType: mapType(retC),
+		ReturnGoType: p.mapType(retC),
 		Params:       params,
 		IsVariadic:   isVariadic,
 	}, true
 }
 
-// parseDefine tries to parse a #define SQLITE_... constant.
-func parseDefine(line string) (model.Define, bool) {
+// parseDefine tries to parse a #define constant.
+func (p parser) parseDefine(line string) (cmodel.Define, bool) {
 	if !strings.HasPrefix(line, "#define") {
-		return model.Define{}, false
+		return cmodel.Define{}, false
 	}
 
-	m := defineRE.FindStringSubmatch(line)
+	m := p.defineRE.FindStringSubmatch(line)
 	if m == nil {
-		return model.Define{}, false
+		return cmodel.Define{}, false
 	}
 
-	return model.Define{
+	return cmodel.Define{
 		CName: m[1],
 		Value: m[2],
 	}, true
 }
 
-// parseParams splits a raw parameter string into model.Param slices.
+// parseParams splits a raw parameter string into cmodel.Param slices.
 // It handles nested parens (callback function pointers) and detects variadic.
-func parseParams(raw string) ([]model.Param, bool) {
+func (p parser) parseParams(raw string) ([]cmodel.Param, bool) {
 	if strings.TrimSpace(raw) == "" || strings.TrimSpace(raw) == "void" {
 		return nil, false
 	}
 
 	parts := splitParams(raw)
 	isVariadic := false
-	var params []model.Param
+	var params []cmodel.Param
 
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
@@ -222,8 +242,7 @@ func parseParams(raw string) ([]model.Param, bool) {
 			continue
 		}
 
-		p := parseSingleParam(part)
-		params = append(params, p)
+		params = append(params, p.parseSingleParam(part))
 	}
 
 	return params, isVariadic
@@ -251,13 +270,13 @@ func splitParams(s string) []string {
 	return parts
 }
 
-// parseSingleParam parses a single C parameter declaration into a model.Param.
-func parseSingleParam(param string) model.Param {
+// parseSingleParam parses a single C parameter declaration into a cmodel.Param.
+func (p parser) parseSingleParam(param string) cmodel.Param {
 	param = strings.TrimSpace(param)
 
 	// Detect callback function pointer: type (*name)(args) or just (*)(...)
 	if strings.Contains(param, "(*") {
-		return model.Param{
+		return cmodel.Param{
 			CType:  param,
 			GoType: "unsafe.Pointer",
 		}
@@ -268,16 +287,16 @@ func parseSingleParam(param string) model.Param {
 
 	// Split into type and name
 	// The name is the last word (if it's an identifier), otherwise anonymous
-	ctype, cname := splitTypeAndName(param)
+	ctype, cname := p.splitTypeAndName(param)
 
-	goType := mapType(ctype)
+	goType := p.mapType(ctype)
 
 	goN := ""
 	if cname != "" {
-		goN = goName(cname)
+		goN = p.goName(cname)
 	}
 
-	return model.Param{
+	return cmodel.Param{
 		CName:  cname,
 		GoName: goN,
 		CType:  ctype,
@@ -291,18 +310,18 @@ func parseSingleParam(param string) model.Param {
 // Examples:
 //
 //	"const char *filename"  -> type="const char*", name="filename"
-//	"sqlite3*"              -> type="sqlite3*",    name=""
-//	"sqlite3 **ppDb"        -> type="sqlite3**",   name="ppDb"
+//	"foo_t*"              -> type="foo_t*",    name=""
+//	"foo_t **ppDb"        -> type="foo_t**",   name="ppDb"
 //	"int flags"             -> type="int",          name="flags"
 //	"void *"                -> type="void*",        name=""
-func splitTypeAndName(s string) (ctype, name string) {
+func (p parser) splitTypeAndName(s string) (ctype, name string) {
 	s = strings.TrimSpace(s)
 
 	words := strings.Fields(s)
 	// A single token must be the type, including opaque typedefs. A
 	// complete known type can also contain several tokens (unsigned int).
-	_, knownType := cTypes[normalizeType(s)]
-	if len(words) <= 1 || knownType {
+	_, knownType := p.CTypes[normalizeType(s)]
+	if len(words) <= 1 || knownType || p.ScalarTypedefs[normalizeType(s)] {
 		return s, ""
 	}
 
@@ -312,7 +331,7 @@ func splitTypeAndName(s string) (ctype, name string) {
 	namePart := strings.TrimLeft(last, "*")
 
 	if namePart != "" && (namePart[0] == '_' || unicode.IsLetter(rune(namePart[0]))) {
-		// Check that namePart does NOT itself end with '*' (e.g. "sqlite3*" where
+		// Check that namePart does NOT itself end with '*' (e.g. "foo_t*" where
 		// the star trails the type-name token). If it does, treat as anonymous.
 		if !strings.Contains(namePart, "*") {
 			// Leading stars were on the name token (pointer-to-name syntax)
@@ -326,29 +345,8 @@ func splitTypeAndName(s string) (ctype, name string) {
 		}
 	}
 
-	// Anonymous param (e.g. "sqlite3*", "void *", "int"): the whole thing is the type.
+	// Anonymous param (e.g. "foo_t*", "void *", "int"): the whole thing is the type.
 	return s, ""
-}
-
-// cTypes contains the ABI mappings for recognized C types.
-var cTypes = map[string]string{
-	"void":                 "",
-	"int":                  "int32",
-	"int*":                 "*int32",
-	"unsigned int":         "uint32",
-	"char*":                "string",
-	"const char*":          "string",
-	"unsigned char":        "uint8",
-	"unsigned char*":       "*byte",
-	"const unsigned char*": "*byte",
-	"sqlite3_int64":        "int64",
-	"sqlite_int64":         "int64",
-	"sqlite3_int64*":       "*int64",
-	"sqlite_int64*":        "*int64",
-	"sqlite3_uint64":       "uint64",
-	"sqlite_uint64":        "uint64",
-	"double":               "float64",
-	"size_t":               "uintptr",
 }
 
 func normalizeType(ctype string) string {
@@ -356,9 +354,9 @@ func normalizeType(ctype string) string {
 }
 
 // mapType maps a C type string to a Go type string.
-func mapType(ctype string) string {
+func (p parser) mapType(ctype string) string {
 	ctype = normalizeType(ctype)
-	if goType, ok := cTypes[ctype]; ok {
+	if goType, ok := p.CTypes[ctype]; ok {
 		return goType
 	}
 
@@ -371,46 +369,32 @@ func mapType(ctype string) string {
 	return "uintptr"
 }
 
-// goName converts a C identifier to Go style (PascalCase).
-// e.g. sqlite3_open_v2 -> Sqlite3OpenV2
-// Special tokens: id->ID, url->URL, sql->SQL, db->DB, vfs->VFS, wal->WAL, api->API
-func goName(name string) string {
+// goName converts a C identifier using the configured transform or PascalCase.
+func (p parser) goName(name string) string {
+	if p.NameTransform != nil {
+		return p.NameTransform(name)
+	}
 	// Replace dots and hyphens with underscores
 	name = strings.NewReplacer(".", "_", "-", "_").Replace(name)
 
 	parts := strings.Split(name, "_")
 	var b strings.Builder
-	for _, p := range parts {
-		if p == "" {
+	for _, token := range parts {
+		if token == "" {
 			continue
 		}
-		b.WriteString(titleToken(p))
+		b.WriteString(p.titleToken(token))
 	}
 	return b.String()
 }
 
 // titleToken converts a single token to title case, with special cases.
-func titleToken(token string) string {
+func (p parser) titleToken(token string) string {
 	upper := strings.ToUpper(token)
-	switch upper {
-	case "ID":
-		return "ID"
-	case "URL":
-		return "URL"
-	case "SQL":
-		return "SQL"
-	case "DB":
-		return "DB"
-	case "VFS":
-		return "VFS"
-	case "WAL":
-		return "WAL"
-	case "API":
-		return "API"
-	case "V2", "V3":
+	if p.Initialisms[upper] {
 		return upper
 	}
-	// Title case: first char upper, rest lower
+	// Uppercase the first rune and preserve the rest.
 	if len(token) == 0 {
 		return token
 	}

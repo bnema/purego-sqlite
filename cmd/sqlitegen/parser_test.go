@@ -1,9 +1,11 @@
-package parser
+package main
 
 import (
 	"testing"
 
-	"bnema.dev/purego-sqlite/cmd/sqlitegen/internal/model"
+	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
+
+	"bnema.dev/purego-sqlite/internal/bindgen/cparse"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -11,7 +13,7 @@ import (
 
 func TestParseFunctions_Simple(t *testing.T) {
 	input := []byte(`SQLITE_API int sqlite3_close(sqlite3*);`)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 1)
 
 	f := h.Functions[0]
@@ -31,7 +33,7 @@ func TestParseFunctions_MultiParam(t *testing.T) {
   int flags,
   const char *zVfs
 );`)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 1)
 
 	f := h.Functions[0]
@@ -49,7 +51,7 @@ func TestParseFunctions_MultiParam(t *testing.T) {
 
 func TestParseFunctions_Variadic(t *testing.T) {
 	input := []byte(`SQLITE_API int sqlite3_config(int, ...);`)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 1)
 
 	f := h.Functions[0]
@@ -64,7 +66,7 @@ func TestParseDefines(t *testing.T) {
 #define SQLITE_OPEN_READONLY 0x00000001
 #define SQLITE_VERSION      "3.52.0"
 `)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Defines, 4)
 
 	assert.Equal(t, "SQLITE_OK", h.Defines[0].CName)
@@ -79,7 +81,7 @@ func TestParseDefines(t *testing.T) {
 
 func TestParseFunctions_VoidReturn(t *testing.T) {
 	input := []byte(`SQLITE_API void sqlite3_free(void*);`)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 1)
 
 	f := h.Functions[0]
@@ -89,7 +91,7 @@ func TestParseFunctions_VoidReturn(t *testing.T) {
 
 func TestParseFunctions_CallbackParam(t *testing.T) {
 	input := []byte(`SQLITE_API int sqlite3_exec(sqlite3*, const char *sql, int (*callback)(void*,int,char**,char**), void *, char **errmsg);`)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 1)
 
 	f := h.Functions[0]
@@ -99,17 +101,8 @@ func TestParseFunctions_CallbackParam(t *testing.T) {
 	assert.Equal(t, "unsafe.Pointer", f.Params[2].GoType)
 }
 
-func TestStripComments(t *testing.T) {
-	input := "/* block comment */ int x; // line comment\nint y;"
-	result := stripComments(input)
-	assert.NotContains(t, result, "block comment")
-	assert.NotContains(t, result, "line comment")
-	assert.Contains(t, result, "int x;")
-	assert.Contains(t, result, "int y;")
-}
-
 func TestParseRealHeader(t *testing.T) {
-	h, err := ParseFile("../../sqlite3.h")
+	h, err := cparse.ParseFile("sqlite3.h", parseConfig)
 	require.NoError(t, err)
 
 	t.Logf("Functions: %d", len(h.Functions))
@@ -119,7 +112,7 @@ func TestParseRealHeader(t *testing.T) {
 	assert.GreaterOrEqual(t, len(h.Defines), 100, "expected 100+ defines")
 
 	// Spot-check sqlite3_open_v2
-	var openV2 *model.Function
+	var openV2 *cmodel.Function
 	for i := range h.Functions {
 		if h.Functions[i].CName == "sqlite3_open_v2" {
 			f := h.Functions[i]
@@ -140,7 +133,7 @@ func TestParseFunctions_DoubleParams(t *testing.T) {
 SQLITE_API int sqlite3_bind_double(sqlite3_stmt*, int, double);
 SQLITE_API void sqlite3_test_double(double value);
 `)
-	h := Parse(input)
+	h := cparse.Parse(input, parseConfig)
 	require.Len(t, h.Functions, 2)
 	require.Len(t, h.Functions[0].Params, 3)
 	require.Len(t, h.Functions[1].Params, 1)
@@ -165,7 +158,10 @@ func TestUnnamedTypes(t *testing.T) {
 		{"int*", "*int32"}, {"int *", "*int32"},
 	} {
 		t.Run(tc.c, func(t *testing.T) {
-			p := parseSingleParam(tc.c)
+			h := cparse.Parse([]byte("SQLITE_API int sqlite3_test("+tc.c+");"), parseConfig)
+			require.Len(t, h.Functions, 1)
+			require.Len(t, h.Functions[0].Params, 1)
+			p := h.Functions[0].Params[0]
 			assert.Empty(t, p.CName)
 			assert.Equal(t, tc.goType, p.GoType)
 		})
