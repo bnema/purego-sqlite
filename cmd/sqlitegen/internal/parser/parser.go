@@ -20,10 +20,10 @@ var (
 		`^SQLITE_API\s+(?:SQLITE_DEPRECATED\s+)?(?:SQLITE_EXPERIMENTAL\s+)?([\w\s\*]+?)\s*(\*?)\s*(sqlite3[\w]*)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)\s*;$`,
 	)
 
-	// defineRE matches #define SQLITE_NAME value
+	// defineRE matches #define SQLITE_NAME value, plus SQLITE3_TEXT.
 	// Captures: simple tokens, parenthesized expressions, and quoted strings.
 	// Excludes: function-like macros (name followed by '(') and backslash continuations.
-	defineRE = regexp.MustCompile(`^#define\s+(SQLITE_\w+)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`)
+	defineRE = regexp.MustCompile(`^#define\s+(SQLITE_\w+|SQLITE3_TEXT)\s+(\(.*\)|"[^"]*"|[^\s(\\]+)`)
 )
 
 // ParseFile reads the file at path then calls Parse.

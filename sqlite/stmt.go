@@ -36,7 +36,7 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 		return nil, err
 	}
 	rc := capi.Sqlite3Step(s.ptr)
-	if rc != sqliteDone && rc != sqliteRow {
+	if rc != capi.SQLITE_DONE && rc != capi.SQLITE_ROW {
 		return nil, s.db.lastError(rc)
 	}
 	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)
@@ -69,7 +69,7 @@ func (s *Stmt) Close() error {
 	}
 	rc := capi.Sqlite3Finalize(s.ptr)
 	s.ptr = nil
-	if rc != sqliteOK {
+	if rc != capi.SQLITE_OK {
 		return s.db.lastError(rc)
 	}
 	return nil
@@ -82,7 +82,7 @@ func (s *Stmt) bind(args []any) error {
 	}
 	// Reset returns the previous step error, if any, but still resets the statement.
 	capi.Sqlite3Reset(s.ptr)
-	if rc := capi.Sqlite3ClearBindings(s.ptr); rc != sqliteOK {
+	if rc := capi.Sqlite3ClearBindings(s.ptr); rc != capi.SQLITE_OK {
 		return s.db.lastError(rc)
 	}
 
@@ -122,7 +122,7 @@ func (s *Stmt) bind(args []any) error {
 		default:
 			return fmt.Errorf("sqlite3: unsupported bind type %T at index %d", arg, i)
 		}
-		if rc != sqliteOK {
+		if rc != capi.SQLITE_OK {
 			return s.db.lastError(rc)
 		}
 	}

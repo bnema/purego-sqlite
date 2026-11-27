@@ -3,7 +3,11 @@ package sqliteiface
 import "bnema.dev/purego-sqlite/sqlite"
 
 // Wrap adapts c to DB without changing ownership of the connection.
+// If c is nil, Wrap returns nil.
 func Wrap(c *sqlite.Conn) DB {
+	if c == nil {
+		return nil
+	}
 	return conn{c}
 }
 

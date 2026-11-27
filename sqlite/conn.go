@@ -46,7 +46,7 @@ func Open(dsn string) (*Conn, error) {
 	// sqlite3_open opens in read-write + create mode by default, which is
 	// the behaviour we want.
 	rc := capi.Sqlite3Open(dsn, unsafe.Pointer(&db.ptr))
-	if rc != sqliteOK {
+	if rc != capi.SQLITE_OK {
 		// If open partially succeeded, there might be a handle to extract
 		// an error message from, but we close it anyway.
 		if db.ptr != nil {
@@ -62,7 +62,7 @@ func Open(dsn string) (*Conn, error) {
 // Prepare prepares a SQL statement for execution.
 func (db *Conn) Prepare(sql string) (*Stmt, error) {
 	if len(sql) > math.MaxInt32 {
-		return nil, &Error{Code: 18, Msg: "SQL string too long"} // SQLITE_TOOBIG = 18
+		return nil, &Error{Code: capi.SQLITE_TOOBIG, Msg: "SQL string too long"}
 	}
 	var stmtPtr unsafe.Pointer
 	rc := capi.Sqlite3PrepareV2(
@@ -72,7 +72,7 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 		unsafe.Pointer(&stmtPtr),
 		nil, // pzTail - we don't use multi-statement parsing
 	)
-	if rc != sqliteOK {
+	if rc != capi.SQLITE_OK {
 		return nil, db.lastError(rc)
 	}
 	nParams := capi.Sqlite3BindParameterCount(stmtPtr)
@@ -88,7 +88,7 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 	if len(args) == 0 {
 		// Fast path: use sqlite3_exec for argument-free statements.
 		rc := capi.Sqlite3Exec(db.ptr, sql, nil, nil, nil)
-		if rc != sqliteOK {
+		if rc != capi.SQLITE_OK {
 			return nil, db.lastError(rc)
 		}
 		lastID := capi.Sqlite3LastInsertRowid(db.ptr)
@@ -142,7 +142,7 @@ func (db *Conn) Close() error {
 		return nil
 	}
 	rc := capi.Sqlite3CloseV2(db.ptr)
-	if rc != sqliteOK {
+	if rc != capi.SQLITE_OK {
 		return db.lastError(rc)
 	}
 	db.ptr = nil

@@ -804,6 +804,11 @@ const (
 	SQLITE_TESTCTRL_LAST                 = 34
 )
 
+// Text constants.
+const (
+	SQLITE3_TEXT = 3
+)
+
 // Trace constants.
 const (
 	SQLITE_TRACE_STMT    = 0x01

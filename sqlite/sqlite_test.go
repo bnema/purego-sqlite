@@ -43,18 +43,22 @@ func TestResultZero(t *testing.T) {
 	assert.Equal(t, int64(0), affected)
 }
 
-func TestConstants(t *testing.T) {
-	// Verify our constants match standard SQLite values.
-	assert.Equal(t, 0, sqliteOK)
-	assert.Equal(t, 100, sqliteRow)
-	assert.Equal(t, 101, sqliteDone)
-
-	assert.Equal(t, 1, sqliteInteger)
-	assert.Equal(t, 2, sqliteFloat)
-	assert.Equal(t, 3, sqliteText)
-	assert.Equal(t, 4, sqliteBlob)
-	assert.Equal(t, 5, sqliteNull)
-
-	assert.Equal(t, 0x00000002, sqliteOpenReadWrite)
-	assert.Equal(t, 0x00000004, sqliteOpenCreate)
+func TestErrorIs(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		receiver *Error
+		target   error
+		want     bool
+	}{
+		{"same code, different message", ErrBusy, &Error{Code: ErrBusy.Code, Msg: "another message"}, true},
+		{"different code", ErrBusy, ErrLocked, false},
+		{"extended code", &Error{Code: ErrBusy.Code | (1 << 8)}, ErrBusy, false},
+		{"typed nil target", ErrBusy, (*Error)(nil), false},
+		{"nil target", ErrBusy, nil, false},
+		{"nil receiver", nil, ErrBusy, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, tc.receiver.Is(tc.target))
+		})
+	}
 }

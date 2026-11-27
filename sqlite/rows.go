@@ -28,10 +28,10 @@ func (r *Rows) Next() bool {
 	}
 	rc := capi.Sqlite3Step(r.stmt.ptr)
 	switch rc {
-	case sqliteRow:
+	case capi.SQLITE_ROW:
 		r.hasRow = true
 		return true
-	case sqliteDone:
+	case capi.SQLITE_DONE:
 		r.exhausted = true
 		r.hasRow = false
 		return false
@@ -76,7 +76,7 @@ func (r *Rows) Scan(dest ...any) error {
 		case *string:
 			*dp = columnText(stmtPtr, col)
 		case *[]byte:
-			if colType == sqliteNull {
+			if colType == capi.SQLITE_NULL {
 				*dp = nil
 			} else {
 				blobPtr := capi.Sqlite3ColumnBlob(stmtPtr, col)
@@ -93,13 +93,13 @@ func (r *Rows) Scan(dest ...any) error {
 			*dp = capi.Sqlite3ColumnInt64(stmtPtr, col) != 0
 		case *any:
 			switch colType {
-			case sqliteInteger:
+			case capi.SQLITE_INTEGER:
 				*dp = capi.Sqlite3ColumnInt64(stmtPtr, col)
-			case sqliteFloat:
+			case capi.SQLITE_FLOAT:
 				*dp = capi.Sqlite3ColumnDouble(stmtPtr, col)
-			case sqliteText:
+			case capi.SQLITE3_TEXT:
 				*dp = columnText(stmtPtr, col)
-			case sqliteBlob:
+			case capi.SQLITE_BLOB:
 				blobPtr := capi.Sqlite3ColumnBlob(stmtPtr, col)
 				nbytes := capi.Sqlite3ColumnBytes(stmtPtr, col)
 				if nbytes == 0 || blobPtr == nil {
@@ -109,7 +109,7 @@ func (r *Rows) Scan(dest ...any) error {
 					copy(buf, unsafe.Slice((*byte)(blobPtr), nbytes))
 					*dp = buf
 				}
-			case sqliteNull:
+			case capi.SQLITE_NULL:
 				*dp = nil
 			}
 		default:

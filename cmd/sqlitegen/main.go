@@ -170,6 +170,10 @@ func groupDefines(defines []model.Define) []enumGroup {
 // defineCategory extracts a category name from a SQLITE_ define name.
 // SQLITE_OK -> "Result", SQLITE_OPEN_READONLY -> "Open", etc.
 func defineCategory(name string) string {
+	// SQLite 3 names its text storage-class constant SQLITE3_TEXT.
+	if name == "SQLITE3_TEXT" {
+		return "Text"
+	}
 	// Strip the SQLITE_ prefix.
 	trimmed := strings.TrimPrefix(name, "SQLITE_")
 	if trimmed == name {
