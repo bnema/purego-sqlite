@@ -46,7 +46,7 @@ OTHER_API int foo_other(void);
 
 func TestStripComments(t *testing.T) {
 	input := "/* block comment */ int x; // line comment\nint y;"
-	if got, want := stripComments(input), "  int x; \nint y;"; got != want {
+	if got, want := stripComments(input), "                    int x;                \nint y;"; got != want {
 		t.Errorf("stripComments = %q, want %q", got, want)
 	}
 }
@@ -150,7 +150,7 @@ FOO_API int/**/foo_after(void);
 	if len(p) != 4 {
 		t.Fatalf("params: %+v", p)
 	}
-	if p[0].CName != "cb" || p[0].Type.Sig == nil {
+	if p[0].CName != "cb" || p[0].Type.Sig == nil || p[0].Type.Sig.CallConv != "FOO_CDECL" {
 		t.Fatalf("callback: %+v", p[0])
 	}
 	nested := p[0].Type.Sig.Params[0]
@@ -175,5 +175,15 @@ func TestLogicalDefines(t *testing.T) {
 	want := []cmodel.Define{{CName: "FOO_URL", Value: `"https://example.org/\"/*literal*/"`}, {CName: "FOO_CHAR", Value: `'/'`}, {CName: "FOO_MASK", Value: "(1 |     (2 << 3))"}}
 	if !reflect.DeepEqual(h.Defines, want) {
 		t.Fatalf("defines: %#v, want %#v", h.Defines, want)
+	}
+}
+
+func TestSplicingBeforeCommentsAndDiagnosticsWithoutMacro(t *testing.T) {
+	h := Parse([]byte("// comment \\\nint foo_hidden(void);\nint other_bad(int a[4]);\nint foo_\\\nbad(int a[4]);\n/* first */ \\\nint foo_second(int a[4]);\nint foo_ok(void);\n"), Config{FunctionNamePattern: `foo_\w+`})
+	if len(h.Functions) != 1 || h.Functions[0].CName != "foo_ok" {
+		t.Fatalf("functions: %+v", h.Functions)
+	}
+	if len(h.Unsupported) != 2 || h.Unsupported[0].Line != 4 || h.Unsupported[1].Line != 7 {
+		t.Fatalf("diagnostics: %+v", h.Unsupported)
 	}
 }

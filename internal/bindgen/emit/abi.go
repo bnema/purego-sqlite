@@ -51,6 +51,9 @@ func typeSpelling(t cmodel.Type) string {
 			args = append(args, "...")
 		}
 		prefix := "funcptr"
+		if t.Sig.CallConv != "" {
+			prefix += " " + t.Sig.CallConv
+		}
 		if t.Const {
 			prefix += " const"
 		}

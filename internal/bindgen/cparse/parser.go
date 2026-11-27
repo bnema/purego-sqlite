@@ -56,7 +56,8 @@ func Parse(data []byte, cfg Config) *Result {
 		defineName:   regexp.MustCompile(`^(?:` + cfg.DefineNamePattern + `)$`),
 	}
 	result := &Result{Header: &cmodel.Header{}}
-	for _, line := range joinLines(stripComments(string(data)), cfg.APIMacro) {
+	src, physical := spliceLines(string(data))
+	for _, line := range joinLines(stripComments(src), physical, cfg.APIMacro) {
 		word, rest := takeToken(line.text)
 		if word == "typedef" {
 			if td, ok := p.parseTypedef(rest); ok {
@@ -79,7 +80,7 @@ func Parse(data []byte, cfg Config) *Result {
 		}
 		f, err := p.parseFunction(decl)
 		if err != nil {
-			if cfg.APIMacro != "" {
+			if cfg.APIMacro != "" || f.CName != "" {
 				result.Unsupported = append(result.Unsupported, Diagnostic{line.line, line.text, err.Error()})
 			}
 		} else if f.CName != "" {
@@ -110,27 +111,33 @@ func (p parser) parseFunction(line string) (cmodel.Function, error) {
 		}
 		return cmodel.Function{}, fmt.Errorf("expected function declaration")
 	}
+	// Identify the candidate before validating its return declarator, so an
+	// unsupported return spelling cannot hide a matching function.
+	tokens := declaratorToken.FindAllString(prefix, -1)
+	candidate := cmodel.Function{}
+	if len(tokens) > 1 && identifier.MatchString(tokens[len(tokens)-1]) && p.functionName.MatchString(tokens[len(tokens)-1]) {
+		candidate.CName = tokens[len(tokens)-1]
+	}
 	retC, cname, ok := p.splitDeclarator(prefix)
 	if !ok || cname == "" {
-		return cmodel.Function{}, fmt.Errorf("unsupported return declarator")
+		return candidate, fmt.Errorf("unsupported return declarator")
 	}
 	if !p.functionName.MatchString(cname) {
 		return cmodel.Function{}, nil
 	}
+	candidate.CName = cname
 	rawParams, tail, ok := parenthesized("(" + args)
 	if !ok || strings.TrimSpace(tail) != ";" {
-		return cmodel.Function{}, fmt.Errorf("expected balanced parameter list followed by semicolon")
+		return candidate, fmt.Errorf("expected balanced parameter list followed by semicolon")
 	}
 	params, isVariadic, err := p.parseParams(rawParams)
 	if err != nil {
-		return cmodel.Function{}, err
+		return candidate, err
 	}
 
 	return cmodel.Function{
-		CName: cname,
-
-		ReturnCType: retC,
-
+		CName:        cname,
+		ReturnCType:  retC,
 		ReturnType:   parseType(retC),
 		Deprecated:   deprecated,
 		Experimental: experimental,

@@ -15,34 +15,64 @@ func literalEnd(s string, start int) int {
 	return len(s)
 }
 
-func stripComments(src string) string {
+// spliceLines implements C phase 2 and maps each surviving byte to its
+// physical source line. Phase 3 comment masking preserves those offsets.
+func spliceLines(src string) (string, []int) {
 	var b strings.Builder
+	lines := make([]int, 0, len(src))
+	line := 1
+	for i := 0; i < len(src); i++ {
+		if strings.HasPrefix(src[i:], "\\\n") {
+			i++
+			line++
+			continue
+		}
+		if strings.HasPrefix(src[i:], "\\\r\n") {
+			i += 2
+			line++
+			continue
+		}
+		b.WriteByte(src[i])
+		lines = append(lines, line)
+		if src[i] == '\n' {
+			line++
+		}
+	}
+	return b.String(), lines
+}
+
+func stripComments(src string) string {
+	out := []byte(src)
+	mask := func(start, end int) {
+		for i := start; i < end; i++ {
+			if out[i] != '\n' {
+				out[i] = ' '
+			}
+		}
+	}
 	for i := 0; i < len(src); {
 		switch {
 		case src[i] == '"' || src[i] == '\'':
-			end := literalEnd(src, i)
-			b.WriteString(src[i:end])
-			i = end
+			i = literalEnd(src, i)
 		case strings.HasPrefix(src[i:], "/*"):
 			end := len(src)
 			if n := strings.Index(src[i+2:], "*/"); n >= 0 {
-				end = i + 2 + n + 2
+				end = i + n + 4
 			}
-			b.WriteByte(' ')
-			b.WriteString(strings.Repeat("\n", strings.Count(src[i:end], "\n")))
+			mask(i, end)
 			i = end
 		case strings.HasPrefix(src[i:], "//"):
+			end := len(src)
 			if n := strings.IndexByte(src[i:], '\n'); n >= 0 {
-				i += n
-			} else {
-				i = len(src)
+				end = i + n
 			}
+			mask(i, end)
+			i = end
 		default:
-			b.WriteByte(src[i])
 			i++
 		}
 	}
-	return b.String()
+	return string(out)
 }
 
 type logicalLine struct {
@@ -50,7 +80,7 @@ type logicalLine struct {
 	line int
 }
 
-func joinLines(src string, api string) []logicalLine {
+func joinLines(src string, physical []int, api string) []logicalLine {
 	var result []logicalLine
 	var current strings.Builder
 	start := 0
@@ -60,20 +90,19 @@ func joinLines(src string, api string) []logicalLine {
 			current.Reset()
 		}
 	}
-	lines := strings.Split(src, "\n")
-	for i := 0; i < len(lines); i++ {
-		text := strings.TrimSpace(lines[i])
+	offset := 0
+	for _, raw := range strings.Split(src, "\n") {
+		base := offset
+		offset += len(raw) + 1
+		left := strings.TrimLeft(raw, " \t\r\v\f")
+		base += len(raw) - len(left)
+		text := strings.TrimSpace(left)
 		if text == "" {
 			continue
 		}
 		if strings.HasPrefix(text, "#") {
 			flush()
-			line := i + 1
-			for strings.HasSuffix(text, `\`) && i+1 < len(lines) {
-				i++
-				text = strings.TrimSuffix(text, `\`) + strings.TrimRight(lines[i], "\r")
-			}
-			result = append(result, logicalLine{strings.TrimSpace(text), line})
+			result = append(result, logicalLine{text, physical[base]})
 			continue
 		}
 		// Recover from an unterminated declaration at the next API declaration.
@@ -81,13 +110,15 @@ func joinLines(src string, api string) []logicalLine {
 			flush()
 		}
 		from := 0
-		appendPart := func(part string) {
-			part = strings.TrimSpace(part)
+		appendPart := func(end int) {
+			rawPart := text[from:end]
+			left := strings.TrimLeft(rawPart, " \t\r\v\f")
+			part := strings.TrimSpace(left)
 			if part == "" {
 				return
 			}
 			if current.Len() == 0 {
-				start = i + 1
+				start = physical[base+from+len(rawPart)-len(left)]
 			} else {
 				current.WriteByte(' ')
 			}
@@ -98,12 +129,12 @@ func joinLines(src string, api string) []logicalLine {
 			case '\'', '"':
 				j = literalEnd(text, j) - 1
 			case ';', '{', '}':
-				appendPart(text[from : j+1])
+				appendPart(j + 1)
 				flush()
 				from = j + 1
 			}
 		}
-		appendPart(text[from:])
+		appendPart(len(text))
 	}
 	flush()
 	return result

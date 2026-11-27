@@ -135,7 +135,9 @@ func (p parser) parseFuncPtr(s string) (string, cmodel.Type, bool) {
 		return "", cmodel.Type{}, false
 	}
 	words := declaratorToken.FindAllString(decl, -1)
+	var conventions []string
 	for len(words) > 0 && slices.Contains(p.CallConvMacros, words[0]) {
+		conventions = append(conventions, words[0])
 		words = words[1:]
 	}
 	if len(words) == 0 || words[0] != "*" {
@@ -161,7 +163,7 @@ func (p parser) parseFuncPtr(s string) (string, cmodel.Type, bool) {
 	if err != nil {
 		return "", cmodel.Type{}, false
 	}
-	typ.Sig = &cmodel.FuncSig{ReturnType: parseType(retType), Params: params, IsVariadic: variadic}
+	typ.Sig = &cmodel.FuncSig{CallConv: strings.Join(conventions, " "), ReturnType: parseType(retType), Params: params, IsVariadic: variadic}
 	return name, typ, true
 }
 

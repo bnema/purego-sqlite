@@ -22,6 +22,7 @@ type Type struct {
 
 // FuncSig describes the signature of a function pointer.
 type FuncSig struct {
+	CallConv   string // calling convention macro spelling, if present
 	ReturnType Type
 	Params     []Param
 	IsVariadic bool
