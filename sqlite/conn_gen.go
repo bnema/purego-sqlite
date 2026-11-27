@@ -334,6 +334,83 @@ func (db *Conn) EnableLoadExtension(onoff int) error {
 	return nil
 }
 
+// BlobOpen calls sqlite3_blob_open.
+func (db *Conn) BlobOpen(zDb string, zTable string, zColumn string, iRow int64, flags int) (*Blob, error) {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return nil, cErr
+	}
+	if capi.Sqlite3BlobOpen == nil {
+		return nil, notAvailable("sqlite3_blob_open")
+	}
+	cArg5, cOK := int32Arg(flags)
+	if !cOK {
+		return nil, argRangeError("flags")
+	}
+	var cArg6 unsafe.Pointer
+	cRC := capi.Sqlite3BlobOpen(cHandle, zDb, zTable, zColumn, iRow, cArg5, unsafe.Pointer(&cArg6))
+	if cRC != capi.SQLITE_OK {
+		cErr := db.lastError(cRC)
+		if cArg6 != nil {
+			capi.Sqlite3BlobClose(cArg6)
+		}
+		return nil, cErr
+	}
+	return &Blob{ptr: cArg6, db: db}, nil
+}
+
+// DBStatus calls sqlite3_db_status.
+func (db *Conn) DBStatus(op int, resetFlg int) (cur int, hiwtr int, err error) {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return 0, 0, cErr
+	}
+	if capi.Sqlite3DBStatus == nil {
+		return 0, 0, notAvailable("sqlite3_db_status")
+	}
+	cArg1, cOK := int32Arg(op)
+	if !cOK {
+		return 0, 0, argRangeError("op")
+	}
+	cArg4, cOK := int32Arg(resetFlg)
+	if !cOK {
+		return 0, 0, argRangeError("resetFlg")
+	}
+	var cArg2 int32
+	var cArg3 int32
+	cRC := capi.Sqlite3DBStatus(cHandle, cArg1, &cArg2, &cArg3, cArg4)
+	if cRC != capi.SQLITE_OK {
+		return 0, 0, db.lastError(cRC)
+	}
+	return int(cArg2), int(cArg3), nil
+}
+
+// DBStatus64 calls sqlite3_db_status64.
+func (db *Conn) DBStatus64(arg1 int, arg4 int) (arg2 int64, arg3 int64, err error) {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return 0, 0, cErr
+	}
+	if capi.Sqlite3DBStatus64 == nil {
+		return 0, 0, notAvailable("sqlite3_db_status64")
+	}
+	cArg1, cOK := int32Arg(arg1)
+	if !cOK {
+		return 0, 0, argRangeError("arg1")
+	}
+	cArg4, cOK := int32Arg(arg4)
+	if !cOK {
+		return 0, 0, argRangeError("arg4")
+	}
+	var cArg2 int64
+	var cArg3 int64
+	cRC := capi.Sqlite3DBStatus64(cHandle, cArg1, &cArg2, &cArg3, cArg4)
+	if cRC != capi.SQLITE_OK {
+		return 0, 0, db.lastError(cRC)
+	}
+	return cArg2, cArg3, nil
+}
+
 // WALAutocheckpoint calls sqlite3_wal_autocheckpoint.
 func (db *Conn) WALAutocheckpoint(n int) error {
 	cHandle, cErr := db.handle()
@@ -368,6 +445,28 @@ func (db *Conn) WALCheckpoint(zDb string) error {
 		return db.lastError(cRC)
 	}
 	return nil
+}
+
+// WALCheckpointV2 calls sqlite3_wal_checkpoint_v2.
+func (db *Conn) WALCheckpointV2(zDb string, eMode int) (nLog int, nCkpt int, err error) {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return 0, 0, cErr
+	}
+	if capi.Sqlite3WALCheckpointV2 == nil {
+		return 0, 0, notAvailable("sqlite3_wal_checkpoint_v2")
+	}
+	cArg2, cOK := int32Arg(eMode)
+	if !cOK {
+		return 0, 0, argRangeError("eMode")
+	}
+	var cArg3 int32
+	var cArg4 int32
+	cRC := capi.Sqlite3WALCheckpointV2(cHandle, zDb, cArg2, &cArg3, &cArg4)
+	if cRC != capi.SQLITE_OK {
+		return 0, 0, db.lastError(cRC)
+	}
+	return int(cArg3), int(cArg4), nil
 }
 
 // DBCacheflush calls sqlite3_db_cacheflush.

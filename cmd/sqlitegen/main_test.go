@@ -61,7 +61,7 @@ func TestGeneratedFiles(t *testing.T) {
 // maxUnclassified is the number of coverage rows whose reason starts with
 // "ambiguous-" or "unclaimed". It must only decrease: lower it whenever new
 // rules or annotations classify more functions.
-const maxUnclassified = 196
+const maxUnclassified = 195
 
 func TestCoverageRatchet(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))

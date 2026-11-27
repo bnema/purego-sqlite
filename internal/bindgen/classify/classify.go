@@ -85,6 +85,7 @@ type Binding struct {
 	Params    []Marshal // claimed parameter groups in C order, including out parameters
 	Results   []Marshal // out parameters in C order, then the return value unless void
 	ErrSource ErrSource // where error details come from when the return is a status code
+	DoneCodes []string  // result codes reported as success with completion
 }
 
 // Symbol returns the qualified Go symbol of a binding, such as "Conn.Close".
@@ -182,6 +183,12 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 	ret, reason := c.claimReturn(fn, ann)
 	if reason != "" {
 		return c.raw(b, reason)
+	}
+	if len(ann.DoneCodes) > 0 {
+		if ret.Kind != ResultCode {
+			return c.raw(b, "done-codes-without-result-code")
+		}
+		b.DoneCodes = ann.DoneCodes
 	}
 	if ret.Kind != 0 {
 		b.Results = append(b.Results, ret)

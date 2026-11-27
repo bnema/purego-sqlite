@@ -46,6 +46,8 @@ FOO_API double foo_ratio(foo*);
 FOO_API void foo_free_list(char **result);
 FOO_API foo_path foo_path_of(foo*);
 FOO_API foo_path foo_path_raw(foo*);
+FOO_API int foo_item_step(foo_item*, int n);
+FOO_API int foo_item_rows(foo_item*);
 `
 
 func fooSpec() Spec {
@@ -59,9 +61,11 @@ func fooSpec() Spec {
 			{"foo_*", RC},
 		},
 		Annotations: map[string]Annotation{
-			"foo_expanded": {OwnedReturn: Free},
-			"foo_written":  {HandWritten: true},
-			"foo_path_of":  {OwnedReturn: Borrowed},
+			"foo_expanded":  {OwnedReturn: Free},
+			"foo_written":   {HandWritten: true},
+			"foo_path_of":   {OwnedReturn: Borrowed},
+			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}},
+			"foo_item_rows": {Return: Value, DoneCodes: []string{"FOO_DONE"}},
 		},
 		Skips:         []SkipRule{{Deprecated: true, Reason: "deprecated"}},
 		Initialisms:   map[string]bool{"SQL": true},
@@ -126,6 +130,8 @@ func TestClassify(t *testing.T) {
 		{"foo_free_list", "raw", "unclaimed-param:0:char**", "", "", ""},
 		{"foo_path_of", "safe", "", "DB.PathOf", "receiver", "borrowedStrRet"},
 		{"foo_path_raw", "raw", "unclaimed-return:foo_path", "", "", ""},
+		{"foo_item_step", "safe", "", "Item.Step", "receiver,scalar", "resultCode"},
+		{"foo_item_rows", "raw", "done-codes-without-result-code", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, ok := bindings[tc.name]
@@ -152,6 +158,9 @@ func TestClassify(t *testing.T) {
 	}
 	if out := bindings["foo_open"].Params[1]; out.Handle == nil || out.Handle.GoType != "DB" {
 		t.Errorf("open constructor handle: %+v", out)
+	}
+	if got := bindings["foo_item_step"].DoneCodes; len(got) != 1 || got[0] != "FOO_DONE" {
+		t.Errorf("item step done codes: %v", got)
 	}
 	if b := bindings["foo_item_read"]; b.ErrSource != Parent || b.Receiver.GoType != "Item" {
 		t.Errorf("item error source: %+v", b)

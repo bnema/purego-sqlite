@@ -8,6 +8,8 @@
 package sqlite
 
 import (
+	"runtime"
+
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
@@ -87,6 +89,58 @@ func (s *Stmt) Busy() bool {
 	}
 	cRet := capi.Sqlite3StmtBusy(cHandle)
 	return cRet != 0
+}
+
+// BindBlob calls sqlite3_bind_blob. A nil arg2 passes NULL; an empty non-nil arg2 passes an empty buffer.
+func (s *Stmt) BindBlob(arg1 int, arg2 []byte) error {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return cErr
+	}
+	if capi.Sqlite3BindBlob == nil {
+		return notAvailable("sqlite3_bind_blob")
+	}
+	cArg1, cOK := int32Arg(arg1)
+	if !cOK {
+		return argRangeError("arg1")
+	}
+	cArg2 := bytesPtr(arg2)
+	cArg3, cOK := int32Arg(len(arg2))
+	if !cOK {
+		return argRangeError("arg2")
+	}
+	cRC := capi.Sqlite3BindBlob(cHandle, cArg1, cArg2, cArg3, transientDestructor)
+	runtime.KeepAlive(arg2)
+	if cRC != capi.SQLITE_OK {
+		return s.lastError(cRC)
+	}
+	return nil
+}
+
+// BindBlob64 calls sqlite3_bind_blob64. A nil arg2 passes NULL; an empty non-nil arg2 passes an empty buffer.
+func (s *Stmt) BindBlob64(arg1 int, arg2 []byte) error {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return cErr
+	}
+	if capi.Sqlite3BindBlob64 == nil {
+		return notAvailable("sqlite3_bind_blob64")
+	}
+	cArg1, cOK := int32Arg(arg1)
+	if !cOK {
+		return argRangeError("arg1")
+	}
+	cArg2 := bytesPtr(arg2)
+	cArg3, cOK := uint64Arg(len(arg2))
+	if !cOK {
+		return argRangeError("arg2")
+	}
+	cRC := capi.Sqlite3BindBlob64(cHandle, cArg1, cArg2, cArg3, transientDestructor)
+	runtime.KeepAlive(arg2)
+	if cRC != capi.SQLITE_OK {
+		return s.lastError(cRC)
+	}
+	return nil
 }
 
 // BindDouble calls sqlite3_bind_double.

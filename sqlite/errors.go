@@ -61,8 +61,8 @@ func staticError(rc int32) error {
 // Conn.ExtendedResultCodes is enabled. With a non-nil
 // connection it reads the message and extended code of the most recent
 // failure on that connection; otherwise it uses the static description of rc.
-// An extended code whose primary part differs from rc belongs to another
-// failure and is dropped.
+// When the connection's recorded error differs from rc, its message and
+// extended code belong to another failure, so the static description is used.
 func newError(db unsafe.Pointer, rc int32) *Error {
 	if db == nil {
 		err := &Error{Code: int(rc & 0xff), Msg: capi.Sqlite3Errstr(rc)}
@@ -71,9 +71,10 @@ func newError(db unsafe.Pointer, rc int32) *Error {
 		}
 		return err
 	}
-	err := &Error{Code: int(rc & 0xff), Msg: capi.Sqlite3Errmsg(db)}
-	if ext := capi.Sqlite3ExtendedErrcode(db); ext&0xff == rc&0xff {
-		err.ExtendedCode = int(ext)
+	ext := capi.Sqlite3ExtendedErrcode(db)
+	if ext&0xff != rc&0xff {
+		// Some APIs fail without recording the error on the connection.
+		return newError(nil, rc)
 	}
-	return err
+	return &Error{Code: int(rc & 0xff), ExtendedCode: int(ext), Msg: capi.Sqlite3Errmsg(db)}
 }

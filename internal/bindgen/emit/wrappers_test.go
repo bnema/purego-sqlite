@@ -129,3 +129,89 @@ FOO_API int foo_item_size(foo_item*);
 		t.Error("generated wrappers are not gofmt-clean Go")
 	}
 }
+
+func TestGenerateWrappersBuffersAndResults(t *testing.T) {
+	h := cparse.Parse([]byte(`
+typedef struct foo foo;
+typedef struct foo_item foo_item;
+typedef unsigned long long foo_u64;
+FOO_API int foo_put(foo*, const void *data, int n, void(*)(void*));
+FOO_API int foo_put64(foo*, const void *data, foo_u64 n, void(*)(void*));
+FOO_API int foo_get(foo*, void *buf, int n, int offset);
+FOO_API int foo_stat(foo*, int op, int *pCur, long long *pHigh);
+FOO_API int foo_item_open(foo*, const char *name, foo_item **ppItem);
+FOO_API int foo_item_close(foo_item*);
+FOO_API int foo_item_step(foo_item*, int n);
+`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`})
+	spec := classify.Spec{
+		Handles: []classify.Handle{
+			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
+			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}, ErrSource: classify.Parent},
+		},
+		IntReturns:  []classify.IntReturnRule{{Pattern: "foo_*", Kind: classify.RC}},
+		Annotations: map[string]classify.Annotation{"foo_item_step": {DoneCodes: []string{"FOO_DONE"}}},
+	}
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := classify.Classify(h.Functions, defs, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{GeneratorName: "foogen", CTypes: map[string]string{
+		"int": "int32", "long long": "int64", "unsigned long long": "uint64", "int*": "*int32", "long long*": "*int64", "const char*": "string",
+	}}
+	w := Wrappers{
+		PackageName: "foo", CAPIImportPath: "example.org/foo/internal/foocapi", FuncsPath: "foo/funcs_gen.go",
+		Receivers: []WrapperReceiver{
+			{GoType: "DB", Var: "db", Path: "foo/db_gen.go"},
+			{GoType: "Item", Var: "it", Path: "foo/item_gen.go", Construct: "newItem(%[1]s, %[2]s)", Dtor: "FooItemClose"},
+		},
+		PublicTypes: map[string]string{"int": "int", "long long": "int64"},
+		SuccessCode: "FOO_OK",
+		Helpers: WrapperHelpers{Handle: "handle", LastError: "lastError", StaticError: "staticError", Load: "load",
+			NotAvailable: "notAvailable", Int32: "toInt32", Clamp: "clamp", RangeError: "rangeError",
+			Transient: "transient", BytesPtr: "bytesPtr", Uint64: "toUint64"},
+	}
+	root := t.TempDir()
+	pending, err := GenerateWrappers(root, h.Header, cfg, bindings, w, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pending) != 0 {
+		t.Fatalf("pending: %v", pending)
+	}
+	db, _ := os.ReadFile(filepath.Join(root, "foo/db_gen.go"))
+	item, _ := os.ReadFile(filepath.Join(root, "foo/item_gen.go"))
+	for _, want := range []string{
+		"func (db *DB) Put(data []byte) error {",
+		"cArg1 := bytesPtr(data)\n\tcArg2, cOK := toInt32(len(data))\n\tif !cOK {\n\t\treturn rangeError(\"data\")",
+		"foocapi.FooPut(cHandle, cArg1, cArg2, transient)\n\truntime.KeepAlive(data)",
+		"cArg2, cOK := toUint64(len(data))",
+		"func (db *DB) Get(buf []byte, offset int) error {",
+		"func (db *DB) Stat(op int) (cur int, high int64, err error) {",
+		"return 0, 0, cErr",
+		"var cArg2 int32\n\tvar cArg3 int64\n\tcRC := foocapi.FooStat(cHandle, cArg1, &cArg2, &cArg3)",
+		"return 0, 0, db.lastError(cRC)\n\t}\n\treturn int(cArg2), cArg3, nil",
+		"func (db *DB) ItemOpen(name string) (*Item, error) {",
+		"var cArg2 unsafe.Pointer\n\tcRC := foocapi.FooItemOpen(cHandle, name, unsafe.Pointer(&cArg2))",
+		"if cArg2 != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, cErr",
+		"return newItem(cArg2, db), nil",
+	} {
+		if !strings.Contains(string(db), want) {
+			t.Errorf("db wrappers missing %q:\n%s", want, db)
+		}
+	}
+	for _, want := range []string{
+		"func (it *Item) Step(n int) (done bool, err error) {",
+		"switch cRC {\n\tcase foocapi.FOO_OK:\n\t\treturn false, nil\n\tcase foocapi.FOO_DONE:\n\t\treturn true, nil\n\t}\n\treturn false, it.lastError(cRC)",
+	} {
+		if !strings.Contains(string(item), want) {
+			t.Errorf("item wrappers missing %q:\n%s", want, item)
+		}
+	}
+	if !isValidGo(string(db)) || !isValidGo(string(item)) {
+		t.Error("generated wrappers are not gofmt-clean Go")
+	}
+}

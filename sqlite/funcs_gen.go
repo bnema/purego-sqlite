@@ -221,3 +221,53 @@ func KeywordCount() int {
 	cRet := capi.Sqlite3KeywordCount()
 	return int(cRet)
 }
+
+// Status calls sqlite3_status.
+func Status(op int, resetFlag int) (current int, highwater int, err error) {
+	if cErr := loadLibrary(); cErr != nil {
+		return 0, 0, cErr
+	}
+	if capi.Sqlite3Status == nil {
+		return 0, 0, notAvailable("sqlite3_status")
+	}
+	cArg0, cOK := int32Arg(op)
+	if !cOK {
+		return 0, 0, argRangeError("op")
+	}
+	cArg3, cOK := int32Arg(resetFlag)
+	if !cOK {
+		return 0, 0, argRangeError("resetFlag")
+	}
+	var cArg1 int32
+	var cArg2 int32
+	cRC := capi.Sqlite3Status(cArg0, &cArg1, &cArg2, cArg3)
+	if cRC != capi.SQLITE_OK {
+		return 0, 0, staticError(cRC)
+	}
+	return int(cArg1), int(cArg2), nil
+}
+
+// Status64 calls sqlite3_status64.
+func Status64(op int, resetFlag int) (current int64, highwater int64, err error) {
+	if cErr := loadLibrary(); cErr != nil {
+		return 0, 0, cErr
+	}
+	if capi.Sqlite3Status64 == nil {
+		return 0, 0, notAvailable("sqlite3_status64")
+	}
+	cArg0, cOK := int32Arg(op)
+	if !cOK {
+		return 0, 0, argRangeError("op")
+	}
+	cArg3, cOK := int32Arg(resetFlag)
+	if !cOK {
+		return 0, 0, argRangeError("resetFlag")
+	}
+	var cArg1 int64
+	var cArg2 int64
+	cRC := capi.Sqlite3Status64(cArg0, &cArg1, &cArg2, cArg3)
+	if cRC != capi.SQLITE_OK {
+		return 0, 0, staticError(cRC)
+	}
+	return cArg1, cArg2, nil
+}

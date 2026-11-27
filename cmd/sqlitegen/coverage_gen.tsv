@@ -1,17 +1,17 @@
-# safe=91 raw=220 skipped=56 total=367 wrapped=73
+# safe=88 raw=219 skipped=60 total=367 wrapped=88
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	safe	ActivateCerod	yes	
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_aggregate_count	skipped			deprecated
 sqlite3_auto_extension	raw			callback
 sqlite3_autovacuum_pages	raw			callback
-sqlite3_backup_finish	safe	Backup.Finish	no	pending-receiver:Backup
-sqlite3_backup_init	raw			unclaimed-param:2:sqlite3*
-sqlite3_backup_pagecount	safe	Backup.Pagecount	no	pending-receiver:Backup
-sqlite3_backup_remaining	safe	Backup.Remaining	no	pending-receiver:Backup
-sqlite3_backup_step	safe	Backup.Step	no	pending-receiver:Backup
-sqlite3_bind_blob	safe	Stmt.BindBlob	no	pending-marshal:bytesIn
-sqlite3_bind_blob64	safe	Stmt.BindBlob64	no	pending-marshal:bytesIn
+sqlite3_backup_finish	skipped			hand-written
+sqlite3_backup_init	skipped			hand-written
+sqlite3_backup_pagecount	safe	Backup.Pagecount	yes	
+sqlite3_backup_remaining	safe	Backup.Remaining	yes	
+sqlite3_backup_step	safe	Backup.Step	yes	
+sqlite3_bind_blob	safe	Stmt.BindBlob	yes	
+sqlite3_bind_blob64	safe	Stmt.BindBlob64	yes	
 sqlite3_bind_double	safe	Stmt.BindDouble	yes	
 sqlite3_bind_int	safe	Stmt.BindInt	yes	
 sqlite3_bind_int64	safe	Stmt.BindInt64	yes	
@@ -26,12 +26,12 @@ sqlite3_bind_text64	raw			callback
 sqlite3_bind_value	raw			unclaimed-param:2:const sqlite3_value*
 sqlite3_bind_zeroblob	safe	Stmt.BindZeroblob	yes	
 sqlite3_bind_zeroblob64	safe	Stmt.BindZeroblob64	yes	
-sqlite3_blob_bytes	safe	Blob.Bytes	no	pending-receiver:Blob
-sqlite3_blob_close	safe	Blob.Close	no	pending-receiver:Blob
-sqlite3_blob_open	safe	Conn.BlobOpen	no	pending-marshal:outHandle
-sqlite3_blob_read	safe	Blob.Read	no	pending-receiver:Blob
-sqlite3_blob_reopen	safe	Blob.Reopen	no	pending-receiver:Blob
-sqlite3_blob_write	safe	Blob.Write	no	pending-receiver:Blob
+sqlite3_blob_bytes	safe	Blob.Bytes	yes	
+sqlite3_blob_close	skipped			hand-written
+sqlite3_blob_open	safe	Conn.BlobOpen	yes	
+sqlite3_blob_read	safe	Blob.Read	yes	
+sqlite3_blob_reopen	safe	Blob.Reopen	yes	
+sqlite3_blob_write	safe	Blob.Write	yes	
 sqlite3_busy_handler	raw			callback
 sqlite3_busy_timeout	safe	Conn.BusyTimeout	yes	
 sqlite3_cancel_auto_extension	raw			callback
@@ -87,13 +87,13 @@ sqlite3_database_file_object	raw			unclaimed-return:sqlite3_file*
 sqlite3_db_cacheflush	safe	Conn.DBCacheflush	yes	
 sqlite3_db_config	skipped			variadic
 sqlite3_db_filename	safe	Conn.DBFilename	yes	
-sqlite3_db_handle	safe	Stmt.DBHandle	no	pending-marshal:handleRet
+sqlite3_db_handle	skipped			hand-written
 sqlite3_db_mutex	raw			unclaimed-return:sqlite3_mutex*
 sqlite3_db_name	safe	Conn.DBName	yes	
 sqlite3_db_readonly	safe	Conn.DBReadonly	yes	
 sqlite3_db_release_memory	safe	Conn.DBReleaseMemory	yes	
-sqlite3_db_status	safe	Conn.DBStatus	no	pending-marshal:outScalar
-sqlite3_db_status64	safe	Conn.DBStatus64	no	pending-marshal:outScalar
+sqlite3_db_status	safe	Conn.DBStatus	yes	
+sqlite3_db_status64	safe	Conn.DBStatus64	yes	
 sqlite3_declare_vtab	raw			ambiguous-int-return
 sqlite3_deserialize	raw			unclaimed-param:2:unsigned char*
 sqlite3_drop_modules	raw			unclaimed-param:1:const char**
@@ -222,8 +222,8 @@ sqlite3_soft_heap_limit	skipped			deprecated
 sqlite3_soft_heap_limit64	safe	SoftHeapLimit64	yes	
 sqlite3_sourceid	safe	Sourceid	yes	
 sqlite3_sql	safe	Stmt.SQL	yes	
-sqlite3_status	safe	Status	no	pending-marshal:outScalar
-sqlite3_status64	safe	Status64	no	pending-marshal:outScalar
+sqlite3_status	safe	Status	yes	
+sqlite3_status64	safe	Status64	yes	
 sqlite3_step	skipped			hand-written
 sqlite3_stmt_busy	safe	Stmt.Busy	yes	
 sqlite3_stmt_explain	raw			ambiguous-int-return
@@ -303,7 +303,7 @@ sqlite3_vtab_on_conflict	raw			ambiguous-int-return
 sqlite3_vtab_rhs_value	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_wal_autocheckpoint	safe	Conn.WALAutocheckpoint	yes	
 sqlite3_wal_checkpoint	safe	Conn.WALCheckpoint	yes	
-sqlite3_wal_checkpoint_v2	safe	Conn.WALCheckpointV2	no	pending-marshal:outScalar
+sqlite3_wal_checkpoint_v2	safe	Conn.WALCheckpointV2	yes	
 sqlite3_wal_hook	raw			callback
 sqlite3_win32_set_directory	raw			unclaimed-param:1:void*
 sqlite3_win32_set_directory16	skipped			utf16

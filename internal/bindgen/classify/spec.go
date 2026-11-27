@@ -56,6 +56,7 @@ const (
 // hand-written functions, whose raw bindings must be able to pass NULL.
 type Annotation struct {
 	Return      IntReturnKind
+	DoneCodes   []string // result-code constants meaning success with completion, e.g. FOO_DONE
 	Nullable    []int
 	OwnedReturn ReturnOwnership
 	Rename      string
@@ -107,6 +108,11 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 			}
 			if !isPointerTo(fn.Params[index].Type, false, "char", true) {
 				return fmt.Errorf("annotation for %s marks parameter %d nullable, but it is not const char*", name, index)
+			}
+		}
+		for _, code := range annotation.DoneCodes {
+			if code == "" {
+				return fmt.Errorf("annotation for %s has an empty done code", name)
 			}
 		}
 		if annotation.Skip && annotation.Reason == "" {

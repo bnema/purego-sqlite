@@ -219,6 +219,14 @@ var classifySpec = classify.Spec{
 		"sqlite3_reset":          {HandWritten: true},
 		"sqlite3_clear_bindings": {HandWritten: true},
 		"sqlite3_interrupt":      {HandWritten: true},
+		// Stmt.Conn returns the owning *Conn; a second wrapper would break ownership.
+		"sqlite3_db_handle": {HandWritten: true},
+		// Blob.Close and Backup.Close are idempotent; Conn.Backup takes two connections.
+		"sqlite3_blob_close":    {HandWritten: true},
+		"sqlite3_backup_init":   {HandWritten: true},
+		"sqlite3_backup_finish": {HandWritten: true},
+		// Step returns SQLITE_DONE once every page is copied.
+		"sqlite3_backup_step": {DoneCodes: []string{"SQLITE_DONE"}},
 	},
 	Skips: []classify.SkipRule{
 		{Pattern: "*16*", Reason: "utf16"},
@@ -292,6 +300,9 @@ var wrappers = emit.Wrappers{
 	Receivers: []emit.WrapperReceiver{
 		{GoType: "Conn", Var: "db", Path: "sqlite/conn_gen.go"},
 		{GoType: "Stmt", Var: "s", Path: "sqlite/stmt_gen.go"},
+		// Blobs report errors on, and must not outlive, their connection.
+		{GoType: "Blob", Var: "b", Path: "sqlite/blob_gen.go", Construct: "&Blob{ptr: %[1]s, db: %[2]s}", Dtor: "Sqlite3BlobClose"},
+		{GoType: "Backup", Var: "bk", Path: "sqlite/backup_gen.go"},
 	},
 	PublicTypes: map[string]string{
 		"int":                    "int",
@@ -314,5 +325,8 @@ var wrappers = emit.Wrappers{
 		AddrString:   "goStringAddr",
 		OwnedString:  "ownedString",
 		Errmsg:       "withErrmsg",
+		Transient:    "transientDestructor",
+		BytesPtr:     "bytesPtr",
+		Uint64:       "uint64Arg",
 	},
 }

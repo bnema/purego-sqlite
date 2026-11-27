@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/classify"
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -29,6 +30,12 @@ type WrapperReceiver struct {
 	GoType string
 	Var    string // receiver variable name
 	Path   string
+	// Construct is a Go expression format building a value of GoType from
+	// %[1]s, the new raw handle, and %[2]s, the receiver of the constructing
+	// method (empty without one). Constructors returning this handle are
+	// emitted only when Construct is set.
+	Construct string
+	Dtor      string // raw function variable releasing a handle after a failed constructor
 }
 
 // WrapperHelpers names hand-written helpers called by generated code.
@@ -46,10 +53,13 @@ type WrapperHelpers struct {
 	AddrString   string // func(uintptr) string copying a borrowed C string; 0 gives ""
 	OwnedString  string // func(*byte) string copying then freeing a C string; nil gives ""
 	Errmsg       string // func(err error, msg *byte) error: frees msg and, if err is set, uses msg as its message
+	Transient    string // uintptr destructor constant telling C to copy input bytes
+	BytesPtr     string // func([]byte) unsafe.Pointer: nil for a nil slice, a static byte for an empty one
+	Uint64       string // func(int) (uint64, bool) range-checked conversion
 }
 
 // Reserved local names in generated bodies; cArg<N> locals are reserved per call.
-var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cRet", "cOK"}
+var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cRet", "cOK", "err", "done"}
 
 type wrapperParam struct{ Name, Type string }
 
@@ -60,20 +70,121 @@ type wrapperConv struct {
 	Checked           bool
 }
 
+type wrapperOut struct {
+	Name, Type, Local, Expr string
+}
+
 type wrapperMethod struct {
 	CName, GoName, CVar string
 	Recv                *WrapperReceiver
 	Notes               []string
 	Params              []wrapperParam
 	Convs               []wrapperConv
+	Locals              []wrapperParam // zero-valued locals passed by pointer
 	KeepAlive           []string
 	Errmsg              string // *byte local receiving an error message
 	Call                string // qualified raw call expression
-	Result              string // public result type, empty for void
+	Outs                []wrapperOut
+	Result              string // public result type of the return value, empty for void or error
 	IsError             bool
 	Zero                string // value returned for a closed receiver
 	Return              string // expression of cRet returned for value results
 	ErrFunc             string // error builder for result codes
+	Done                []string
+	Ctor                *wrapperCtor
+}
+
+// wrapperCtor returns a constructed handle from a T** out parameter.
+type wrapperCtor struct {
+	Local, Type, Construct, Dtor string
+}
+
+// Signature returns the Go result list. Results are named only when out
+// parameters or a done flag need documenting names.
+func (m wrapperMethod) Signature() string {
+	type result struct{ name, typ string }
+	var rs []result
+	if m.Ctor != nil {
+		rs = append(rs, result{"", "*" + m.Ctor.Type})
+	}
+	if len(m.Done) > 0 {
+		rs = append(rs, result{"done", "bool"})
+	}
+	for _, o := range m.Outs {
+		rs = append(rs, result{o.Name, o.Type})
+	}
+	if m.Result != "" {
+		rs = append(rs, result{"", m.Result})
+	}
+	if m.IsError {
+		rs = append(rs, result{"err", "error"})
+	}
+	named := len(m.Outs) > 0 || len(m.Done) > 0
+	parts := make([]string, len(rs))
+	for i, r := range rs {
+		switch {
+		case !named:
+			parts[i] = r.typ
+		case r.name == "":
+			parts[i] = fmt.Sprintf("r%d %s", i, r.typ)
+		default:
+			parts[i] = r.name + " " + r.typ
+		}
+	}
+	switch len(parts) {
+	case 0:
+		return ""
+	case 1:
+		if !named {
+			return " " + parts[0]
+		}
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
+}
+
+// ZeroReturn lists the zero values for an early return with err.
+func (m wrapperMethod) ZeroReturn(err string) string {
+	var parts []string
+	if m.Ctor != nil {
+		parts = append(parts, "nil")
+	}
+	if len(m.Done) > 0 {
+		parts = append(parts, "false")
+	}
+	for _, o := range m.Outs {
+		parts = append(parts, zeroValue(o.Type))
+	}
+	if m.Result != "" {
+		parts = append(parts, m.Zero)
+	}
+	if m.IsError {
+		parts = append(parts, err)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// OutReturn lists done (when non-empty), the out values, then err.
+func (m wrapperMethod) OutReturn(done, err string) string {
+	var parts []string
+	if done != "" {
+		parts = append(parts, done)
+	}
+	for _, o := range m.Outs {
+		parts = append(parts, o.Expr)
+	}
+	return strings.Join(append(parts, err), ", ")
+}
+
+func zeroValue(goType string) string {
+	switch {
+	case goType == "bool":
+		return "false"
+	case goType == "string":
+		return `""`
+	case strings.HasPrefix(goType, "*"), strings.HasPrefix(goType, "[]"):
+		return "nil"
+	}
+	return "0"
 }
 
 type wrapperFile struct {
@@ -137,7 +248,7 @@ func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []cl
 		f := files[key]
 		f.Methods = append(f.Methods, m)
 		f.Runtime = f.Runtime || len(m.KeepAlive) > 0
-		f.Unsafe = f.Unsafe || m.Errmsg != ""
+		f.Unsafe = f.Unsafe || m.Errmsg != "" || m.Ctor != nil || strings.Contains(m.Call, "unsafe.")
 	}
 	write := func(key, path string) error {
 		out, err := emitTemplate("wrappers.tmpl", files[key])
@@ -175,13 +286,21 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		}
 	}
 	marshals := make(map[int]classify.Marshal, len(b.Params))
+	claimed := make(map[int]bool) // length and destructor parameters of byte groups
 	for _, p := range b.Params {
 		switch p.Kind {
-		case classify.Receiver, classify.Scalar, classify.StrIn, classify.StrInNullable, classify.ErrmsgOut:
+		case classify.Receiver, classify.Scalar, classify.StrIn, classify.StrInNullable, classify.ErrmsgOut,
+			classify.BytesIn, classify.BytesOut, classify.OutScalar, classify.OutHandle:
 		default:
 			return m, "pending-marshal:" + p.Kind.String(), nil
 		}
 		marshals[p.Index] = p
+		if p.Len >= 0 {
+			claimed[p.Len] = true
+		}
+		if p.Dtor >= 0 {
+			claimed[p.Dtor] = true
+		}
 	}
 	var ret *classify.Marshal
 	if n := len(b.Results); n > 0 && b.Results[n-1].Index == classify.ReturnIndex {
@@ -192,6 +311,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			return m, "pending-marshal:" + ret.Kind.String(), nil
 		}
 	}
+	isRC := ret != nil && ret.Kind == classify.ResultCode
 	raw, err := lowerABI(fn, defs, cfg)
 	if err != nil {
 		return m, "", err
@@ -218,38 +338,103 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 	conversion := func(public, rawType string) string {
 		return fmt.Sprintf("pending-conversion:%s->%s", public, rawType)
 	}
-	args := make([]string, 0, len(raw.Params))
-	for i, p := range raw.Params {
-		marshal, local := marshals[i], fmt.Sprintf("cArg%d", i)
-		if marshal.Kind == classify.Receiver {
-			args = append(args, "cHandle")
-			continue
-		}
-		if marshal.Kind == classify.ErrmsgOut {
-			if p.GoType != "unsafe.Pointer" || m.Errmsg != "" {
-				return m, conversion("errmsg", p.GoType), nil
-			}
-			m.Errmsg = local
-			args = append(args, "unsafe.Pointer(&"+local+")")
-			continue
-		}
-		name := p.GoName // synthetic for unnamed and keyword parameters
+	paramName := func(i int) (string, error) {
+		name := raw.Params[i].GoName // synthetic for unnamed and keyword parameters
 		if c := fn.Params[i].CName; c != "" {
 			if camel := naming.LowerCamel(c); token.IsIdentifier(camel) && !goKeywords[camel] {
 				name = camel
 			}
 		}
 		if reserved[name] {
-			return m, "", fmt.Errorf("%s: parameter %s collides with a generated local", fn.CName, name)
+			return "", fmt.Errorf("%s: parameter %s collides with a generated local", fn.CName, name)
 		}
 		reserved[name] = true
+		return name, nil
+	}
+	// lengthArg converts len(name) to the raw type of length parameter li.
+	lengthArg := func(li int, name string) (string, string) {
+		local := fmt.Sprintf("cArg%d", li)
+		switch raw.Params[li].GoType {
+		case "int32":
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true})
+		case "uint64":
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true})
+		default:
+			return "", conversion("length", raw.Params[li].GoType)
+		}
+		return local, ""
+	}
+	args := make([]string, len(raw.Params))
+	for i, p := range raw.Params {
+		if claimed[i] {
+			continue // filled by its byte group
+		}
+		marshal, local := marshals[i], fmt.Sprintf("cArg%d", i)
+		switch marshal.Kind {
+		case classify.Receiver:
+			args[i] = "cHandle"
+			continue
+		case classify.ErrmsgOut:
+			if p.GoType != "unsafe.Pointer" || m.Errmsg != "" {
+				return m, conversion("errmsg", p.GoType), nil
+			}
+			m.Errmsg = local
+			args[i] = "unsafe.Pointer(&" + local + ")"
+			continue
+		case classify.OutHandle:
+			r := receivers[marshal.Handle.GoType]
+			if r == nil || r.Construct == "" || !isRC || m.Ctor != nil || p.GoType != "unsafe.Pointer" {
+				return m, "pending-marshal:outHandle", nil
+			}
+			m.Ctor = &wrapperCtor{Local: local, Type: r.GoType, Dtor: r.Dtor}
+			recv := ""
+			if m.Recv != nil {
+				recv = m.Recv.Var
+			}
+			m.Ctor.Construct = fmt.Sprintf(r.Construct, local, recv)
+			args[i] = "unsafe.Pointer(&" + local + ")"
+			continue
+		case classify.OutScalar:
+			elem, ok := strings.CutPrefix(p.GoType, "*")
+			if !ok || !isRC {
+				return m, "pending-marshal:outScalar", nil
+			}
+			typ, ok := w.PublicTypes[cmodel.Spelling(mustResolve(defs, *fn.Params[i].Type.Elem))]
+			if !ok {
+				return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
+			}
+			name, err := paramName(i)
+			if err != nil {
+				return m, "", err
+			}
+			reserved[name] = false // a result, not a parameter
+			m.Locals = append(m.Locals, wrapperParam{Name: local, Type: elem})
+			// Drop the C pointer prefix: pCurrent -> current, pnLog -> nLog.
+			out := wrapperOut{Name: name, Type: typ, Local: local, Expr: local}
+			if rest, ok := strings.CutPrefix(name, "p"); ok && rest != "" && (unicode.IsUpper(rune(rest[0])) || strings.HasPrefix(rest, "n") && len(rest) > 1 && unicode.IsUpper(rune(rest[1]))) {
+				if short := naming.LowerFirst(rest); token.IsIdentifier(short) && !goKeywords[short] && !reserved[short] {
+					out.Name = short
+				}
+			}
+			reserved[out.Name] = true
+			if typ != elem {
+				out.Expr = typ + "(" + local + ")"
+			}
+			m.Outs = append(m.Outs, out)
+			args[i] = "&" + local
+			continue
+		}
+		name, err := paramName(i)
+		if err != nil {
+			return m, "", err
+		}
 		switch marshal.Kind {
 		case classify.StrIn:
 			if p.GoType != "string" {
 				return m, conversion("string", p.GoType), nil
 			}
 			m.Params = append(m.Params, wrapperParam{Name: name, Type: "string"})
-			args = append(args, name)
+			args[i] = name
 			continue
 		case classify.StrInNullable:
 			if p.GoType != "*byte" {
@@ -259,7 +444,30 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			m.Notes = append(m.Notes, fmt.Sprintf("An empty %s passes NULL.", name))
 			m.Convs = append(m.Convs, wrapperConv{Local: local, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Nullable, name)})
 			m.KeepAlive = append(m.KeepAlive, local)
-			args = append(args, local)
+			args[i] = local
+			continue
+		case classify.BytesIn, classify.BytesOut:
+			if p.GoType != "unsafe.Pointer" || !isRC {
+				return m, "pending-marshal:" + marshal.Kind.String(), nil
+			}
+			m.Params = append(m.Params, wrapperParam{Name: name, Type: "[]byte"})
+			if marshal.Kind == classify.BytesIn {
+				m.Notes = append(m.Notes, fmt.Sprintf("A nil %s passes NULL; an empty non-nil %s passes an empty buffer.", name, name))
+			}
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Expr: fmt.Sprintf("%s(%s)", w.Helpers.BytesPtr, name)})
+			m.KeepAlive = append(m.KeepAlive, name)
+			args[i] = local
+			n, reason := lengthArg(marshal.Len, name)
+			if reason != "" {
+				return m, reason, nil
+			}
+			args[marshal.Len] = n
+			if marshal.Dtor >= 0 {
+				if raw.Params[marshal.Dtor].GoType != "uintptr" {
+					return m, conversion("destructor", raw.Params[marshal.Dtor].GoType), nil
+				}
+				args[marshal.Dtor] = w.Helpers.Transient
+			}
 			continue
 		}
 		typ, ok := public(fn.Params[i].Type)
@@ -269,27 +477,34 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		m.Params = append(m.Params, wrapperParam{Name: name, Type: typ})
 		switch {
 		case typ == p.GoType:
-			args = append(args, name)
+			args[i] = name
 		case typ == "int" && p.GoType == "int32":
 			conv := wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Clamp, name)}
-			if ret != nil && ret.Kind == classify.ResultCode {
+			if isRC {
 				conv.Expr, conv.Checked = fmt.Sprintf("%s(%s)", w.Helpers.Int32, name), true
 			}
 			m.Convs = append(m.Convs, conv)
-			args = append(args, local)
+			args[i] = local
 		default:
 			return m, conversion(typ, p.GoType), nil
 		}
 	}
 	m.Call = fmt.Sprintf("%s.%s(%s)", capi, m.CVar, strings.Join(args, ", "))
-	if m.Errmsg != "" && (ret == nil || ret.Kind != classify.ResultCode) {
+	if m.Errmsg != "" && !isRC {
 		return m, "pending-marshal:errmsgOut-without-result-code", nil
 	}
+	if m.Errmsg != "" && (m.Ctor != nil || len(m.Outs) > 0 || len(b.DoneCodes) > 0) {
+		return m, "pending-marshal:errmsgOut-with-results", nil
+	}
+	if m.Ctor != nil && (len(m.Outs) > 0 || len(b.DoneCodes) > 0) {
+		return m, "pending-marshal:outHandle-with-results", nil
+	}
+	m.Done = b.DoneCodes
 
 	switch {
 	case ret == nil:
 	case ret.Kind == classify.ResultCode:
-		m.Result, m.IsError = "error", true
+		m.IsError = true
 		if m.Recv != nil {
 			m.ErrFunc = m.Recv.Var + "." + w.Helpers.LastError
 		} else {
@@ -325,4 +540,11 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		}
 	}
 	return m, "", nil
+}
+
+func mustResolve(defs cmodel.Typedefs, t cmodel.Type) cmodel.Type {
+	if r, err := defs.Resolve(t); err == nil {
+		return r
+	}
+	return t
 }
