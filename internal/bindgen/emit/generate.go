@@ -13,6 +13,7 @@ import (
 
 // Config describes generated source and selection of bindings.
 type Config struct {
+	AllowMissingOverrides  bool // warn instead of failing for overrides absent from a partial header
 	Initialisms            map[string]bool
 	NameTransform          func(string) string
 	ReturnTypes            map[string]string // result-specific mappings, before shared CTypes
@@ -69,7 +70,7 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 			return fmt.Errorf("non-local output path %q", file.Path)
 		}
 	}
-	if err := validateOverrides(hdr, cfg); err != nil {
+	if err := validateOverrides(hdr, cfg, logf); err != nil {
 		return err
 	}
 	// Separate regular functions from variadic functions with supported arities.
@@ -84,6 +85,10 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 		if ovr != nil && ovr.Skip {
 			continue
 		}
+		if fn.IsVariadic && (ovr == nil || len(ovr.Arities) == 0) {
+			logf("skipping variadic %s: no arity override", fn.CName)
+			continue
+		}
 		lowered, err := lowerABI(fn, defs, cfg)
 		if err != nil {
 			return err
@@ -95,10 +100,6 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 		}
 		if !fn.IsVariadic {
 			regular = append(regular, lowered)
-			continue
-		}
-		if ovr == nil || len(ovr.Arities) == 0 {
-			logf("skipping variadic %s: no arity override", fn.CName)
 			continue
 		}
 		vd := variadicFuncData{loweredFunction: lowered}

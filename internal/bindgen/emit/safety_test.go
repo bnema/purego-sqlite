@@ -45,8 +45,14 @@ func TestGenerateSafety(t *testing.T) {
 		{"duplicate arity", "FOO_API void foo_ok(int, ...);", "duplicate variadic arity", func(c *Config, _ *cparse.Config) {
 			c.Overrides = []cmodel.Override{{Name: "foo_ok", Arities: []int{1, 1}}}
 		}},
-		{"float parameter", "FOO_API void foo_ok(double, ...);", "parameter 0 needs floating-point ABI", nil},
-		{"float result", "FOO_API double foo_ok(int, ...);", "return needs floating-point ABI", nil},
+		{"below fixed", "FOO_API void foo_ok(int, ...);", "below 1 fixed parameters", selectArity(0)},
+		{"above native limit", "FOO_API void foo_ok(int, ...);", "exceeds SyscallN limit 32", selectArity(33)},
+		{"native limit", "FOO_API void foo_ok(int, ...);", "", selectArity(32)},
+		{"unselected variadic", "FOO_API void foo_ok(mystery, ...);", "", nil},
+		{"selected variadic", "FOO_API void foo_ok(mystery, ...);", "unmapped by-value type", selectArity(1)},
+		{"unknown function override", "FOO_API void foo_other(void);", "function override for unknown function", selectArity(1)},
+		{"float parameter", "FOO_API void foo_ok(double, ...);", "parameter 0 needs floating-point ABI", selectArity(1)},
+		{"float result", "FOO_API double foo_ok(int, ...);", "return needs floating-point ABI", selectArity(1)},
 		{"explicit skip", "FOO_API double foo_ok(int, ...);", "", func(c *Config, _ *cparse.Config) { c.Overrides = []cmodel.Override{{Name: "foo_ok", Skip: true}} }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -117,5 +123,11 @@ FOO_API void foo_write(char *buf, struct opaque *p);
 		if obj == nil || obj.Type().String() != want {
 			t.Errorf("%s: got %v, want %s", name, obj, want)
 		}
+	}
+}
+
+func selectArity(n int) func(*Config, *cparse.Config) {
+	return func(c *Config, _ *cparse.Config) {
+		c.Overrides = []cmodel.Override{{Name: "foo_ok", Arities: []int{n}}}
 	}
 }

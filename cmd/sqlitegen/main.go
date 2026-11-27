@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"log"
@@ -39,7 +40,9 @@ func run(header, outDir string) error {
 		log.Printf("header:%d: %s: %s", d.Line, d.Reason, d.Text)
 	}
 
-	if err := emit.Generate(outDir, hdr.Header, emitConfig, log.Printf); err != nil {
+	cfg := emitConfig
+	cfg.AllowMissingOverrides = !bytes.Equal(data, defaultHeader)
+	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
 		return err
 	}
 	log.Println("done")

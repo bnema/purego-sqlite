@@ -27,3 +27,18 @@ func TestLowerDefines(t *testing.T) {
 		t.Fatalf("skip diagnostics: %v", logs)
 	}
 }
+
+func TestCConstantOperatorsAndSuffixes(t *testing.T) {
+	input := []cmodel.Define{
+		{CName: "HEX", Value: "0xFEULL"}, {CName: "DEC", Value: "42Lu"}, {CName: "MASK", Value: "(15 & 7)"},
+		{CName: "DIV", Value: "1/2"}, {CName: "MOD", Value: "5%2"}, {CName: "XOR", Value: "1^2"},
+	}
+	logs := 0
+	got := lowerDefines(input, cmodel.DefineConfig{}, func(string, ...any) { logs++ })
+	want := append([]cmodel.Define(nil), input[:3]...)
+	want[0].Value = "0xFE"
+	want[1].Value = "42"
+	if !reflect.DeepEqual(got, want) || logs != 3 {
+		t.Fatalf("got %+v with %d skips, want %+v", got, logs, want)
+	}
+}

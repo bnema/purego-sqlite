@@ -15,7 +15,7 @@ type typedefs map[string]cmodel.Typedef
 func selectTypedefs(input []cmodel.Typedef, choices map[string]string) (typedefs, error) {
 	selected := make(typedefs)
 	for _, td := range input {
-		if choice, ok := choices[td.Name]; ok && choice != typedefSpelling(td) && !(choice == "funcptr" && td.Kind == cmodel.TypedefFuncPtr) {
+		if choice, ok := choices[td.Name]; ok && choice != typedefSpelling(td) && (choice != "funcptr" || td.Kind != cmodel.TypedefFuncPtr) {
 			continue
 		}
 		if prev, ok := selected[td.Name]; ok && typedefSpelling(prev) != typedefSpelling(td) {
@@ -173,7 +173,18 @@ func lowerABI(fn cmodel.Function, defs typedefs, cfg Config) (loweredFunction, e
 	return out, nil
 }
 
-func validateOverrides(hdr *cmodel.Header, cfg Config) error {
+// SyscallN accepts at most 32 argument words in the pinned purego backend.
+const maxSyscallArgs = 32
+
+func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) error {
+	missing := func(kind, name string) error {
+		err := fmt.Errorf("%s override for unknown function %s", kind, name)
+		if !cfg.AllowMissingOverrides {
+			return err
+		}
+		logf("warning: %v", err)
+		return nil
+	}
 	counts := make(map[string]int)
 	for _, f := range hdr.Functions {
 		counts[f.CName] = len(f.Params)
@@ -181,7 +192,10 @@ func validateOverrides(hdr *cmodel.Header, cfg Config) error {
 	for name, overrides := range cfg.ParamOverrides {
 		count, ok := counts[name]
 		if !ok {
-			return fmt.Errorf("parameter override for unknown function %s", name)
+			if err := missing("parameter", name); err != nil {
+				return err
+			}
+			continue
 		}
 		for i, typ := range overrides {
 			if i < 0 || i >= count {
@@ -193,6 +207,13 @@ func validateOverrides(hdr *cmodel.Header, cfg Config) error {
 		}
 	}
 	for _, o := range cfg.Overrides {
+		fixed, ok := counts[o.Name]
+		if !ok {
+			if err := missing("function", o.Name); err != nil {
+				return err
+			}
+			continue
+		}
 		seen := make(map[int]bool)
 		for _, n := range o.Arities {
 			if n < 0 {
@@ -200,6 +221,12 @@ func validateOverrides(hdr *cmodel.Header, cfg Config) error {
 			}
 			if seen[n] {
 				return fmt.Errorf("%s: duplicate variadic arity %d", o.Name, n)
+			}
+			if n < fixed {
+				return fmt.Errorf("%s: variadic arity %d below %d fixed parameters", o.Name, n, fixed)
+			}
+			if n > maxSyscallArgs {
+				return fmt.Errorf("%s: variadic arity %d exceeds SyscallN limit %d", o.Name, n, maxSyscallArgs)
 			}
 			seen[n] = true
 		}
