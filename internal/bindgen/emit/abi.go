@@ -173,10 +173,15 @@ func lowerABI(fn cmodel.Function, defs typedefs, cfg Config) (loweredFunction, e
 	return out, nil
 }
 
-// SyscallN accepts at most 32 argument words in the pinned purego backend.
-const maxSyscallArgs = 32
-
 func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) error {
+	maxSyscallArgs := cfg.MaxSyscallArgs
+	if maxSyscallArgs == 0 {
+		maxSyscallArgs = 15
+	}
+	if maxSyscallArgs < 0 {
+		return fmt.Errorf("negative SyscallN argument limit %d", maxSyscallArgs)
+	}
+
 	missing := func(kind, name string) error {
 		err := fmt.Errorf("%s override for unknown function %s", kind, name)
 		if !cfg.AllowMissingOverrides {

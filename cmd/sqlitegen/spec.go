@@ -73,6 +73,7 @@ const (
 )
 
 var emitConfig = emit.Config{
+	MaxSyscallArgs: 15, // purego Linux ppc64le marshals only a1 through a15
 	ParamOverrides: map[string]map[int]string{"sqlite3_vsnprintf": {1: "*byte"}},
 	CTypes: map[string]string{
 		"void":                 "",

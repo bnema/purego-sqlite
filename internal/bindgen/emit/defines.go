@@ -18,6 +18,7 @@ func lowerDefines(defines []cmodel.Define, cfg cmodel.DefineConfig, logf func(st
 	pkg := types.NewPackage("bindings", "bindings")
 	var out []cmodel.Define
 	safeInts := make(map[string]bool)
+	bareExprs := make(map[string]bool)
 	for _, d := range defines {
 		var reason error
 		switch {
@@ -29,7 +30,7 @@ func lowerDefines(defines []cmodel.Define, cfg cmodel.DefineConfig, logf func(st
 			original := d.Value
 			d.Value, reason = normalizeConstant(d.Value)
 			if reason == nil {
-				reason = checkConstant(pkg, d, safeInts, d.Value != original)
+				reason = checkConstant(pkg, d, safeInts, bareExprs, d.Value != original)
 			}
 		}
 		if reason != nil {
@@ -41,13 +42,14 @@ func lowerDefines(defines []cmodel.Define, cfg cmodel.DefineConfig, logf func(st
 	return out
 }
 
-func checkConstant(pkg *types.Package, d cmodel.Define, safeInts map[string]bool, normalized bool) error {
+func checkConstant(pkg *types.Package, d cmodel.Define, safeInts, bareExprs map[string]bool, normalized bool) error {
 	fset := token.NewFileSet()
 	expr, err := parser.ParseExprFrom(fset, "", d.Value, 0)
 	if err != nil {
 		return fmt.Errorf("not a constant expression")
 	}
 	var invalid ast.Node
+	var bareReference string
 	ast.Inspect(expr, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case nil, *ast.ParenExpr:
@@ -68,6 +70,9 @@ func checkConstant(pkg *types.Package, d cmodel.Define, safeInts map[string]bool
 				invalid = n
 			}
 		case *ast.Ident:
+			if bareExprs[n.Name] {
+				bareReference = n.Name
+			}
 			if pkg.Scope().Lookup(n.Name) == nil {
 				invalid = n
 			}
@@ -81,6 +86,9 @@ func checkConstant(pkg *types.Package, d cmodel.Define, safeInts map[string]bool
 	}
 	if invalid != nil {
 		return fmt.Errorf("unsupported constant expression")
+	}
+	if bareReference != "" {
+		return fmt.Errorf("references unparenthesized expression macro %s", bareReference)
 	}
 	var info types.Info
 	info.Types = make(map[ast.Expr]types.TypeAndValue)
@@ -147,10 +155,14 @@ func checkConstant(pkg *types.Package, d cmodel.Define, safeInts map[string]bool
 	switch bare.(type) {
 	case *ast.BinaryExpr, *ast.UnaryExpr:
 		if !check(expr) {
-			return fmt.Errorf("C arithmetic width, type, or precedence is not verified")
+			return fmt.Errorf("cannot verify C arithmetic width, type, or precedence")
 		}
 	}
 	safeInts[d.CName] = check(expr) && (!normalized || strings.Contains(d.Value, "^"))
+	switch expr.(type) {
+	case *ast.BinaryExpr, *ast.UnaryExpr:
+		bareExprs[d.CName] = true
+	}
 	pkg.Scope().Insert(types.NewConst(token.NoPos, pkg, d.CName, tv.Type, tv.Value))
 	return nil
 }

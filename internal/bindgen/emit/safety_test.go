@@ -46,8 +46,9 @@ func TestGenerateSafety(t *testing.T) {
 			c.Overrides = []cmodel.Override{{Name: "foo_ok", Arities: []int{1, 1}}}
 		}},
 		{"below fixed", "FOO_API void foo_ok(int, ...);", "below 1 fixed parameters", selectArity(0)},
-		{"above native limit", "FOO_API void foo_ok(int, ...);", "exceeds SyscallN limit 32", selectArity(33)},
-		{"native limit", "FOO_API void foo_ok(int, ...);", "", selectArity(32)},
+		{"above native limit", "FOO_API void foo_ok(int, ...);", "exceeds SyscallN limit 15", selectArity(16)},
+		{"configured limit", "FOO_API void foo_ok(int, ...);", "exceeds SyscallN limit 2", func(c *Config, p *cparse.Config) { c.MaxSyscallArgs = 2; selectArity(3)(c, p) }},
+		{"native limit", "FOO_API void foo_ok(int, ...);", "", selectArity(15)},
 		{"unselected variadic", "FOO_API void foo_ok(mystery, ...);", "", nil},
 		{"selected variadic", "FOO_API void foo_ok(mystery, ...);", "unmapped by-value type", selectArity(1)},
 		{"unknown function override", "FOO_API void foo_other(void);", "function override for unknown function", selectArity(1)},

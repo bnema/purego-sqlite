@@ -42,3 +42,12 @@ func TestCConstantOperatorsAndSuffixes(t *testing.T) {
 		t.Fatalf("got %+v with %d skips, want %+v", got, logs, want)
 	}
 }
+
+func TestRejectTextualExpansionOfBareMacro(t *testing.T) {
+	var logs []string
+	got := lowerDefines([]cmodel.Define{{CName: "A", Value: "1+2"}, {CName: "B", Value: "A*3"}, {CName: "C", Value: "(1+2)"}, {CName: "D", Value: "C*3"}}, cmodel.DefineConfig{}, func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	want := []cmodel.Define{{CName: "A", Value: "1+2"}, {CName: "C", Value: "(1+2)"}, {CName: "D", Value: "C*3"}}
+	if !reflect.DeepEqual(got, want) || len(logs) != 1 || !strings.Contains(logs[0], "skipping define B: references unparenthesized expression macro A") {
+		t.Fatalf("got %+v; skips: %v", got, logs)
+	}
+}

@@ -111,6 +111,13 @@ func (p parser) parseFunction(line string) (cmodel.Function, error) {
 		}
 		return cmodel.Function{}, fmt.Errorf("expected function declaration")
 	}
+	// A parenthesized identifier is equivalent to a bare declarator name.
+	if name, tail, balanced := parenthesized("(" + args); balanced && identifier.MatchString(strings.TrimSpace(name)) {
+		if tail, found := strings.CutPrefix(strings.TrimSpace(tail), "("); found {
+			prefix = strings.TrimSpace(prefix) + " " + strings.TrimSpace(name)
+			args = tail
+		}
+	}
 	// Identify the candidate before validating its return declarator, so an
 	// unsupported return spelling cannot hide a matching function.
 	tokens := declaratorToken.FindAllString(prefix, -1)

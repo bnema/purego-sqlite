@@ -13,6 +13,7 @@ import (
 
 // Config describes generated source and selection of bindings.
 type Config struct {
+	MaxSyscallArgs         int  // target argument-word limit; zero uses the portable default of 15
 	AllowMissingOverrides  bool // warn instead of failing for overrides absent from a partial header
 	Initialisms            map[string]bool
 	NameTransform          func(string) string

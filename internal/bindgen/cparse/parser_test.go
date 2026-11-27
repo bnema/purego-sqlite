@@ -187,3 +187,10 @@ func TestSplicingBeforeCommentsAndDiagnosticsWithoutMacro(t *testing.T) {
 		t.Fatalf("diagnostics: %+v", h.Unsupported)
 	}
 }
+
+func TestParenthesizedFunctionName(t *testing.T) {
+	h := Parse([]byte("int (foo_run)(void);"), Config{FunctionNamePattern: `foo_\w+`})
+	if len(h.Functions) != 1 || h.Functions[0].CName != "foo_run" || h.Functions[0].ReturnCType != "int" || len(h.Functions[0].Params) != 0 || len(h.Unsupported) != 0 {
+		t.Fatalf("functions: %+v; diagnostics: %+v", h.Functions, h.Unsupported)
+	}
+}
