@@ -3,8 +3,14 @@
 package sqlite_test
 
 import (
+	"context"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
+
+	"bnema.dev/purego-sqlite/internal/capi"
 
 	"bnema.dev/purego-sqlite/sqlite"
 	"github.com/stretchr/testify/require"
@@ -141,6 +147,9 @@ func TestReturningUnderLock(t *testing.T) {
 	a, err := sqlite.Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, a.Close()) })
+	if capi.Sqlite3LibversionNumber() < 3035000 {
+		t.Skip("RETURNING requires SQLite 3.35.0 or later")
+	}
 	_, err = a.Exec("PRAGMA journal_mode=DELETE; CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (0);")
 	require.NoError(t, err)
 	b, err := sqlite.Open(path)
@@ -172,6 +181,30 @@ func TestReturningUnderLock(t *testing.T) {
 	_, err = stmt.Exec()
 	require.ErrorIs(t, err, sqlite.ErrBusy)
 	require.NoError(t, reader.Close())
+	_, err = stmt.Exec()
+	require.NoError(t, err)
+}
+
+func TestStmtExecReadOnlyDoesNotDrainRows(t *testing.T) {
+	const child = "PUREGO_SQLITE_TEST_READONLY_EXEC"
+	if os.Getenv(child) != "1" {
+		// Keep a regression from leaving an unbounded SQLite call in this process.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStmtExecReadOnlyDoesNotDrainRows$")
+		cmd.Env = append(os.Environ(), child+"=1")
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, ctx.Err(), "read-only Exec did not return promptly: %s", out)
+		require.NoError(t, err, "%s", out)
+		return
+	}
+
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	stmt, err := db.Prepare("WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c) SELECT x FROM c")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, stmt.Close()) })
 	_, err = stmt.Exec()
 	require.NoError(t, err)
 }

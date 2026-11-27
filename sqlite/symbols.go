@@ -41,6 +41,7 @@ func validateRequiredSymbols() error {
 		{"sqlite3_prepare_v2", capi.Sqlite3PrepareV2 == nil},
 		{"sqlite3_reset", capi.Sqlite3Reset == nil},
 		{"sqlite3_step", capi.Sqlite3Step == nil},
+		{"sqlite3_stmt_readonly", capi.Sqlite3StmtReadonly == nil},
 	} {
 		if symbol.missing {
 			return fmt.Errorf("sqlite: libsqlite3 lacks required symbol %s", symbol.name)

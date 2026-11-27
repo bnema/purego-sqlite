@@ -38,7 +38,9 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 	if err := s.bind(args); err != nil {
 		return nil, err
 	}
-	// RETURNING can produce rows before the statement completes or fails.
+	// A read-only query can yield rows indefinitely. Only step it once.
+	// Writes with RETURNING must run to completion to detect late errors.
+	readOnly := capi.Sqlite3StmtReadonly(s.ptr) != 0
 	for {
 		rc := capi.Sqlite3Step(s.ptr)
 		if rc == capi.SQLITE_DONE {
@@ -46,6 +48,9 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 		}
 		if rc != capi.SQLITE_ROW {
 			return nil, s.db.lastError(rc)
+		}
+		if readOnly {
+			break
 		}
 	}
 	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK {
