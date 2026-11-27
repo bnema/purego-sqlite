@@ -31,6 +31,11 @@ var parseConfig = cparse.Config{
 		"sqlite3_uint64":       "uint64",
 		"sqlite_uint64":        "uint64",
 		"double":               "float64",
+		"char":                 "uintptr",
+		"unsigned":             "uintptr",
+		"va_list":              "uintptr",
+		"unsigned long":        "uintptr",
+		"sqlite3_filename":     "uintptr", // preserve the opaque filename address
 		"size_t":               "uintptr",
 	},
 	// Alternate scalar spellings in conditional typedef declarations.
@@ -77,6 +82,13 @@ const (
 )
 
 var emitConfig = emit.Config{
+	ParamOverrides: map[string]map[int]string{"sqlite3_vsnprintf": {1: "*byte"}},
+	CTypes:         parseConfig.CTypes,
+	TypedefChoice: map[string]string{
+		"sqlite_int64":      "long long int",
+		"sqlite_uint64":     "unsigned long long int",
+		"sqlite3_rtree_dbl": "double",
+	},
 	PackageName:      "capi",
 	GeneratorName:    "sqlitegen",
 	PuregoImportPath: "bnema.dev/purego",

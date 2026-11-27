@@ -58,6 +58,7 @@ func TestVariadicOverrides(t *testing.T) {
 	if err := os.WriteFile(header, []byte(`
 SQLITE_API int sqlite3_config(int, ...);
 SQLITE_API int sqlite3_unknown(int, ...);
+SQLITE_API char *sqlite3_vsnprintf(int,char*,const char*, va_list);
 `), 0o600); err != nil {
 		t.Fatal(err)
 	}

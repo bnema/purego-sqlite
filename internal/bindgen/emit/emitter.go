@@ -1,4 +1,7 @@
 // Package emit renders Go bindings for C library symbols.
+// Variadic wrappers use SyscallN and transport only machine words. They do
+// not support floating-point arguments or returns, including variadic arguments
+// whose types are not visible to the generator.
 package emit
 
 import (

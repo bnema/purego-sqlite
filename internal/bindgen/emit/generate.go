@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -20,6 +21,9 @@ type Config struct {
 	RegisterComment        string // complete comment preceding Register
 	OptionalSymbolsComment string // final lines of the helper's documentation
 	Overrides              []cmodel.Override
+	ParamOverrides         map[string]map[int]string // C function name to zero-based parameter overrides
+	TypedefChoice          map[string]string         // typedef name to alias spelling or "funcptr"
+	CTypes                 map[string]string         // explicit normalized C-to-Go ABI mappings
 	Defines                cmodel.DefineConfig
 	Files                  []File
 }
@@ -51,17 +55,43 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
+	for _, file := range cfg.Files {
+		if !filepath.IsLocal(file.Path) {
+			return fmt.Errorf("non-local output path %q", file.Path)
+		}
+	}
+	if err := validateOverrides(hdr, cfg); err != nil {
+		return err
+	}
 	// Separate regular functions from variadic functions with supported arities.
 	var regular []cmodel.Function
 	var variadic []variadicFuncData
-	callbacks := callbackTypes(hdr.Typedefs)
+	defs, err := selectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
+	if err != nil {
+		return err
+	}
 	for _, fn := range hdr.Functions {
 		fn.Params = slices.Clone(fn.Params)
-		lowerABI(&fn, callbacks)
-		sanitizeParams(&fn)
 		ovr := cmodel.LookupOverride(cfg.Overrides, fn.CName)
 		if ovr != nil && ovr.Skip {
 			continue
+		}
+		if err := lowerABI(&fn, defs, cfg.CTypes, cfg.ParamOverrides[fn.CName]); err != nil {
+			return err
+		}
+		if !token.IsIdentifier(fn.GoName) || fn.GoName == "_" {
+			return fmt.Errorf("%s: invalid Go function name %q", fn.CName, fn.GoName)
+		}
+		for _, p := range fn.Params {
+			if (p.GoName != "" || p.CName != "" && p.Type.Kind != cmodel.TypeFuncPtr) && !token.IsIdentifier(p.GoName) {
+				return fmt.Errorf("%s: invalid Go parameter name %q", fn.CName, p.GoName)
+			}
+		}
+		sanitizeParams(&fn)
+		if fn.IsVariadic {
+			if err := validateVariadic(fn, defs); err != nil {
+				return err
+			}
 		}
 		if !fn.IsVariadic {
 			regular = append(regular, fn)
@@ -166,7 +196,7 @@ func sanitizeParams(fn *cmodel.Function) {
 	unnamed := 0
 	for i := range fn.Params {
 		name := fn.Params[i].GoName
-		if name == "" || goKeywords[strings.ToLower(name)] || goKeywords[name] {
+		if name == "" || name == "_" || goKeywords[strings.ToLower(name)] || goKeywords[name] {
 			fn.Params[i].GoName = fmt.Sprintf("arg%d", unnamed)
 			unnamed++
 		} else {
@@ -175,15 +205,24 @@ func sanitizeParams(fn *cmodel.Function) {
 		}
 	}
 
-	// Deduplicate param names by appending a numeric suffix.
-	seen := make(map[string]int)
-	for i := range fn.Params {
-		name := fn.Params[i].GoName
-		if count, ok := seen[name]; ok {
-			fn.Params[i].GoName = fmt.Sprintf("%s%d", name, count)
-			seen[name] = count + 1
-		} else {
-			seen[name] = 1
+	// Reserve all original names before choosing suffixes.
+	reserved := make(map[string]bool)
+	for _, p := range fn.Params {
+		reserved[p.GoName] = true
+	}
+	seen := make(map[string]bool)
+	for i, p := range fn.Params {
+		if !seen[p.GoName] {
+			seen[p.GoName] = true
+			continue
+		}
+		for n := 1; ; n++ {
+			name := fmt.Sprintf("%s%d", p.GoName, n)
+			if !reserved[name] {
+				fn.Params[i].GoName = name
+				reserved[name] = true
+				break
+			}
 		}
 	}
 }

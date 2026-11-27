@@ -38,7 +38,7 @@ var Sqlite3SetlkTimeout func(arg0 unsafe.Pointer, ms int32, flags int32) int32
 var Sqlite3GetTable func(dB unsafe.Pointer, zSql string, pazResult unsafe.Pointer, pnRow *int32, pnColumn *int32, pzErrmsg unsafe.Pointer) int32
 var Sqlite3FreeTable func(result unsafe.Pointer)
 var Sqlite3Vmprintf func(arg0 string, arg1 uintptr) *byte
-var Sqlite3Vsnprintf func(arg0 int32, arg1 string, arg2 string, arg3 uintptr) *byte
+var Sqlite3Vsnprintf func(arg0 int32, arg1 *byte, arg2 string, arg3 uintptr) *byte
 var Sqlite3Malloc func(arg0 int32) unsafe.Pointer
 var Sqlite3Malloc64 func(arg0 uint64) unsafe.Pointer
 var Sqlite3Realloc func(arg0 unsafe.Pointer, arg1 int32) unsafe.Pointer
