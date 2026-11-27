@@ -42,3 +42,72 @@ func TestConnPreparedStatement(t *testing.T) {
 	require.False(t, rows.Next())
 	require.NoError(t, rows.Err())
 }
+
+func TestStrictBindArgumentCount(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+
+	_, err = db.Exec("CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (0);")
+	require.NoError(t, err)
+	stmt, err := db.Prepare("INSERT INTO t VALUES (?)")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, stmt.Close()) })
+	_, err = stmt.Exec(1)
+	require.NoError(t, err)
+	_, err = stmt.Exec()
+	require.EqualError(t, err, "sqlite3: expected 1 arguments, got 0")
+	_, err = stmt.Exec(2)
+	require.NoError(t, err)
+	_, err = stmt.Query()
+	require.EqualError(t, err, "sqlite3: expected 1 arguments, got 0")
+	_, err = db.Exec("INSERT INTO t VALUES (?)", 3, 4)
+	require.EqualError(t, err, "sqlite3: expected 1 arguments, got 2")
+	_, err = db.Query("SELECT ?")
+	require.EqualError(t, err, "sqlite3: expected 1 arguments, got 0")
+
+	rows, err := db.Query("SELECT n FROM t ORDER BY n")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, rows.Close()) })
+	var values []int
+	for rows.Next() {
+		var n int
+		require.NoError(t, rows.Scan(&n))
+		values = append(values, n)
+	}
+	require.NoError(t, rows.Err())
+	require.Equal(t, []int{0, 1, 2}, values)
+}
+
+func TestRowsAfterClose(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+
+	rows, err := db.Query("SELECT 1")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, rows.Close()) })
+	require.True(t, rows.Next())
+	require.NoError(t, rows.Close())
+	require.False(t, rows.Next())
+	var n int
+	require.EqualError(t, rows.Scan(&n), "sqlite3: rows are closed")
+	_, err = rows.Columns()
+	require.EqualError(t, err, "sqlite3: rows are closed")
+	_, err = rows.ColumnDeclTypes()
+	require.EqualError(t, err, "sqlite3: rows are closed")
+}
+
+func TestConnExecReportsStepErrorOnce(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	_, err = db.Exec("CREATE TABLE t (n INTEGER UNIQUE); INSERT INTO t VALUES (1);")
+	require.NoError(t, err)
+
+	result, err := db.Exec("INSERT INTO t VALUES (?)", 1)
+	require.Nil(t, result)
+	var sqliteErr *sqlite.Error
+	require.ErrorAs(t, err, &sqliteErr)
+	require.Same(t, sqliteErr, err, "finalize must not repeat the step error")
+}

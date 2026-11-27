@@ -1,14 +1,17 @@
 package sqlite
 
 import (
+	"errors"
 	"fmt"
 	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// Rows is a result set from a SQLite query.
+// Rows is a result set from a SQLite query. A Rows value must not be copied.
+// Close it before closing its Stmt or Conn.
 type Rows struct {
+	noCopy    noCopy
 	stmt      *Stmt
 	ownsStmt  bool // true when rows owns the stmt lifecycle (from db.Query)
 	exhausted bool
@@ -16,9 +19,11 @@ type Rows struct {
 	lastErr   error
 }
 
+var errRowsClosed = errors.New("sqlite3: rows are closed")
+
 // Next advances to the next row. Returns false when exhausted or on error.
 func (r *Rows) Next() bool {
-	if r.exhausted {
+	if r.stmt == nil || r.exhausted {
 		return false
 	}
 	rc := capi.Sqlite3Step(r.stmt.ptr)
@@ -41,6 +46,9 @@ func (r *Rows) Next() bool {
 // Scan reads the current row's columns into dest pointers.
 // Supported dest types: *int, *int64, *float64, *string, *[]byte, *bool, *any.
 func (r *Rows) Scan(dest ...any) error {
+	if r.stmt == nil {
+		return errRowsClosed
+	}
 	if r.lastErr != nil {
 		return r.lastErr
 	}
@@ -118,6 +126,9 @@ func (r *Rows) Err() error {
 
 // Columns returns the column names for the result set.
 func (r *Rows) Columns() ([]string, error) {
+	if r.stmt == nil {
+		return nil, errRowsClosed
+	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	names := make([]string, ncols)
@@ -130,6 +141,9 @@ func (r *Rows) Columns() ([]string, error) {
 // ColumnDeclTypes returns the declared types for result-set columns. SQLite
 // returns an empty string for expressions and columns without a declared type.
 func (r *Rows) ColumnDeclTypes() ([]string, error) {
+	if r.stmt == nil {
+		return nil, errRowsClosed
+	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	types := make([]string, ncols)
@@ -141,6 +155,8 @@ func (r *Rows) ColumnDeclTypes() ([]string, error) {
 
 // Close resets the statement (and finalizes it if rows owns it).
 func (r *Rows) Close() error {
+	r.exhausted = true
+	r.hasRow = false
 	if r.stmt == nil {
 		return nil
 	}

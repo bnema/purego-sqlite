@@ -2,6 +2,7 @@
 package sqlite
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -11,9 +12,11 @@ import (
 	"bnema.dev/purego-sqlite/internal/loader"
 )
 
-// Conn is an open SQLite database connection.
+// Conn is an open SQLite database connection. A Conn must not be copied.
+// Close all Rows and Stmt values before closing their Conn.
 type Conn struct {
-	ptr unsafe.Pointer // sqlite3* handle
+	noCopy noCopy
+	ptr    unsafe.Pointer // sqlite3* handle
 }
 
 // The first Open call loads SQLite and registers its symbols.
@@ -97,8 +100,13 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer stmt.Close()
-	return stmt.Exec(args...)
+	result, execErr := stmt.Exec(args...)
+	closeErr := stmt.Close()
+	if execErr != nil {
+		// Finalize can repeat the error already returned by sqlite3_step.
+		return nil, execErr
+	}
+	return result, closeErr
 }
 
 // Query executes a SQL statement that returns rows.
@@ -108,7 +116,9 @@ func (db *Conn) Query(sql string, args ...any) (*Rows, error) {
 		return nil, err
 	}
 	if err := stmt.bind(args); err != nil {
-		stmt.Close()
+		if closeErr := stmt.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
 		return nil, err
 	}
 	return &Rows{

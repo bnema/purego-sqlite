@@ -21,8 +21,10 @@ var sqliteTransientVal = ^uintptr(0)
 //go:nosplit
 func sqliteTransient() unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&sqliteTransientVal)) }
 
-// Stmt is a prepared SQLite statement.
+// Stmt is a prepared SQLite statement. A Stmt must not be copied.
+// Close its Rows before closing the Stmt, and close the Stmt before its Conn.
 type Stmt struct {
+	noCopy   noCopy
 	db       *Conn
 	ptr      unsafe.Pointer // sqlite3_stmt* handle
 	numInput int
@@ -75,11 +77,14 @@ func (s *Stmt) Close() error {
 
 // bind binds arguments to the prepared statement. SQLite uses 1-based indices.
 func (s *Stmt) bind(args []any) error {
-	if len(args) == 0 {
-		return nil
+	if len(args) != s.NumInput() {
+		return fmt.Errorf("sqlite3: expected %d arguments, got %d", s.NumInput(), len(args))
 	}
+	// Reset returns the previous step error, if any, but still resets the statement.
 	capi.Sqlite3Reset(s.ptr)
-	capi.Sqlite3ClearBindings(s.ptr)
+	if rc := capi.Sqlite3ClearBindings(s.ptr); rc != sqliteOK {
+		return s.db.lastError(rc)
+	}
 
 	for i, arg := range args {
 		idx := int32(i + 1) // SQLite bind indices are 1-based
