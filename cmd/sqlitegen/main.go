@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 
@@ -48,6 +49,10 @@ func run(header, srcRoot, outDir string) error {
 
 	cfg := emitConfig
 	cfg.AllowMissingOverrides = !bytes.Equal(data, defaultHeader)
+	var err error
+	if cfg.ParamOverrides, err = nullableOverrides(cfg.ParamOverrides, classifySpec); err != nil {
+		return err
+	}
 	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
 		return err
 	}
@@ -105,4 +110,26 @@ func classifyHeader(hdr *cmodel.Header, srcRoot string, partial bool) ([]classif
 	}
 	log.Printf("classified: safe %d, raw %d, skipped %d", counts[classify.Safe], counts[classify.Raw], counts[classify.Skipped])
 	return bindings, nil
+}
+
+// nullableOverrides lowers every Nullable string parameter of the
+// classification spec to *byte in the raw bindings, so the spec remains the
+// single source of truth for NULL-able parameters.
+func nullableOverrides(base map[string]map[int]string, spec classify.Spec) (map[string]map[int]string, error) {
+	out := make(map[string]map[int]string, len(base))
+	for name, params := range base {
+		out[name] = maps.Clone(params)
+	}
+	for name, indices := range spec.NullableParams() {
+		for _, i := range indices {
+			if prev, ok := out[name][i]; ok {
+				return nil, fmt.Errorf("%s parameter %d: nullable annotation conflicts with parameter override %q", name, i, prev)
+			}
+			if out[name] == nil {
+				out[name] = make(map[int]string)
+			}
+			out[name][i] = "*byte"
+		}
+	}
+	return out, nil
 }

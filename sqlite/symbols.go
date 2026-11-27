@@ -13,7 +13,7 @@ func validateRequiredSymbols() error {
 		name    string
 		missing bool
 	}{
-		{"sqlite3_open", capi.Sqlite3Open == nil},
+		{"sqlite3_open_v2", capi.Sqlite3OpenV2 == nil},
 		{"sqlite3_bind_blob", capi.Sqlite3BindBlob == nil},
 		{"sqlite3_bind_double", capi.Sqlite3BindDouble == nil},
 		{"sqlite3_bind_int64", capi.Sqlite3BindInt64 == nil},
@@ -38,6 +38,7 @@ func validateRequiredSymbols() error {
 		{"sqlite3_exec", capi.Sqlite3Exec == nil},
 		{"sqlite3_extended_errcode", capi.Sqlite3ExtendedErrcode == nil},
 		{"sqlite3_finalize", capi.Sqlite3Finalize == nil},
+		{"sqlite3_free", capi.Sqlite3Free == nil},
 		{"sqlite3_interrupt", capi.Sqlite3Interrupt == nil},
 		{"sqlite3_last_insert_rowid", capi.Sqlite3LastInsertRowid == nil},
 		{"sqlite3_prepare_v2", capi.Sqlite3PrepareV2 == nil},

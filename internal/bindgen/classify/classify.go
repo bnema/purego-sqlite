@@ -280,6 +280,14 @@ func (c classifier) claimReturn(fn cmodel.Function, ann Annotation) (Marshal, st
 		return m, ""
 	}
 	r, err := c.defs.Resolve(t)
+	// A typedef resolving to a C string is claimed only with explicit ownership.
+	if err == nil && ann.OwnedReturn != 0 && (isPointerTo(r, false, "char", true) || isPointerTo(r, false, "char", false)) {
+		m.Kind = BorrowedStrRet
+		if ann.OwnedReturn == Free {
+			m.Kind = OwnedStrRet
+		}
+		return m, ""
+	}
 	if err != nil {
 		return m, "unclaimed-return:" + cmodel.Spelling(t)
 	}

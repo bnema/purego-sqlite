@@ -61,7 +61,7 @@ func TestGeneratedFiles(t *testing.T) {
 // maxUnclassified is the number of coverage rows whose reason starts with
 // "ambiguous-" or "unclaimed". It must only decrease: lower it whenever new
 // rules or annotations classify more functions.
-const maxUnclassified = 197
+const maxUnclassified = 196
 
 func TestCoverageRatchet(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))
@@ -112,5 +112,24 @@ SQLITE_API int sqlite3_unknown(int, ...);
 		if !strings.Contains(string(data), "Sqlite3ConfigAddr") {
 			t.Errorf("%s omitted the variadic function with an arity override", name)
 		}
+	}
+}
+
+func TestNullableOverrides(t *testing.T) {
+	spec := classify.Spec{Annotations: map[string]classify.Annotation{"sqlite3_txn_state": {Nullable: []int{1}}}}
+	base := map[string]map[int]string{"sqlite3_vsnprintf": {1: "*byte"}}
+	got, err := nullableOverrides(base, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["sqlite3_txn_state"][1] != "*byte" || got["sqlite3_vsnprintf"][1] != "*byte" {
+		t.Fatalf("overrides: %v", got)
+	}
+	if _, ok := base["sqlite3_txn_state"]; ok {
+		t.Fatal("base overrides were modified")
+	}
+	base["sqlite3_txn_state"] = map[int]string{1: "uintptr"}
+	if _, err := nullableOverrides(base, spec); err == nil || !strings.Contains(err.Error(), "conflicts") {
+		t.Fatalf("got %v, want conflict", err)
 	}
 }

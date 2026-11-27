@@ -1,6 +1,6 @@
-# safe=90 raw=221 skipped=56 total=367 wrapped=48
+# safe=91 raw=220 skipped=56 total=367 wrapped=73
 c_name	status	go_symbol	wrapper	reason
-sqlite3_activate_cerod	safe	ActivateCerod	no	pending-marshal:strIn
+sqlite3_activate_cerod	safe	ActivateCerod	yes	
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_aggregate_count	skipped			deprecated
 sqlite3_auto_extension	raw			callback
@@ -17,8 +17,8 @@ sqlite3_bind_int	safe	Stmt.BindInt	yes
 sqlite3_bind_int64	safe	Stmt.BindInt64	yes	
 sqlite3_bind_null	safe	Stmt.BindNull	yes	
 sqlite3_bind_parameter_count	safe	Stmt.BindParameterCount	yes	
-sqlite3_bind_parameter_index	safe	Stmt.BindParameterIndex	no	pending-marshal:strIn
-sqlite3_bind_parameter_name	safe	Stmt.BindParameterName	no	pending-marshal:borrowedStrRet
+sqlite3_bind_parameter_index	safe	Stmt.BindParameterIndex	yes	
+sqlite3_bind_parameter_name	safe	Stmt.BindParameterName	yes	
 sqlite3_bind_pointer	raw			unclaimed-param:2:void*
 sqlite3_bind_text	raw			callback
 sqlite3_bind_text16	skipped			utf16
@@ -28,7 +28,7 @@ sqlite3_bind_zeroblob	safe	Stmt.BindZeroblob	yes
 sqlite3_bind_zeroblob64	safe	Stmt.BindZeroblob64	yes	
 sqlite3_blob_bytes	safe	Blob.Bytes	no	pending-receiver:Blob
 sqlite3_blob_close	safe	Blob.Close	no	pending-receiver:Blob
-sqlite3_blob_open	safe	Conn.BlobOpen	no	pending-marshal:strIn
+sqlite3_blob_open	safe	Conn.BlobOpen	no	pending-marshal:outHandle
 sqlite3_blob_read	safe	Blob.Read	no	pending-receiver:Blob
 sqlite3_blob_reopen	safe	Blob.Reopen	no	pending-receiver:Blob
 sqlite3_blob_write	safe	Blob.Write	no	pending-receiver:Blob
@@ -48,27 +48,27 @@ sqlite3_column_blob	raw			unclaimed-return:const void*
 sqlite3_column_bytes	safe	Stmt.ColumnBytes	yes	
 sqlite3_column_bytes16	skipped			utf16
 sqlite3_column_count	safe	Stmt.ColumnCount	yes	
-sqlite3_column_database_name	safe	Stmt.ColumnDatabaseName	no	pending-marshal:borrowedStrRet
+sqlite3_column_database_name	safe	Stmt.ColumnDatabaseName	yes	
 sqlite3_column_database_name16	skipped			utf16
-sqlite3_column_decltype	safe	Stmt.ColumnDecltype	no	pending-marshal:borrowedStrRet
+sqlite3_column_decltype	safe	Stmt.ColumnDecltype	yes	
 sqlite3_column_decltype16	skipped			utf16
 sqlite3_column_double	safe	Stmt.ColumnDouble	yes	
 sqlite3_column_int	safe	Stmt.ColumnInt	yes	
 sqlite3_column_int64	safe	Stmt.ColumnInt64	yes	
-sqlite3_column_name	safe	Stmt.ColumnName	no	pending-marshal:borrowedStrRet
+sqlite3_column_name	safe	Stmt.ColumnName	yes	
 sqlite3_column_name16	skipped			utf16
-sqlite3_column_origin_name	safe	Stmt.ColumnOriginName	no	pending-marshal:borrowedStrRet
+sqlite3_column_origin_name	safe	Stmt.ColumnOriginName	yes	
 sqlite3_column_origin_name16	skipped			utf16
-sqlite3_column_table_name	safe	Stmt.ColumnTableName	no	pending-marshal:borrowedStrRet
+sqlite3_column_table_name	safe	Stmt.ColumnTableName	yes	
 sqlite3_column_table_name16	skipped			utf16
 sqlite3_column_text	raw			unclaimed-return:const unsigned char*
 sqlite3_column_text16	skipped			utf16
 sqlite3_column_type	safe	Stmt.ColumnType	yes	
 sqlite3_column_value	raw			unclaimed-return:sqlite3_value*
 sqlite3_commit_hook	raw			callback
-sqlite3_compileoption_get	safe	CompileoptionGet	no	pending-marshal:borrowedStrRet
-sqlite3_compileoption_used	safe	CompileoptionUsed	no	pending-marshal:strIn
-sqlite3_complete	safe	Complete	no	pending-marshal:strIn
+sqlite3_compileoption_get	safe	CompileoptionGet	yes	
+sqlite3_compileoption_used	safe	CompileoptionUsed	yes	
+sqlite3_complete	safe	Complete	yes	
 sqlite3_complete16	skipped			utf16
 sqlite3_config	skipped			variadic
 sqlite3_context_db_handle	raw			unclaimed-param:0:sqlite3_context*
@@ -86,11 +86,11 @@ sqlite3_data_count	safe	Stmt.DataCount	yes
 sqlite3_database_file_object	raw			unclaimed-return:sqlite3_file*
 sqlite3_db_cacheflush	safe	Conn.DBCacheflush	yes	
 sqlite3_db_config	skipped			variadic
-sqlite3_db_filename	raw			unclaimed-return:sqlite3_filename
+sqlite3_db_filename	safe	Conn.DBFilename	yes	
 sqlite3_db_handle	safe	Stmt.DBHandle	no	pending-marshal:handleRet
 sqlite3_db_mutex	raw			unclaimed-return:sqlite3_mutex*
-sqlite3_db_name	safe	Conn.DBName	no	pending-marshal:borrowedStrRet
-sqlite3_db_readonly	safe	Conn.DBReadonly	no	pending-marshal:strIn
+sqlite3_db_name	safe	Conn.DBName	yes	
+sqlite3_db_readonly	safe	Conn.DBReadonly	yes	
 sqlite3_db_release_memory	safe	Conn.DBReleaseMemory	yes	
 sqlite3_db_status	safe	Conn.DBStatus	no	pending-marshal:outScalar
 sqlite3_db_status64	safe	Conn.DBStatus64	no	pending-marshal:outScalar
@@ -100,12 +100,12 @@ sqlite3_drop_modules	raw			unclaimed-param:1:const char**
 sqlite3_enable_load_extension	safe	Conn.EnableLoadExtension	yes	
 sqlite3_enable_shared_cache	raw			ambiguous-int-return
 sqlite3_errcode	safe	Conn.Errcode	yes	
-sqlite3_errmsg	safe	Conn.Errmsg	no	pending-marshal:borrowedStrRet
+sqlite3_errmsg	safe	Conn.Errmsg	yes	
 sqlite3_errmsg16	skipped			utf16
 sqlite3_error_offset	safe	Conn.ErrorOffset	yes	
-sqlite3_errstr	safe	Errstr	no	pending-marshal:borrowedStrRet
+sqlite3_errstr	safe	Errstr	yes	
 sqlite3_exec	skipped			hand-written
-sqlite3_expanded_sql	safe	Stmt.ExpandedSQL	no	pending-marshal:ownedStrRet
+sqlite3_expanded_sql	safe	Stmt.ExpandedSQL	yes	
 sqlite3_expired	skipped			deprecated
 sqlite3_extended_errcode	safe	Conn.ExtendedErrcode	yes	
 sqlite3_extended_result_codes	safe	Conn.ExtendedResultCodes	yes	
@@ -123,7 +123,7 @@ sqlite3_get_clientdata	raw			unclaimed-return:void*
 sqlite3_get_table	raw			unclaimed-param:2:char***
 sqlite3_global_recover	skipped			deprecated
 sqlite3_hard_heap_limit64	safe	HardHeapLimit64	yes	
-sqlite3_incomplete	safe	Incomplete	no	pending-marshal:strIn
+sqlite3_incomplete	safe	Incomplete	yes	
 sqlite3_initialize	safe	Initialize	yes	
 sqlite3_interrupt	skipped			hand-written
 sqlite3_is_interrupted	safe	Conn.IsInterrupted	yes	
@@ -131,10 +131,10 @@ sqlite3_keyword_check	raw			ambiguous-int-return
 sqlite3_keyword_count	safe	KeywordCount	yes	
 sqlite3_keyword_name	raw			unclaimed-param:1:const char**
 sqlite3_last_insert_rowid	safe	Conn.LastInsertRowid	yes	
-sqlite3_libversion	safe	Libversion	no	pending-marshal:borrowedStrRet
+sqlite3_libversion	safe	Libversion	yes	
 sqlite3_libversion_number	safe	LibversionNumber	yes	
 sqlite3_limit	safe	Conn.Limit	yes	
-sqlite3_load_extension	safe	Conn.LoadExtension	no	pending-marshal:strIn
+sqlite3_load_extension	safe	Conn.LoadExtension	yes	
 sqlite3_log	skipped			variadic
 sqlite3_malloc	raw			unclaimed-return:void*
 sqlite3_malloc64	raw			unclaimed-return:void*
@@ -151,7 +151,7 @@ sqlite3_mutex_leave	raw			unclaimed-param:0:sqlite3_mutex*
 sqlite3_mutex_notheld	raw			unclaimed-param:0:sqlite3_mutex*
 sqlite3_mutex_try	raw			unclaimed-param:0:sqlite3_mutex*
 sqlite3_next_stmt	raw			unclaimed-param:1:sqlite3_stmt*
-sqlite3_normalized_sql	safe	Stmt.NormalizedSQL	no	pending-marshal:borrowedStrRet
+sqlite3_normalized_sql	safe	Stmt.NormalizedSQL	yes	
 sqlite3_open	skipped			hand-written
 sqlite3_open16	skipped			utf16
 sqlite3_open_v2	skipped			hand-written
@@ -220,8 +220,8 @@ sqlite3_snapshot_recover	raw			ambiguous-int-return
 sqlite3_snprintf	skipped			variadic
 sqlite3_soft_heap_limit	skipped			deprecated
 sqlite3_soft_heap_limit64	safe	SoftHeapLimit64	yes	
-sqlite3_sourceid	safe	Sourceid	no	pending-marshal:borrowedStrRet
-sqlite3_sql	safe	Stmt.SQL	no	pending-marshal:borrowedStrRet
+sqlite3_sourceid	safe	Sourceid	yes	
+sqlite3_sql	safe	Stmt.SQL	yes	
 sqlite3_status	safe	Status	no	pending-marshal:outScalar
 sqlite3_status64	safe	Status64	no	pending-marshal:outScalar
 sqlite3_step	skipped			hand-written
@@ -260,7 +260,7 @@ sqlite3_total_changes64	safe	Conn.TotalChanges64	yes
 sqlite3_trace	skipped			deprecated
 sqlite3_trace_v2	raw			callback
 sqlite3_transfer_bindings	skipped			deprecated
-sqlite3_txn_state	safe	Conn.TxnState	no	pending-marshal:strInNullable
+sqlite3_txn_state	safe	Conn.TxnState	yes	
 sqlite3_unlock_notify	raw			callback
 sqlite3_update_hook	raw			callback
 sqlite3_uri_boolean	raw			unclaimed-param:0:sqlite3_filename
@@ -302,8 +302,8 @@ sqlite3_vtab_nochange	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_vtab_on_conflict	raw			ambiguous-int-return
 sqlite3_vtab_rhs_value	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_wal_autocheckpoint	safe	Conn.WALAutocheckpoint	yes	
-sqlite3_wal_checkpoint	safe	Conn.WALCheckpoint	no	pending-marshal:strIn
-sqlite3_wal_checkpoint_v2	safe	Conn.WALCheckpointV2	no	pending-marshal:strIn
+sqlite3_wal_checkpoint	safe	Conn.WALCheckpoint	yes	
+sqlite3_wal_checkpoint_v2	safe	Conn.WALCheckpointV2	no	pending-marshal:outScalar
 sqlite3_wal_hook	raw			callback
 sqlite3_win32_set_directory	raw			unclaimed-param:1:void*
 sqlite3_win32_set_directory16	skipped			utf16

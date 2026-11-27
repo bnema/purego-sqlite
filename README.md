@@ -38,6 +38,11 @@ connection remains safe to reuse after rows are closed or exhausted.
 
 ### Direct API
 
+`sqlite.Open` opens a database read-write, creating it if needed, and accepts
+SQLite `file:` URIs such as `file:app.db?mode=ro` for read-only access.
+`sqlite.OpenFlags(dsn, flags, vfs)` takes explicit `SQLITE_OPEN_*` flags and an
+optional VFS name (`""` selects the default).
+
 `sqlite.Open` returns a `*sqlite.Conn`. Its methods return concrete types:
 `Prepare` returns `*sqlite.Stmt`, `Query` returns `*sqlite.Rows`, and `Exec`
 returns `*sqlite.Result`.

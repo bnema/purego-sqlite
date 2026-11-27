@@ -55,7 +55,7 @@ var Sqlite3TraceV2 func(arg0 unsafe.Pointer, uMask uint32, arg1 uintptr, pCtx un
 var Sqlite3ProgressHandler func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr, arg3 unsafe.Pointer)
 var Sqlite3Open func(filename string, ppDb unsafe.Pointer) int32
 var Sqlite3Open16 func(filename unsafe.Pointer, ppDb unsafe.Pointer) int32
-var Sqlite3OpenV2 func(filename string, ppDb unsafe.Pointer, flags int32, zVfs string) int32
+var Sqlite3OpenV2 func(filename string, ppDb unsafe.Pointer, flags int32, zVfs *byte) int32
 var Sqlite3UriParameter func(z uintptr, zParam string) string
 var Sqlite3UriBoolean func(z uintptr, zParam string, bDefault int32) int32
 var Sqlite3UriInt64 func(arg0 uintptr, arg1 string, arg2 int64) int64
@@ -201,7 +201,7 @@ var Sqlite3DBHandle func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3DBName func(dB unsafe.Pointer, n int32) string
 var Sqlite3DBFilename func(dB unsafe.Pointer, zDbName string) uintptr
 var Sqlite3DBReadonly func(dB unsafe.Pointer, zDbName string) int32
-var Sqlite3TxnState func(arg0 unsafe.Pointer, zSchema string) int32
+var Sqlite3TxnState func(arg0 unsafe.Pointer, zSchema *byte) int32
 var Sqlite3NextStmt func(pDb unsafe.Pointer, pStmt unsafe.Pointer) unsafe.Pointer
 var Sqlite3CommitHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) unsafe.Pointer
 var Sqlite3RollbackHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 unsafe.Pointer) unsafe.Pointer
@@ -214,7 +214,7 @@ var Sqlite3SoftHeapLimit64 func(n int64) int64
 var Sqlite3HardHeapLimit64 func(n int64) int64
 var Sqlite3SoftHeapLimit func(n int32)
 var Sqlite3TableColumnMetadata func(dB unsafe.Pointer, zDbName string, zTableName string, zColumnName string, pzDataType unsafe.Pointer, pzCollSeq unsafe.Pointer, pNotNull *int32, pPrimaryKey *int32, pAutoinc *int32) int32
-var Sqlite3LoadExtension func(dB unsafe.Pointer, zFile string, zProc string, pzErrMsg unsafe.Pointer) int32
+var Sqlite3LoadExtension func(dB unsafe.Pointer, zFile string, zProc *byte, pzErrMsg unsafe.Pointer) int32
 var Sqlite3EnableLoadExtension func(dB unsafe.Pointer, onoff int32) int32
 var Sqlite3AutoExtension func(arg0 uintptr) int32
 var Sqlite3CancelAutoExtension func(arg0 uintptr) int32

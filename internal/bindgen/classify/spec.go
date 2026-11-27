@@ -51,7 +51,9 @@ const (
 )
 
 // Annotation specifies exceptions for one C function. Zero values leave the
-// corresponding policy unspecified. Nullable uses zero-based C parameter indices.
+// corresponding policy unspecified. Nullable lists zero-based indices of
+// const char* parameters where NULL is meaningful; it applies even to
+// hand-written functions, whose raw bindings must be able to pass NULL.
 type Annotation struct {
 	Return      IntReturnKind
 	Nullable    []int
@@ -84,9 +86,9 @@ type Spec struct {
 // Validate rejects stale policy selectors against the complete parsed inventory,
 // before any function is skipped or excluded from lowering.
 func (s Spec) Validate(functions []cmodel.Function) error {
-	counts := make(map[string]int, len(functions))
+	byName := make(map[string]cmodel.Function, len(functions))
 	for _, fn := range functions {
-		counts[fn.CName] = len(fn.Params)
+		byName[fn.CName] = fn
 	}
 	names := make([]string, 0, len(s.Annotations))
 	for name := range s.Annotations {
@@ -95,13 +97,16 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 	sort.Strings(names)
 	for _, name := range names {
 		annotation := s.Annotations[name]
-		count, ok := counts[name]
+		fn, ok := byName[name]
 		if !ok {
 			return fmt.Errorf("annotation refers to unknown function %q", name)
 		}
 		for _, index := range annotation.Nullable {
-			if index < 0 || index >= count {
+			if index < 0 || index >= len(fn.Params) {
 				return fmt.Errorf("annotation for %s refers to unknown parameter %d", name, index)
+			}
+			if !isPointerTo(fn.Params[index].Type, false, "char", true) {
+				return fmt.Errorf("annotation for %s marks parameter %d nullable, but it is not const char*", name, index)
 			}
 		}
 		if annotation.Skip && annotation.Reason == "" {
@@ -148,4 +153,17 @@ func (r SkipRule) matches(fn cmodel.Function) bool {
 	}
 	matched, _ := path.Match(r.Pattern, fn.CName)
 	return r.Pattern == "" || matched
+}
+
+// NullableParams returns, per C function, the parameter indices annotated
+// Nullable. Raw bindings must lower them to a pointer type so callers can
+// pass NULL.
+func (s Spec) NullableParams() map[string][]int {
+	out := make(map[string][]int)
+	for name, annotation := range s.Annotations {
+		if len(annotation.Nullable) > 0 {
+			out[name] = append([]int(nil), annotation.Nullable...)
+		}
+	}
+	return out
 }

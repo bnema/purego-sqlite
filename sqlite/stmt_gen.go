@@ -7,7 +7,48 @@
 
 package sqlite
 
-import "bnema.dev/purego-sqlite/internal/capi"
+import (
+	"bnema.dev/purego-sqlite/internal/capi"
+)
+
+// SQL calls sqlite3_sql.
+func (s *Stmt) SQL() string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3SQL == nil {
+		panic(notAvailable("sqlite3_sql"))
+	}
+	cRet := capi.Sqlite3SQL(cHandle)
+	return cRet
+}
+
+// ExpandedSQL calls sqlite3_expanded_sql.
+func (s *Stmt) ExpandedSQL() string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ExpandedSQL == nil {
+		panic(notAvailable("sqlite3_expanded_sql"))
+	}
+	cRet := capi.Sqlite3ExpandedSQL(cHandle)
+	return ownedString(cRet)
+}
+
+// NormalizedSQL calls sqlite3_normalized_sql.
+func (s *Stmt) NormalizedSQL() string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3NormalizedSQL == nil {
+		panic(notAvailable("sqlite3_normalized_sql"))
+	}
+	cRet := capi.Sqlite3NormalizedSQL(cHandle)
+	return cRet
+}
 
 // Readonly calls sqlite3_stmt_readonly.
 func (s *Stmt) Readonly() bool {
@@ -18,7 +59,8 @@ func (s *Stmt) Readonly() bool {
 	if capi.Sqlite3StmtReadonly == nil {
 		panic(notAvailable("sqlite3_stmt_readonly"))
 	}
-	return capi.Sqlite3StmtReadonly(cHandle) != 0
+	cRet := capi.Sqlite3StmtReadonly(cHandle)
+	return cRet != 0
 }
 
 // Isexplain calls sqlite3_stmt_isexplain.
@@ -30,7 +72,8 @@ func (s *Stmt) Isexplain() int {
 	if capi.Sqlite3StmtIsexplain == nil {
 		panic(notAvailable("sqlite3_stmt_isexplain"))
 	}
-	return int(capi.Sqlite3StmtIsexplain(cHandle))
+	cRet := capi.Sqlite3StmtIsexplain(cHandle)
+	return int(cRet)
 }
 
 // Busy calls sqlite3_stmt_busy.
@@ -42,7 +85,8 @@ func (s *Stmt) Busy() bool {
 	if capi.Sqlite3StmtBusy == nil {
 		panic(notAvailable("sqlite3_stmt_busy"))
 	}
-	return capi.Sqlite3StmtBusy(cHandle) != 0
+	cRet := capi.Sqlite3StmtBusy(cHandle)
+	return cRet != 0
 }
 
 // BindDouble calls sqlite3_bind_double.
@@ -58,7 +102,8 @@ func (s *Stmt) BindDouble(arg1 int, arg2 float64) error {
 	if !cOK {
 		return argRangeError("arg1")
 	}
-	if cRC := capi.Sqlite3BindDouble(cHandle, cArg1, arg2); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindDouble(cHandle, cArg1, arg2)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -81,7 +126,8 @@ func (s *Stmt) BindInt(arg1 int, arg2 int) error {
 	if !cOK {
 		return argRangeError("arg2")
 	}
-	if cRC := capi.Sqlite3BindInt(cHandle, cArg1, cArg2); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindInt(cHandle, cArg1, cArg2)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -100,7 +146,8 @@ func (s *Stmt) BindInt64(arg1 int, arg2 int64) error {
 	if !cOK {
 		return argRangeError("arg1")
 	}
-	if cRC := capi.Sqlite3BindInt64(cHandle, cArg1, arg2); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindInt64(cHandle, cArg1, arg2)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -119,7 +166,8 @@ func (s *Stmt) BindNull(arg1 int) error {
 	if !cOK {
 		return argRangeError("arg1")
 	}
-	if cRC := capi.Sqlite3BindNull(cHandle, cArg1); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindNull(cHandle, cArg1)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -142,7 +190,8 @@ func (s *Stmt) BindZeroblob(arg1 int, n int) error {
 	if !cOK {
 		return argRangeError("n")
 	}
-	if cRC := capi.Sqlite3BindZeroblob(cHandle, cArg1, cArg2); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindZeroblob(cHandle, cArg1, cArg2)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -161,7 +210,8 @@ func (s *Stmt) BindZeroblob64(arg1 int, arg2 uint64) error {
 	if !cOK {
 		return argRangeError("arg1")
 	}
-	if cRC := capi.Sqlite3BindZeroblob64(cHandle, cArg1, arg2); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BindZeroblob64(cHandle, cArg1, arg2)
+	if cRC != capi.SQLITE_OK {
 		return s.lastError(cRC)
 	}
 	return nil
@@ -176,7 +226,35 @@ func (s *Stmt) BindParameterCount() int {
 	if capi.Sqlite3BindParameterCount == nil {
 		panic(notAvailable("sqlite3_bind_parameter_count"))
 	}
-	return int(capi.Sqlite3BindParameterCount(cHandle))
+	cRet := capi.Sqlite3BindParameterCount(cHandle)
+	return int(cRet)
+}
+
+// BindParameterName calls sqlite3_bind_parameter_name.
+func (s *Stmt) BindParameterName(arg1 int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3BindParameterName == nil {
+		panic(notAvailable("sqlite3_bind_parameter_name"))
+	}
+	cArg1 := clampInt32(arg1)
+	cRet := capi.Sqlite3BindParameterName(cHandle, cArg1)
+	return cRet
+}
+
+// BindParameterIndex calls sqlite3_bind_parameter_index.
+func (s *Stmt) BindParameterIndex(zName string) int {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return 0
+	}
+	if capi.Sqlite3BindParameterIndex == nil {
+		panic(notAvailable("sqlite3_bind_parameter_index"))
+	}
+	cRet := capi.Sqlite3BindParameterIndex(cHandle, zName)
+	return int(cRet)
 }
 
 // ColumnCount calls sqlite3_column_count.
@@ -188,7 +266,78 @@ func (s *Stmt) ColumnCount() int {
 	if capi.Sqlite3ColumnCount == nil {
 		panic(notAvailable("sqlite3_column_count"))
 	}
-	return int(capi.Sqlite3ColumnCount(cHandle))
+	cRet := capi.Sqlite3ColumnCount(cHandle)
+	return int(cRet)
+}
+
+// ColumnName calls sqlite3_column_name.
+func (s *Stmt) ColumnName(n int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ColumnName == nil {
+		panic(notAvailable("sqlite3_column_name"))
+	}
+	cArg1 := clampInt32(n)
+	cRet := capi.Sqlite3ColumnName(cHandle, cArg1)
+	return cRet
+}
+
+// ColumnDatabaseName calls sqlite3_column_database_name.
+func (s *Stmt) ColumnDatabaseName(arg1 int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ColumnDatabaseName == nil {
+		panic(notAvailable("sqlite3_column_database_name"))
+	}
+	cArg1 := clampInt32(arg1)
+	cRet := capi.Sqlite3ColumnDatabaseName(cHandle, cArg1)
+	return cRet
+}
+
+// ColumnTableName calls sqlite3_column_table_name.
+func (s *Stmt) ColumnTableName(arg1 int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ColumnTableName == nil {
+		panic(notAvailable("sqlite3_column_table_name"))
+	}
+	cArg1 := clampInt32(arg1)
+	cRet := capi.Sqlite3ColumnTableName(cHandle, cArg1)
+	return cRet
+}
+
+// ColumnOriginName calls sqlite3_column_origin_name.
+func (s *Stmt) ColumnOriginName(arg1 int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ColumnOriginName == nil {
+		panic(notAvailable("sqlite3_column_origin_name"))
+	}
+	cArg1 := clampInt32(arg1)
+	cRet := capi.Sqlite3ColumnOriginName(cHandle, cArg1)
+	return cRet
+}
+
+// ColumnDecltype calls sqlite3_column_decltype.
+func (s *Stmt) ColumnDecltype(arg1 int) string {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3ColumnDecltype == nil {
+		panic(notAvailable("sqlite3_column_decltype"))
+	}
+	cArg1 := clampInt32(arg1)
+	cRet := capi.Sqlite3ColumnDecltype(cHandle, cArg1)
+	return cRet
 }
 
 // DataCount calls sqlite3_data_count.
@@ -200,7 +349,8 @@ func (s *Stmt) DataCount() int {
 	if capi.Sqlite3DataCount == nil {
 		panic(notAvailable("sqlite3_data_count"))
 	}
-	return int(capi.Sqlite3DataCount(cHandle))
+	cRet := capi.Sqlite3DataCount(cHandle)
+	return int(cRet)
 }
 
 // ColumnDouble calls sqlite3_column_double.
@@ -213,7 +363,8 @@ func (s *Stmt) ColumnDouble(iCol int) float64 {
 		panic(notAvailable("sqlite3_column_double"))
 	}
 	cArg1 := clampInt32(iCol)
-	return capi.Sqlite3ColumnDouble(cHandle, cArg1)
+	cRet := capi.Sqlite3ColumnDouble(cHandle, cArg1)
+	return cRet
 }
 
 // ColumnInt calls sqlite3_column_int.
@@ -226,7 +377,8 @@ func (s *Stmt) ColumnInt(iCol int) int {
 		panic(notAvailable("sqlite3_column_int"))
 	}
 	cArg1 := clampInt32(iCol)
-	return int(capi.Sqlite3ColumnInt(cHandle, cArg1))
+	cRet := capi.Sqlite3ColumnInt(cHandle, cArg1)
+	return int(cRet)
 }
 
 // ColumnInt64 calls sqlite3_column_int64.
@@ -239,7 +391,8 @@ func (s *Stmt) ColumnInt64(iCol int) int64 {
 		panic(notAvailable("sqlite3_column_int64"))
 	}
 	cArg1 := clampInt32(iCol)
-	return capi.Sqlite3ColumnInt64(cHandle, cArg1)
+	cRet := capi.Sqlite3ColumnInt64(cHandle, cArg1)
+	return cRet
 }
 
 // ColumnBytes calls sqlite3_column_bytes.
@@ -252,7 +405,8 @@ func (s *Stmt) ColumnBytes(iCol int) int {
 		panic(notAvailable("sqlite3_column_bytes"))
 	}
 	cArg1 := clampInt32(iCol)
-	return int(capi.Sqlite3ColumnBytes(cHandle, cArg1))
+	cRet := capi.Sqlite3ColumnBytes(cHandle, cArg1)
+	return int(cRet)
 }
 
 // ColumnType calls sqlite3_column_type.
@@ -265,7 +419,8 @@ func (s *Stmt) ColumnType(iCol int) int {
 		panic(notAvailable("sqlite3_column_type"))
 	}
 	cArg1 := clampInt32(iCol)
-	return int(capi.Sqlite3ColumnType(cHandle, cArg1))
+	cRet := capi.Sqlite3ColumnType(cHandle, cArg1)
+	return int(cRet)
 }
 
 // Status calls sqlite3_stmt_status.
@@ -279,7 +434,8 @@ func (s *Stmt) Status(op int, resetFlg int) int {
 	}
 	cArg1 := clampInt32(op)
 	cArg2 := clampInt32(resetFlg)
-	return int(capi.Sqlite3StmtStatus(cHandle, cArg1, cArg2))
+	cRet := capi.Sqlite3StmtStatus(cHandle, cArg1, cArg2)
+	return int(cRet)
 }
 
 // ScanstatusReset calls sqlite3_stmt_scanstatus_reset.

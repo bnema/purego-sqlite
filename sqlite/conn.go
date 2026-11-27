@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
 	"sync"
 	"unsafe"
 
@@ -40,21 +41,31 @@ func loadLibrary() error {
 	return initErr
 }
 
-// Open opens a SQLite database at the given path, or an in-memory database for ":memory:".
+// Open opens a SQLite database at the given path, or an in-memory database
+// for ":memory:". It opens the database read-write, creating it if needed,
+// and accepts SQLite "file:" URIs such as "file:app.db?mode=ro".
 func Open(dsn string) (*Conn, error) {
+	return OpenFlags(dsn, SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|SQLITE_OPEN_URI, "")
+}
+
+// OpenFlags opens a SQLite database with sqlite3_open_v2 flags such as
+// SQLITE_OPEN_READONLY or SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE. An empty
+// vfs selects the default VFS.
+func OpenFlags(dsn string, flags int, vfs string) (*Conn, error) {
 	if err := loadLibrary(); err != nil {
 		return nil, err
 	}
+	cFlags, ok := int32Arg(flags)
+	if !ok {
+		return nil, argRangeError("flags")
+	}
 	db := &Conn{}
-	// Use sqlite3_open rather than sqlite3_open_v2 because purego maps Go
-	// string "" to a non-NULL char* "\0", but sqlite3_open_v2 requires a
-	// real NULL pointer for the zVfs parameter to select the default VFS.
-	// sqlite3_open opens in read-write + create mode by default, which is
-	// the behaviour we want.
-	rc := capi.Sqlite3Open(dsn, unsafe.Pointer(&db.ptr))
+	zVfs := nullableCString(vfs)
+	rc := capi.Sqlite3OpenV2(dsn, unsafe.Pointer(&db.ptr), cFlags, zVfs)
+	runtime.KeepAlive(zVfs)
 	if rc != capi.SQLITE_OK {
-		// If open partially succeeded, there might be a handle to extract
-		// an error message from, but we close it anyway.
+		// SQLite returns a handle for most failures; it carries the message
+		// and must still be closed.
 		err := newError(db.ptr, rc)
 		if db.ptr != nil {
 			capi.Sqlite3CloseV2(db.ptr)

@@ -202,11 +202,13 @@ var classifySpec = classify.Spec{
 		"sqlite3_expanded_sql":   {OwnedReturn: classify.Free},
 		"sqlite3_txn_state":      {Nullable: []int{1}}, // NULL selects every schema
 		"sqlite3_load_extension": {Nullable: []int{2}}, // NULL selects the default entry point
+		// sqlite3_filename is a const char* typedef owned by the connection.
+		"sqlite3_db_filename": {OwnedReturn: classify.Borrowed},
 		// Step returns SQLITE_ROW or SQLITE_DONE on success.
 		"sqlite3_step": {HandWritten: true},
 		// Implemented by the hand-written Conn, Stmt and Rows API.
 		"sqlite3_open":           {HandWritten: true},
-		"sqlite3_open_v2":        {HandWritten: true},
+		"sqlite3_open_v2":        {HandWritten: true, Nullable: []int{3}}, // NULL selects the default VFS
 		"sqlite3_close":          {HandWritten: true},
 		"sqlite3_close_v2":       {HandWritten: true},
 		"sqlite3_prepare":        {HandWritten: true},
@@ -307,5 +309,10 @@ var wrappers = emit.Wrappers{
 		Int32:        "int32Arg",
 		Clamp:        "clampInt32",
 		RangeError:   "argRangeError",
+		Nullable:     "nullableCString",
+		PtrString:    "goString",
+		AddrString:   "goStringAddr",
+		OwnedString:  "ownedString",
+		Errmsg:       "withErrmsg",
 	},
 }

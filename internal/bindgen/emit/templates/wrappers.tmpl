@@ -7,11 +7,20 @@
 
 package {{.PackageName}}
 {{if .Methods}}
-import {{printf "%q" .CAPIImportPath}}
+import (
+{{- if .Runtime}}
+	"runtime"
+{{- end}}
+{{- if .Unsafe}}
+	"unsafe"
+{{- end}}
+
+	{{printf "%q" .CAPIImportPath}}
+)
 {{end}}
 {{- range .Methods}}
 
-// {{.GoName}} calls {{.CName}}.
+// {{.GoName}} calls {{.CName}}.{{range .Notes}} {{.}}{{end}}
 func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i, $p := .Params}}{{if $i}}, {{end}}{{$p.Name}} {{$p.Type}}{{end}}){{if .Result}} {{.Result}}{{end}} {
 {{- if .IsError}}
 {{- if .Recv}}
@@ -28,15 +37,33 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		return {{$.Helpers.NotAvailable}}({{printf "%q" .CName}})
 	}
 {{- range .Convs}}
-	{{.Local}}, cOK := {{$.Helpers.Int32}}({{.Name}})
+{{- if .Checked}}
+	{{.Local}}, cOK := {{.Expr}}
 	if !cOK {
 		return {{$.Helpers.RangeError}}({{printf "%q" .Name}})
 	}
+{{- else}}
+	{{.Local}} := {{.Expr}}
 {{- end}}
-	if cRC := {{.Call}}; cRC != {{$.CAPI}}.{{$.SuccessCode}} {
+{{- end}}
+{{- if .Errmsg}}
+	var {{.Errmsg}} *byte
+{{- end}}
+	cRC := {{.Call}}
+{{- range .KeepAlive}}
+	runtime.KeepAlive({{.}})
+{{- end}}
+{{- if .Errmsg}}
+	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
+		return {{$.Helpers.Errmsg}}({{.ErrFunc}}(cRC), {{.Errmsg}})
+	}
+	return {{$.Helpers.Errmsg}}(nil, {{.Errmsg}})
+{{- else}}
+	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
 		return {{.ErrFunc}}(cRC)
 	}
 	return nil
+{{- end}}
 {{- else}}
 {{- if .Recv}}
 	cHandle, cErr := {{.Recv.Var}}.{{$.Helpers.Handle}}()
@@ -52,12 +79,19 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
 	}
 {{- range .Convs}}
-	{{.Local}} := {{$.Helpers.Clamp}}({{.Name}})
+	{{.Local}} := {{.Expr}}
 {{- end}}
 {{- if .Return}}
+	cRet := {{.Call}}
+{{- range .KeepAlive}}
+	runtime.KeepAlive({{.}})
+{{- end}}
 	return {{.Return}}
 {{- else}}
 	{{.Call}}
+{{- range .KeepAlive}}
+	runtime.KeepAlive({{.}})
+{{- end}}
 {{- end}}
 {{- end}}
 }

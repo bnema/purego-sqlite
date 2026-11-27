@@ -19,7 +19,7 @@ func TestOpenMissingRequiredSymbol(t *testing.T) {
 	if os.Getenv(child) == "1" {
 		conn, err := sqlite.Open(":memory:")
 		require.Nil(t, conn)
-		require.EqualError(t, err, "sqlite: libsqlite3 lacks required symbol sqlite3_open")
+		require.EqualError(t, err, "sqlite: libsqlite3 lacks required symbol sqlite3_open_v2")
 
 		// Even after changing the path, Open returns the cached initialization error.
 		t.Setenv("SQLITE_LIB_PATH", "")

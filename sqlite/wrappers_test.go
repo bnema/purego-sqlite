@@ -70,3 +70,41 @@ func TestWrapperConversions(t *testing.T) {
 	assert.Equal(t, 7, s.ColumnInt(math.MaxInt64))
 	assert.EqualValues(t, math.MaxInt32, gotCol, "out-of-range value arguments saturate")
 }
+
+func TestCStringHelpers(t *testing.T) {
+	assert.Nil(t, nullableCString(""))
+	p := nullableCString("main")
+	require.NotNil(t, p)
+	assert.Equal(t, []byte("main\x00"), unsafe.Slice(p, 5))
+	assert.Equal(t, "main", goString(p))
+	assert.Empty(t, goString(nil))
+	assert.Equal(t, "main", goStringAddr(uintptr(unsafe.Pointer(p))))
+	assert.Empty(t, goStringAddr(0))
+
+	var freed unsafe.Pointer
+	stub(t, &capi.Sqlite3Free, func(p unsafe.Pointer) { freed = p })
+	msg := nullableCString("no such file")
+	assert.Empty(t, ownedString(nil))
+	assert.Nil(t, freed, "a NULL owned string is not freed")
+
+	err := withErrmsg(&Error{Code: SQLITE_ERROR, Msg: "generic"}, msg)
+	assert.EqualError(t, err, "sqlite3: no such file (1)")
+	assert.Equal(t, unsafe.Pointer(msg), freed)
+	freed = nil
+	assert.NoError(t, withErrmsg(nil, nullableCString("warning")))
+	assert.NotNil(t, freed, "messages are freed on success too")
+}
+
+func TestNullableStringWrapper(t *testing.T) {
+	var got []*byte
+	stub(t, &capi.Sqlite3TxnState, func(_ unsafe.Pointer, schema *byte) int32 {
+		got = append(got, schema)
+		return SQLITE_TXN_READ
+	})
+	db := fakeConn()
+	assert.Equal(t, SQLITE_TXN_READ, db.TxnState(""))
+	assert.Equal(t, SQLITE_TXN_READ, db.TxnState("temp"))
+	require.Len(t, got, 2)
+	assert.Nil(t, got[0], "an empty schema passes NULL")
+	assert.Equal(t, "temp", goString(got[1]))
+}

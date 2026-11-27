@@ -41,24 +41,38 @@ type WrapperHelpers struct {
 	Int32        string // func(int) (int32, bool) range-checked conversion for error results
 	Clamp        string // func(int) int32 saturating conversion for value results
 	RangeError   string // func(name string) error
+	Nullable     string // func(string) *byte: nil for "", else a NUL-terminated copy
+	PtrString    string // func(*byte) string copying a borrowed C string; nil gives ""
+	AddrString   string // func(uintptr) string copying a borrowed C string; 0 gives ""
+	OwnedString  string // func(*byte) string copying then freeing a C string; nil gives ""
+	Errmsg       string // func(err error, msg *byte) error: frees msg and, if err is set, uses msg as its message
 }
 
-// Reserved local names in generated bodies.
-var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cOK"}
+// Reserved local names in generated bodies; cArg<N> locals are reserved per call.
+var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cRet", "cOK"}
 
 type wrapperParam struct{ Name, Type string }
-type wrapperConv struct{ Local, Name string }
+
+// wrapperConv declares Local before the call. Checked conversions return
+// RangeError for Name when Expr reports failure through cOK.
+type wrapperConv struct {
+	Local, Name, Expr string
+	Checked           bool
+}
 
 type wrapperMethod struct {
 	CName, GoName, CVar string
 	Recv                *WrapperReceiver
+	Notes               []string
 	Params              []wrapperParam
 	Convs               []wrapperConv
+	KeepAlive           []string
+	Errmsg              string // *byte local receiving an error message
 	Call                string // qualified raw call expression
 	Result              string // public result type, empty for void
 	IsError             bool
 	Zero                string // value returned for a closed receiver
-	Return              string // expression returned for value results
+	Return              string // expression of cRet returned for value results
 	ErrFunc             string // error builder for result codes
 }
 
@@ -66,6 +80,7 @@ type wrapperFile struct {
 	GeneratorName, PackageName, CAPIImportPath, CAPI, SuccessCode string
 	Helpers                                                       WrapperHelpers
 	Methods                                                       []wrapperMethod
+	Runtime, Unsafe                                               bool
 }
 
 // GenerateWrappers renders one file per receiver plus FuncsPath. It returns
@@ -119,7 +134,10 @@ func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []cl
 		if m.Recv != nil {
 			key = m.Recv.GoType
 		}
-		files[key].Methods = append(files[key].Methods, m)
+		f := files[key]
+		f.Methods = append(f.Methods, m)
+		f.Runtime = f.Runtime || len(m.KeepAlive) > 0
+		f.Unsafe = f.Unsafe || m.Errmsg != ""
 	}
 	write := func(key, path string) error {
 		out, err := emitTemplate("wrappers.tmpl", files[key])
@@ -156,16 +174,22 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			return m, "pending-receiver:" + b.Receiver.GoType, nil
 		}
 	}
+	marshals := make(map[int]classify.Marshal, len(b.Params))
 	for _, p := range b.Params {
-		if p.Kind != classify.Receiver && p.Kind != classify.Scalar {
+		switch p.Kind {
+		case classify.Receiver, classify.Scalar, classify.StrIn, classify.StrInNullable, classify.ErrmsgOut:
+		default:
 			return m, "pending-marshal:" + p.Kind.String(), nil
 		}
+		marshals[p.Index] = p
 	}
-	for _, r := range b.Results {
-		switch r.Kind {
-		case classify.Scalar, classify.BoolInt, classify.ResultCode:
+	var ret *classify.Marshal
+	if n := len(b.Results); n > 0 && b.Results[n-1].Index == classify.ReturnIndex {
+		ret = &b.Results[n-1]
+		switch ret.Kind {
+		case classify.Scalar, classify.BoolInt, classify.ResultCode, classify.BorrowedStrRet, classify.OwnedStrRet:
 		default:
-			return m, "pending-marshal:" + r.Kind.String(), nil
+			return m, "pending-marshal:" + ret.Kind.String(), nil
 		}
 	}
 	raw, err := lowerABI(fn, defs, cfg)
@@ -191,15 +215,23 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 	for i := range raw.Params {
 		reserved[fmt.Sprintf("cArg%d", i)] = true
 	}
+	conversion := func(public, rawType string) string {
+		return fmt.Sprintf("pending-conversion:%s->%s", public, rawType)
+	}
 	args := make([]string, 0, len(raw.Params))
 	for i, p := range raw.Params {
-		if i == 0 && m.Recv != nil {
+		marshal, local := marshals[i], fmt.Sprintf("cArg%d", i)
+		if marshal.Kind == classify.Receiver {
 			args = append(args, "cHandle")
 			continue
 		}
-		typ, ok := public(fn.Params[i].Type)
-		if !ok {
-			return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
+		if marshal.Kind == classify.ErrmsgOut {
+			if p.GoType != "unsafe.Pointer" || m.Errmsg != "" {
+				return m, conversion("errmsg", p.GoType), nil
+			}
+			m.Errmsg = local
+			args = append(args, "unsafe.Pointer(&"+local+")")
+			continue
 		}
 		name := p.GoName // synthetic for unnamed and keyword parameters
 		if c := fn.Params[i].CName; c != "" {
@@ -211,24 +243,49 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			return m, "", fmt.Errorf("%s: parameter %s collides with a generated local", fn.CName, name)
 		}
 		reserved[name] = true
+		switch marshal.Kind {
+		case classify.StrIn:
+			if p.GoType != "string" {
+				return m, conversion("string", p.GoType), nil
+			}
+			m.Params = append(m.Params, wrapperParam{Name: name, Type: "string"})
+			args = append(args, name)
+			continue
+		case classify.StrInNullable:
+			if p.GoType != "*byte" {
+				return m, conversion("nullable string", p.GoType), nil
+			}
+			m.Params = append(m.Params, wrapperParam{Name: name, Type: "string"})
+			m.Notes = append(m.Notes, fmt.Sprintf("An empty %s passes NULL.", name))
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Nullable, name)})
+			m.KeepAlive = append(m.KeepAlive, local)
+			args = append(args, local)
+			continue
+		}
+		typ, ok := public(fn.Params[i].Type)
+		if !ok {
+			return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
+		}
 		m.Params = append(m.Params, wrapperParam{Name: name, Type: typ})
 		switch {
 		case typ == p.GoType:
 			args = append(args, name)
 		case typ == "int" && p.GoType == "int32":
-			local := fmt.Sprintf("cArg%d", i)
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name})
+			conv := wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Clamp, name)}
+			if ret != nil && ret.Kind == classify.ResultCode {
+				conv.Expr, conv.Checked = fmt.Sprintf("%s(%s)", w.Helpers.Int32, name), true
+			}
+			m.Convs = append(m.Convs, conv)
 			args = append(args, local)
 		default:
-			return m, fmt.Sprintf("pending-conversion:%s->%s", typ, p.GoType), nil
+			return m, conversion(typ, p.GoType), nil
 		}
 	}
 	m.Call = fmt.Sprintf("%s.%s(%s)", capi, m.CVar, strings.Join(args, ", "))
-
-	var ret *classify.Marshal
-	if len(b.Results) > 0 {
-		ret = &b.Results[len(b.Results)-1]
+	if m.Errmsg != "" && (ret == nil || ret.Kind != classify.ResultCode) {
+		return m, "pending-marshal:errmsgOut-without-result-code", nil
 	}
+
 	switch {
 	case ret == nil:
 	case ret.Kind == classify.ResultCode:
@@ -239,19 +296,33 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			m.ErrFunc = w.Helpers.StaticError
 		}
 	case ret.Kind == classify.BoolInt:
-		m.Result, m.Zero, m.Return = "bool", "false", "%s != 0"
+		m.Result, m.Zero, m.Return = "bool", "false", "cRet != 0"
+	case ret.Kind == classify.BorrowedStrRet:
+		m.Result, m.Zero = "string", `""`
+		switch raw.ReturnGoType {
+		case "string":
+			m.Return = "cRet"
+		case "*byte":
+			m.Return = w.Helpers.PtrString + "(cRet)"
+		case "uintptr":
+			m.Return = w.Helpers.AddrString + "(cRet)"
+		default:
+			return m, conversion("string", raw.ReturnGoType), nil
+		}
+	case ret.Kind == classify.OwnedStrRet:
+		if raw.ReturnGoType != "*byte" {
+			return m, conversion("owned string", raw.ReturnGoType), nil
+		}
+		m.Result, m.Zero, m.Return = "string", `""`, w.Helpers.OwnedString+"(cRet)"
 	default:
 		typ, ok := public(fn.ReturnType)
 		if !ok {
 			return m, "pending-type:" + cmodel.Spelling(fn.ReturnType), nil
 		}
-		m.Result, m.Zero, m.Return = typ, "0", "%s"
+		m.Result, m.Zero, m.Return = typ, "0", "cRet"
 		if typ != raw.ReturnGoType {
-			m.Return = typ + "(%s)"
+			m.Return = typ + "(cRet)"
 		}
-	}
-	if m.Return != "" {
-		m.Return = fmt.Sprintf(m.Return, m.Call)
 	}
 	return m, "", nil
 }

@@ -8,7 +8,11 @@ import (
 )
 
 func TestValidate(t *testing.T) {
-	functions := []cmodel.Function{{CName: "foo_open", Params: []cmodel.Param{{}}, Deprecated: true}}
+	cstr := cmodel.Type{Kind: cmodel.TypePointer, Elem: &cmodel.Type{Kind: cmodel.TypeScalar, Name: "char", Const: true}}
+	functions := []cmodel.Function{
+		{CName: "foo_open", Params: []cmodel.Param{{Type: cstr}}, Deprecated: true},
+		{CName: "foo_size", Params: []cmodel.Param{{Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}}}},
+	}
 	for _, tc := range []struct {
 		name string
 		spec Spec
@@ -20,6 +24,7 @@ func TestValidate(t *testing.T) {
 		{"unmatched return rule", Spec{IntReturns: []IntReturnRule{{"foo_missing*", RC}}}, "matches no function"},
 		{"unmatched skip rule", Spec{Skips: []SkipRule{{Variadic: true, Reason: "variadic"}}}, "matches no function"},
 		{"bad glob", Spec{IntReturns: []IntReturnRule{{"[", RC}}}, "invalid pattern"},
+		{"nullable non-string", Spec{Annotations: map[string]Annotation{"foo_size": {Nullable: []int{0}}}}, "not const char*"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := tc.spec.Validate(functions)

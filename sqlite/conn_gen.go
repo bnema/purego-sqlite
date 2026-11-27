@@ -7,7 +7,12 @@
 
 package sqlite
 
-import "bnema.dev/purego-sqlite/internal/capi"
+import (
+	"runtime"
+	"unsafe"
+
+	"bnema.dev/purego-sqlite/internal/capi"
+)
 
 // ExtendedResultCodes calls sqlite3_extended_result_codes.
 func (db *Conn) ExtendedResultCodes(onoff int) error {
@@ -22,7 +27,8 @@ func (db *Conn) ExtendedResultCodes(onoff int) error {
 	if !cOK {
 		return argRangeError("onoff")
 	}
-	if cRC := capi.Sqlite3ExtendedResultCodes(cHandle, cArg1); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3ExtendedResultCodes(cHandle, cArg1)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
@@ -37,7 +43,8 @@ func (db *Conn) LastInsertRowid() int64 {
 	if capi.Sqlite3LastInsertRowid == nil {
 		panic(notAvailable("sqlite3_last_insert_rowid"))
 	}
-	return capi.Sqlite3LastInsertRowid(cHandle)
+	cRet := capi.Sqlite3LastInsertRowid(cHandle)
+	return cRet
 }
 
 // SetLastInsertRowid calls sqlite3_set_last_insert_rowid.
@@ -61,7 +68,8 @@ func (db *Conn) Changes() int {
 	if capi.Sqlite3Changes == nil {
 		panic(notAvailable("sqlite3_changes"))
 	}
-	return int(capi.Sqlite3Changes(cHandle))
+	cRet := capi.Sqlite3Changes(cHandle)
+	return int(cRet)
 }
 
 // Changes64 calls sqlite3_changes64.
@@ -73,7 +81,8 @@ func (db *Conn) Changes64() int64 {
 	if capi.Sqlite3Changes64 == nil {
 		panic(notAvailable("sqlite3_changes64"))
 	}
-	return capi.Sqlite3Changes64(cHandle)
+	cRet := capi.Sqlite3Changes64(cHandle)
+	return cRet
 }
 
 // TotalChanges calls sqlite3_total_changes.
@@ -85,7 +94,8 @@ func (db *Conn) TotalChanges() int {
 	if capi.Sqlite3TotalChanges == nil {
 		panic(notAvailable("sqlite3_total_changes"))
 	}
-	return int(capi.Sqlite3TotalChanges(cHandle))
+	cRet := capi.Sqlite3TotalChanges(cHandle)
+	return int(cRet)
 }
 
 // TotalChanges64 calls sqlite3_total_changes64.
@@ -97,7 +107,8 @@ func (db *Conn) TotalChanges64() int64 {
 	if capi.Sqlite3TotalChanges64 == nil {
 		panic(notAvailable("sqlite3_total_changes64"))
 	}
-	return capi.Sqlite3TotalChanges64(cHandle)
+	cRet := capi.Sqlite3TotalChanges64(cHandle)
+	return cRet
 }
 
 // IsInterrupted calls sqlite3_is_interrupted.
@@ -109,7 +120,8 @@ func (db *Conn) IsInterrupted() bool {
 	if capi.Sqlite3IsInterrupted == nil {
 		panic(notAvailable("sqlite3_is_interrupted"))
 	}
-	return capi.Sqlite3IsInterrupted(cHandle) != 0
+	cRet := capi.Sqlite3IsInterrupted(cHandle)
+	return cRet != 0
 }
 
 // BusyTimeout calls sqlite3_busy_timeout.
@@ -125,7 +137,8 @@ func (db *Conn) BusyTimeout(ms int) error {
 	if !cOK {
 		return argRangeError("ms")
 	}
-	if cRC := capi.Sqlite3BusyTimeout(cHandle, cArg1); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3BusyTimeout(cHandle, cArg1)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
@@ -140,7 +153,8 @@ func (db *Conn) Errcode() int {
 	if capi.Sqlite3Errcode == nil {
 		panic(notAvailable("sqlite3_errcode"))
 	}
-	return int(capi.Sqlite3Errcode(cHandle))
+	cRet := capi.Sqlite3Errcode(cHandle)
+	return int(cRet)
 }
 
 // ExtendedErrcode calls sqlite3_extended_errcode.
@@ -152,7 +166,21 @@ func (db *Conn) ExtendedErrcode() int {
 	if capi.Sqlite3ExtendedErrcode == nil {
 		panic(notAvailable("sqlite3_extended_errcode"))
 	}
-	return int(capi.Sqlite3ExtendedErrcode(cHandle))
+	cRet := capi.Sqlite3ExtendedErrcode(cHandle)
+	return int(cRet)
+}
+
+// Errmsg calls sqlite3_errmsg.
+func (db *Conn) Errmsg() string {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3Errmsg == nil {
+		panic(notAvailable("sqlite3_errmsg"))
+	}
+	cRet := capi.Sqlite3Errmsg(cHandle)
+	return cRet
 }
 
 // ErrorOffset calls sqlite3_error_offset.
@@ -164,7 +192,8 @@ func (db *Conn) ErrorOffset() int {
 	if capi.Sqlite3ErrorOffset == nil {
 		panic(notAvailable("sqlite3_error_offset"))
 	}
-	return int(capi.Sqlite3ErrorOffset(cHandle))
+	cRet := capi.Sqlite3ErrorOffset(cHandle)
+	return int(cRet)
 }
 
 // Limit calls sqlite3_limit.
@@ -178,7 +207,8 @@ func (db *Conn) Limit(id int, newVal int) int {
 	}
 	cArg1 := clampInt32(id)
 	cArg2 := clampInt32(newVal)
-	return int(capi.Sqlite3Limit(cHandle, cArg1, cArg2))
+	cRet := capi.Sqlite3Limit(cHandle, cArg1, cArg2)
+	return int(cRet)
 }
 
 // GetAutocommit calls sqlite3_get_autocommit.
@@ -190,7 +220,63 @@ func (db *Conn) GetAutocommit() bool {
 	if capi.Sqlite3GetAutocommit == nil {
 		panic(notAvailable("sqlite3_get_autocommit"))
 	}
-	return capi.Sqlite3GetAutocommit(cHandle) != 0
+	cRet := capi.Sqlite3GetAutocommit(cHandle)
+	return cRet != 0
+}
+
+// DBName calls sqlite3_db_name.
+func (db *Conn) DBName(n int) string {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3DBName == nil {
+		panic(notAvailable("sqlite3_db_name"))
+	}
+	cArg1 := clampInt32(n)
+	cRet := capi.Sqlite3DBName(cHandle, cArg1)
+	return cRet
+}
+
+// DBFilename calls sqlite3_db_filename.
+func (db *Conn) DBFilename(zDbName string) string {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return ""
+	}
+	if capi.Sqlite3DBFilename == nil {
+		panic(notAvailable("sqlite3_db_filename"))
+	}
+	cRet := capi.Sqlite3DBFilename(cHandle, zDbName)
+	return goStringAddr(cRet)
+}
+
+// DBReadonly calls sqlite3_db_readonly.
+func (db *Conn) DBReadonly(zDbName string) int {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return 0
+	}
+	if capi.Sqlite3DBReadonly == nil {
+		panic(notAvailable("sqlite3_db_readonly"))
+	}
+	cRet := capi.Sqlite3DBReadonly(cHandle, zDbName)
+	return int(cRet)
+}
+
+// TxnState calls sqlite3_txn_state. An empty zSchema passes NULL.
+func (db *Conn) TxnState(zSchema string) int {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return 0
+	}
+	if capi.Sqlite3TxnState == nil {
+		panic(notAvailable("sqlite3_txn_state"))
+	}
+	cArg1 := nullableCString(zSchema)
+	cRet := capi.Sqlite3TxnState(cHandle, cArg1)
+	runtime.KeepAlive(cArg1)
+	return int(cRet)
 }
 
 // DBReleaseMemory calls sqlite3_db_release_memory.
@@ -202,10 +288,30 @@ func (db *Conn) DBReleaseMemory() error {
 	if capi.Sqlite3DBReleaseMemory == nil {
 		return notAvailable("sqlite3_db_release_memory")
 	}
-	if cRC := capi.Sqlite3DBReleaseMemory(cHandle); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3DBReleaseMemory(cHandle)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
+}
+
+// LoadExtension calls sqlite3_load_extension. An empty zProc passes NULL.
+func (db *Conn) LoadExtension(zFile string, zProc string) error {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return cErr
+	}
+	if capi.Sqlite3LoadExtension == nil {
+		return notAvailable("sqlite3_load_extension")
+	}
+	cArg2 := nullableCString(zProc)
+	var cArg3 *byte
+	cRC := capi.Sqlite3LoadExtension(cHandle, zFile, cArg2, unsafe.Pointer(&cArg3))
+	runtime.KeepAlive(cArg2)
+	if cRC != capi.SQLITE_OK {
+		return withErrmsg(db.lastError(cRC), cArg3)
+	}
+	return withErrmsg(nil, cArg3)
 }
 
 // EnableLoadExtension calls sqlite3_enable_load_extension.
@@ -221,7 +327,8 @@ func (db *Conn) EnableLoadExtension(onoff int) error {
 	if !cOK {
 		return argRangeError("onoff")
 	}
-	if cRC := capi.Sqlite3EnableLoadExtension(cHandle, cArg1); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3EnableLoadExtension(cHandle, cArg1)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
@@ -240,7 +347,24 @@ func (db *Conn) WALAutocheckpoint(n int) error {
 	if !cOK {
 		return argRangeError("n")
 	}
-	if cRC := capi.Sqlite3WALAutocheckpoint(cHandle, cArg1); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3WALAutocheckpoint(cHandle, cArg1)
+	if cRC != capi.SQLITE_OK {
+		return db.lastError(cRC)
+	}
+	return nil
+}
+
+// WALCheckpoint calls sqlite3_wal_checkpoint.
+func (db *Conn) WALCheckpoint(zDb string) error {
+	cHandle, cErr := db.handle()
+	if cErr != nil {
+		return cErr
+	}
+	if capi.Sqlite3WALCheckpoint == nil {
+		return notAvailable("sqlite3_wal_checkpoint")
+	}
+	cRC := capi.Sqlite3WALCheckpoint(cHandle, zDb)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
@@ -255,7 +379,8 @@ func (db *Conn) DBCacheflush() error {
 	if capi.Sqlite3DBCacheflush == nil {
 		return notAvailable("sqlite3_db_cacheflush")
 	}
-	if cRC := capi.Sqlite3DBCacheflush(cHandle); cRC != capi.SQLITE_OK {
+	cRC := capi.Sqlite3DBCacheflush(cHandle)
+	if cRC != capi.SQLITE_OK {
 		return db.lastError(cRC)
 	}
 	return nil
@@ -270,7 +395,8 @@ func (db *Conn) PreupdateCount() int {
 	if capi.Sqlite3PreupdateCount == nil {
 		panic(notAvailable("sqlite3_preupdate_count"))
 	}
-	return int(capi.Sqlite3PreupdateCount(cHandle))
+	cRet := capi.Sqlite3PreupdateCount(cHandle)
+	return int(cRet)
 }
 
 // SystemErrno calls sqlite3_system_errno.
@@ -282,5 +408,6 @@ func (db *Conn) SystemErrno() int {
 	if capi.Sqlite3SystemErrno == nil {
 		panic(notAvailable("sqlite3_system_errno"))
 	}
-	return int(capi.Sqlite3SystemErrno(cHandle))
+	cRet := capi.Sqlite3SystemErrno(cHandle)
+	return int(cRet)
 }

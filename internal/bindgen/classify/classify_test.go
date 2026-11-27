@@ -21,6 +21,7 @@ typedef struct foo foo;
 typedef struct foo_item foo_item;
 typedef long long foo_int64;
 typedef void (*foo_dtor)(void*);
+typedef const char *foo_path;
 FOO_API int foo_open(const char *path, foo **out);
 FOO_API int foo_close(foo*);
 FOO_API int foo_count(foo*);
@@ -43,6 +44,8 @@ FOO_API int foo_conflict(foo*);
 FOO_API int foo_written(foo*);
 FOO_API double foo_ratio(foo*);
 FOO_API void foo_free_list(char **result);
+FOO_API foo_path foo_path_of(foo*);
+FOO_API foo_path foo_path_raw(foo*);
 `
 
 func fooSpec() Spec {
@@ -58,6 +61,7 @@ func fooSpec() Spec {
 		Annotations: map[string]Annotation{
 			"foo_expanded": {OwnedReturn: Free},
 			"foo_written":  {HandWritten: true},
+			"foo_path_of":  {OwnedReturn: Borrowed},
 		},
 		Skips:         []SkipRule{{Deprecated: true, Reason: "deprecated"}},
 		Initialisms:   map[string]bool{"SQL": true},
@@ -120,6 +124,8 @@ func TestClassify(t *testing.T) {
 		{"foo_written", "skipped", "hand-written", "", "", ""},
 		{"foo_ratio", "safe", "", "DB.Ratio", "receiver", "scalar"},
 		{"foo_free_list", "raw", "unclaimed-param:0:char**", "", "", ""},
+		{"foo_path_of", "safe", "", "DB.PathOf", "receiver", "borrowedStrRet"},
+		{"foo_path_raw", "raw", "unclaimed-return:foo_path", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, ok := bindings[tc.name]
