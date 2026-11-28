@@ -7,7 +7,7 @@ package {{.PackageName}}
 var (
 {{- range .Sentinels}}
 	// {{.GoName}} matches {{.CName}}.
-	{{.GoName}} = &{{$.TypeName}}{Code: {{.Primary}}{{if .Extended}}, ExtendedCode: {{.CName}}{{end}}, Msg: {{.Msg}}}
+	{{.GoName}} = {{.Init}}
 {{- end}}
 )
 {{end}}

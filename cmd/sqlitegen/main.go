@@ -83,6 +83,16 @@ func run(header, srcRoot, outDir string) error {
 	if err := plan.Render(outputs); err != nil {
 		return err
 	}
+	for _, d := range hdr.Unsupported {
+		name := fmt.Sprintf("<header:%d>", d.Line)
+		if found := declarationName.FindString(d.Text); found != "" {
+			name = found
+		}
+		bindings = append(bindings, classify.Binding{Func: cmodel.Function{CName: name}, Status: classify.Unsupported, Reason: fmt.Sprintf("header:%d: %s: %s", d.Line, d.Reason, d.Text)})
+	}
+	if err := outputs.Add(wrappedSymbols, classify.WrappedSymbols(bindings, pending)); err != nil {
+		return err
+	}
 	if err := outputs.Add(coverageReport, classify.Report(bindings, pending)); err != nil {
 		return err
 	}

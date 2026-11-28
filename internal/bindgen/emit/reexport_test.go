@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +14,8 @@ const reexportHeader = `
 #define FOO_OK 0
 #define FOO_ERROR 1
 #define FOO_BUSY 5
-#define FOO_BUSY_SNAPSHOT (FOO_BUSY | (2<<8))
-#define FOO_OK_LOADED (FOO_OK | (1<<8))
+#define FOO_BUSY_SNAPSHOT (FOO_BUSY + 2000)
+#define FOO_OK_LOADED (FOO_OK + 1000)
 #define FOO_OPEN_READONLY 0x1
 `
 
@@ -34,7 +35,20 @@ func reexportFixture() (Config, Reexport) {
 		PackageName: "foo", SourceImportPath: "example.org/foo/internal/foocapi",
 		ConstsPath: "foo/consts_gen.go", ErrorsPath: "foo/errors_gen.go",
 		Errors: ErrorSentinels{
-			Category: "Result", TrimPrefix: "FOO_", NamePrefix: "Err", TypeName: "Error",
+			Category: "Result", TrimPrefix: "FOO_", NamePrefix: "Err",
+			ExtendedPrimary: func(expr string) string {
+				primary, _, ok := strings.Cut(strings.Trim(expr, "()"), " + ")
+				if ok {
+					return primary
+				}
+				return ""
+			},
+			Initializer: func(code, primary, msg string) string {
+				if code == primary {
+					return fmt.Sprintf("newFault(%s, 0, %q)", primary, msg)
+				}
+				return fmt.Sprintf("newFault(%s, %s, %q)", primary, code, msg)
+			},
 			Exclude:  []string{"FOO_OK"},
 			Messages: map[string]string{"FOO_ERROR": "generic error", "FOO_BUSY": `busy "now"`},
 			Renames:  map[string]string{"FOO_BUSY_SNAPSHOT": "ErrSnapshot"},
@@ -69,9 +83,9 @@ func TestGenerateReexports(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`ErrBusy = &Error{Code: FOO_BUSY, Msg: "busy \"now\""}`,
-		`ErrError = &Error{Code: FOO_ERROR, Msg: "generic error"}`,
-		`ErrSnapshot = &Error{Code: FOO_BUSY, ExtendedCode: FOO_BUSY_SNAPSHOT, Msg: "busy \"now\""}`,
+		`ErrBusy = newFault(FOO_BUSY, 0, "busy \"now\"")`,
+		`ErrError = newFault(FOO_ERROR, 0, "generic error")`,
+		`ErrSnapshot = newFault(FOO_BUSY, FOO_BUSY_SNAPSHOT, "busy \"now\"")`,
 	} {
 		if !strings.Contains(string(errs), want) {
 			t.Errorf("errors missing %q:\n%s", want, errs)

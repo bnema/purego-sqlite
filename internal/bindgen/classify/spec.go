@@ -12,23 +12,12 @@ import (
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
 )
 
-// ErrSource describes where a receiver's error details can be obtained.
-type ErrSource uint8
-
-const (
-	Self ErrSource = iota + 1
-	Parent
-	Static
-)
-
 // Handle describes an opaque C object and its Go receiver.
 type Handle struct {
-	CType          string
-	GoType         string
-	StripPrefixes  []string // tried in order
-	ErrSource      ErrSource
-	ParentAccessor string // C function yielding the source for Parent errors
-	Dtor           string // C destructor name
+	CType         string
+	GoType        string
+	StripPrefixes []string // tried in order
+
 }
 
 // IntReturnKind distinguishes status codes from ordinary integer values.
@@ -53,16 +42,15 @@ const (
 	Borrowed
 )
 
-// Annotation specifies exceptions for one C function. Zero values leave the
-// corresponding policy unspecified. Nullable lists zero-based indices of
-// const char* parameters where NULL is meaningful; it applies even to
-// hand-written functions, whose raw bindings must be able to pass NULL.
+// ParamClaim explicitly specifies a pointer parameter’s public marshaling.
 type ParamClaim struct {
 	Kind      MarshalKind
 	Length    int  // adjacent length parameter for byte slices
 	Transient bool // next parameter is a destructor that accepts the transient sentinel
 }
 
+// Annotation specifies exceptions for a C function. Nullable also applies to
+// hand-written functions whose raw bindings must be able to pass NULL.
 type Annotation struct {
 	Params           map[int]ParamClaim
 	ParamNames       map[int]string // Go parameter and out-result names by C parameter index

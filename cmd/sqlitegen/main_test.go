@@ -57,15 +57,16 @@ func TestGeneratedFiles(t *testing.T) {
 			}
 		}
 	}
-	if !generated[coverageReport] {
-		t.Errorf("%s was not emitted by the generator", coverageReport)
+	for _, path := range []string{coverageReport, wrappedSymbols} {
+		if !generated[path] {
+			t.Errorf("%s was not emitted by the generator", path)
+		}
 	}
 }
 
-// maxUnclassified is the number of coverage rows whose reason starts with
-// "ambiguous-" or "unclaimed". It must only decrease: lower it whenever new
-// rules or annotations classify more functions.
-const maxUnclassified = 196
+// maxUnclassified counts unsupported declarations and undecided bindings.
+// Lower it whenever the generator resolves more declarations.
+const maxUnclassified = 199
 
 func TestCoverageRatchet(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))
@@ -77,19 +78,28 @@ func TestCoverageRatchet(t *testing.T) {
 		t.Fatalf("malformed coverage report header: %q", lines[:min(2, len(lines))])
 	}
 	unclassified := 0
+	var wrapped []string
 	for _, line := range lines[2:] {
 		fields := strings.Split(line, "\t")
 		if len(fields) != 5 {
 			t.Fatalf("malformed coverage row %q", line)
 		}
-		if classify.Unclassified(fields[4]) {
+		if fields[3] == "yes" {
+			wrapped = append(wrapped, fields[0])
+		}
+		if fields[1] == "unsupported" || classify.Unclassified(fields[4]) {
 			unclassified++
 		}
 	}
-	if unclassified > maxUnclassified {
-		t.Errorf("%d unclassified functions, more than the ratchet of %d", unclassified, maxUnclassified)
-	} else if unclassified < maxUnclassified {
-		t.Logf("%d unclassified functions; lower maxUnclassified from %d", unclassified, maxUnclassified)
+	if unclassified != maxUnclassified {
+		t.Errorf("%d unresolved declarations, want exactly %d; lower the ratchet for an improvement", unclassified, maxUnclassified)
+	}
+	inventory, err := os.ReadFile(filepath.Join("..", "..", wrappedSymbols))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(inventory) != strings.Join(wrapped, "\n")+"\n" {
+		t.Errorf("%s disagrees with the wrapped coverage rows", wrappedSymbols)
 	}
 }
 

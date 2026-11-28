@@ -53,8 +53,8 @@ FOO_API int foo_item_rows(foo_item*);
 func fooSpec() Spec {
 	return Spec{
 		Handles: []Handle{
-			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: Self},
-			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_", "foo_"}, ErrSource: Parent, ParentAccessor: "foo_item_owner"},
+			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}},
+			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_", "foo_"}},
 		},
 		IntReturns: []IntReturnRule{
 			{"foo_count", Value},
@@ -170,8 +170,8 @@ func TestClassify(t *testing.T) {
 	if got := bindings["foo_item_step"].DoneCodes; len(got) != 1 || got[0] != "FOO_DONE" {
 		t.Errorf("item step done codes: %v", got)
 	}
-	if b := bindings["foo_item_read"]; b.ErrSource != Parent || b.Receiver.GoType != "Item" {
-		t.Errorf("item error source: %+v", b)
+	if b := bindings["foo_item_read"]; b.Receiver.GoType != "Item" {
+		t.Errorf("item receiver: %+v", b)
 	}
 }
 
@@ -247,7 +247,7 @@ func TestReport(t *testing.T) {
 		{Func: cmodel.Function{CName: "foo_c"}, Status: Skipped, Reason: "hand-written"},
 	}
 	bindings = append(bindings, Binding{Func: cmodel.Function{CName: "foo_d"}, Status: Safe, GoName: "D"})
-	want := "# safe=2 raw=1 skipped=1 total=4 wrapped=1\n" +
+	want := "# safe=2 raw=1 skipped=1 unsupported=0 total=4 wrapped=1\n" +
 		"c_name\tstatus\tgo_symbol\twrapper\treason\n" +
 		"foo_a\tsafe\tDB.A\tyes\t\n" +
 		"foo_b\traw\t\t\tambiguous-int-return\n" +

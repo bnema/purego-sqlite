@@ -4,10 +4,8 @@ import (
 	"fmt"
 	"go/token"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -27,16 +25,14 @@ type Reexport struct {
 	Errors           ErrorSentinels
 }
 
-// ErrorSentinels derives one sentinel per primary result code and per
-// extended code written as (PRIMARY | (n<<8)).
+// ErrorSentinels configures the target package's result-code policy.
 type ErrorSentinels struct {
-	Category   string            // define category holding primary result codes
-	TrimPrefix string            // C prefix removed before naming
-	NamePrefix string            // Go sentinel prefix, e.g. "Err"; the rest is the lower-cased C name in PascalCase
-	TypeName   string            // error struct with Code, ExtendedCode and Msg fields
-	Exclude    []string          // primary codes that are not errors; their extended codes are dropped too
-	Messages   map[string]string // primary C name to message, required for every sentinel
-	Renames    map[string]string // C name to Go sentinel name
+	Category, TrimPrefix, NamePrefix string
+	ExtendedPrimary                  func(expr string) string                   // returns the primary constant name, or empty
+	Initializer                      func(code, primary, message string) string // returns a Go expression
+	Exclude                          []string
+	Messages                         map[string]string
+	Renames                          map[string]string
 }
 
 type reexportGroup struct {
@@ -45,17 +41,14 @@ type reexportGroup struct {
 }
 
 type sentinel struct {
-	GoName, CName, Primary, Msg string
-	Extended                    bool
+	GoName, CName, Primary, Init string
 }
 
 type reexportData struct {
-	GeneratorName, PackageName, SourceImportPath, SourcePackage, TypeName string
-	Groups                                                                []reexportGroup
-	Sentinels                                                             []sentinel
+	GeneratorName, PackageName, SourceImportPath, SourcePackage string
+	Groups                                                      []reexportGroup
+	Sentinels                                                   []sentinel
 }
-
-var extendedCode = regexp.MustCompile(`^\(\s*([A-Za-z_]\w*)\s*\|\s*\(\s*([0-9]+)\s*<<\s*8\s*\)\s*\)$`)
 
 // GenerateReexports renders the constant and error files of a Reexport.
 // Names that collide with Reserved identifiers are errors.
@@ -86,7 +79,7 @@ func renderReexports(outputs Outputs, groups []enumGroup, cfg Config, rx Reexpor
 	}
 	data := reexportData{
 		GeneratorName: cfg.GeneratorName, PackageName: rx.PackageName,
-		SourceImportPath: rx.SourceImportPath, SourcePackage: source, TypeName: rx.Errors.TypeName,
+		SourceImportPath: rx.SourceImportPath, SourcePackage: source,
 	}
 	var defines []cmodel.Define
 	exported := make(map[string]bool)
@@ -165,9 +158,12 @@ func errorSentinels(defines []cmodel.Define, cfg Config, rx Reexport, logf func(
 	var out []sentinel
 	for _, d := range defines {
 		s := sentinel{CName: d.CName, Primary: d.CName}
-		if m := extendedCode.FindStringSubmatch(d.Value); m != nil && primary[m[1]] {
-			s.Primary, s.Extended = m[1], true
-		} else if !primary[d.CName] {
+		if es.ExtendedPrimary != nil {
+			if parent := es.ExtendedPrimary(d.Value); primary[parent] {
+				s.Primary = parent
+			}
+		}
+		if s.Primary == s.CName && !primary[d.CName] {
 			continue
 		}
 		if slices.Contains(es.Exclude, s.Primary) {
@@ -177,7 +173,10 @@ func errorSentinels(defines []cmodel.Define, cfg Config, rx Reexport, logf func(
 		if !ok {
 			return nil, fmt.Errorf("error sentinel %s has no message for %s", d.CName, s.Primary)
 		}
-		s.Msg = strconv.Quote(msg)
+		if es.Initializer == nil {
+			return nil, fmt.Errorf("missing sentinel initializer for %s", d.CName)
+		}
+		s.Init = es.Initializer(d.CName, s.Primary, msg)
 		s.GoName = es.Renames[d.CName]
 		if s.GoName == "" {
 			s.GoName = es.NamePrefix + naming.Pascal(strings.ToLower(strings.TrimPrefix(d.CName, es.TrimPrefix)), cfg.Initialisms)

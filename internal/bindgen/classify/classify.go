@@ -16,9 +16,10 @@ import (
 type Status uint8
 
 const (
-	Safe    Status = iota + 1 // every parameter and the return have a safe Go marshaling
-	Raw                       // only the raw ABI binding is available
-	Skipped                   // excluded by policy
+	Safe        Status = iota + 1 // every parameter and the return have a safe Go marshaling
+	Raw                           // only the raw ABI binding is available
+	Skipped                       // excluded by policy
+	Unsupported                   // declaration could not be parsed
 )
 
 func (s Status) String() string {
@@ -29,6 +30,8 @@ func (s Status) String() string {
 		return "raw"
 	case Skipped:
 		return "skipped"
+	case Unsupported:
+		return "unsupported"
 	}
 	return fmt.Sprintf("Status(%d)", uint8(s))
 }
@@ -50,11 +53,11 @@ const (
 	ErrmsgOut                             // explicit char** error message, freed by the wrapper
 	OwnedStrRet                           // char* return the wrapper must free
 	BorrowedStrRet                        // char* or const char* return owned by C
-	HandleRet                             // T* return for a configured handle
+
 )
 
 var marshalNames = [...]string{"", "receiver", "scalar", "boolInt", "resultCode", "strIn", "strInNullable",
-	"bytesIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet", "handleRet"}
+	"bytesIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet"}
 
 func (k MarshalKind) String() string {
 	if int(k) < len(marshalNames) && k != 0 {
@@ -71,7 +74,7 @@ type Marshal struct {
 	Kind   MarshalKind
 	Index  int // zero-based C parameter index, or ReturnIndex
 	CType  string
-	Handle *Handle // Receiver, OutHandle and HandleRet
+	Handle *Handle // Receiver and OutHandle
 	Len    int     // length parameter index for BytesIn and BytesOut, else -1
 	Dtor   int     // destructor parameter index for BytesIn, else -1
 }
@@ -90,8 +93,8 @@ type Binding struct {
 	GoName           string    // method name on Receiver, or a package function name
 	Params           []Marshal // claimed parameter groups in C order, including out parameters
 	Results          []Marshal // out parameters in C order, then the return value unless void
-	ErrSource        ErrSource // where error details come from when the return is a status code
-	DoneCodes        []string  // result codes reported as success with completion
+
+	DoneCodes []string // result codes reported as success with completion
 }
 
 // Symbol returns the qualified Go symbol of a binding, such as "Conn.Close".
@@ -152,7 +155,7 @@ type classifier struct {
 }
 
 func (c classifier) classify(fn cmodel.Function) Binding {
-	b := Binding{Func: fn, ErrSource: Static}
+	b := Binding{Func: fn}
 	ann := c.spec.Annotations[fn.CName]
 	switch {
 	case ann.Skip:
@@ -172,7 +175,7 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 	start := 0
 	if len(fn.Params) > 0 {
 		if h := c.handlePtr(fn.Params[0].Type); h != nil {
-			b.Receiver, b.ErrSource = h, h.ErrSource
+			b.Receiver = h
 			b.Params = append(b.Params, c.marshal(Receiver, 0, fn.Params[0].Type, h))
 			start = 1
 		}

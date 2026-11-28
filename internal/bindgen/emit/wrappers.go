@@ -17,8 +17,8 @@ import (
 )
 
 // Wrappers configures safe Go wrappers generated from classified bindings
-// into a hand-written public package. Only bindings whose parameters and
-// results are plain scalars are emitted; the others are reported as pending.
+// into a hand-written public package. Unsupported marshaling plans are
+// reported as pending rather than emitted.
 type Wrappers struct {
 	PackageName    string
 	CAPIImportPath string // package declaring the raw function variables
@@ -78,28 +78,33 @@ type wrapperConv struct {
 }
 
 type wrapperOut struct {
-	Name, Type, Local, Expr string
+	Name, Type, Expr string
 }
 
 type wrapperMethod struct {
 	CName, GoName, CVar string
 	Recv                *WrapperReceiver
 	Notes               []string
-	Params              []wrapperParam
-	Convs               []wrapperConv
-	Locals              []wrapperParam // zero-valued locals passed by pointer
-	KeepAlive           []string
-	Errmsg              string // *byte local receiving an error message
-	Call                string // qualified raw call expression
-	Outs                []wrapperOut
-	Result              string // public result type of the return value, empty for void or error
-	IsError             bool
-	IsRC                bool
-	Zero                string // value returned for a closed receiver
-	Return              string // expression of cRet returned for value results
-	ErrFunc             string // error builder for result codes
-	Done                []string
-	Ctor                *wrapperCtor
+	callPlan
+}
+
+// callPlan contains the lowered arguments, conversions, call and result policy.
+type callPlan struct {
+	Params    []wrapperParam
+	Convs     []wrapperConv
+	Locals    []wrapperParam // zero-valued locals passed by pointer
+	KeepAlive []string
+	Errmsg    string // *byte local receiving an error message
+	Call      string // qualified raw call expression
+	Outs      []wrapperOut
+	Result    string // public result type of the return value, empty for void or error
+	IsError   bool
+	IsRC      bool
+	Zero      string // value returned for a closed receiver
+	Return    string // expression of cRet returned for value results
+	ErrFunc   string // error builder for result codes
+	Done      []string
+	Ctor      *wrapperCtor
 }
 
 // wrapperCtor returns a constructed handle from a T** out parameter.
@@ -335,7 +340,7 @@ func countMethods(files map[string]*wrapperFile) int {
 
 func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
-	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, IsError: b.CheckedArgs}
+	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, callPlan: callPlan{IsError: b.CheckedArgs}}
 	if b.Doc != "" {
 		m.Notes = append(m.Notes, b.Doc)
 	}
@@ -373,13 +378,13 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 	isRC := ret != nil && ret.Kind == classify.ResultCode
 	m.IsRC = isRC
 	m.CVar = raw.GoName
-	public := func(t cmodel.Type) (string, bool) {
+	public := func(t cmodel.Type, where string) (string, bool, error) {
 		r, err := defs.Resolve(t)
 		if err != nil {
-			return "", false
+			return "", false, fmt.Errorf("%s %s: resolve %s: %w", fn.CName, where, cmodel.Spelling(t), err)
 		}
 		v, ok := w.PublicTypes[cmodel.Spelling(r)]
-		return v, ok
+		return v, ok, nil
 	}
 	reserved := map[string]bool{capi: true, "runtime": true, "unsafe": true}
 	for _, name := range types.Universe.Names() {
@@ -468,7 +473,10 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			if !ok || !isRC {
 				return m, "pending-marshal:outScalar", nil
 			}
-			typ, ok := w.PublicTypes[cmodel.Spelling(mustResolve(defs, *fn.Params[i].Type.Elem))]
+			typ, ok, err := public(*fn.Params[i].Type.Elem, fmt.Sprintf("out parameter %d", i))
+			if err != nil {
+				return m, "", err
+			}
 			if !ok {
 				return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
 			}
@@ -479,7 +487,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			reserved[name] = false // a result, not a parameter
 			m.Locals = append(m.Locals, wrapperParam{Name: local, Type: elem})
 			// Drop the C pointer prefix: pCurrent -> current, pnLog -> nLog.
-			out := wrapperOut{Name: name, Type: typ, Local: local, Expr: local}
+			out := wrapperOut{Name: name, Type: typ, Expr: local}
 			if rest, ok := strings.CutPrefix(name, "p"); !named[i] && ok && rest != "" && (unicode.IsUpper(rune(rest[0])) || strings.HasPrefix(rest, "n") && len(rest) > 1 && unicode.IsUpper(rune(rest[1]))) {
 				if short := naming.LowerFirst(rest); token.IsIdentifier(short) && !goKeywords[short] && !reserved[short] {
 					out.Name = short
@@ -548,7 +556,10 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			args[i] = local
 			continue
 		}
-		typ, ok := public(fn.Params[i].Type)
+		typ, ok, err := public(fn.Params[i].Type, fmt.Sprintf("parameter %d", i))
+		if err != nil {
+			return m, "", err
+		}
 		if !ok {
 			return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
 		}
@@ -577,7 +588,18 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			return m, "", fmt.Errorf("%s: annotated boolean parameter %d is unused", fn.CName, i)
 		}
 	}
+	for i, arg := range args {
+		if arg == "" {
+			return m, "", fmt.Errorf("%s: call plan has no argument for parameter %d", fn.CName, i)
+		}
+	}
 	m.Call = fmt.Sprintf("%s.%s(%s)", capi, m.CVar, strings.Join(args, ", "))
+	return lowerWrapperResult(m, b, raw, ret, w, public)
+}
+
+func lowerWrapperResult(m wrapperMethod, b classify.Binding, raw loweredFunction, ret *classify.Marshal, w Wrappers, public func(cmodel.Type, string) (string, bool, error)) (wrapperMethod, string, error) {
+	fn, isRC := b.Func, m.IsRC
+	conversion := func(public, raw string) string { return fmt.Sprintf("pending-conversion:%s->%s", public, raw) }
 	if m.Errmsg != "" && !isRC {
 		return m, "pending-marshal:errmsgOut-without-result-code", nil
 	}
@@ -618,7 +640,10 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		}
 		m.Result, m.Zero, m.Return = "string", `""`, w.Helpers.OwnedString+"(cRet)"
 	default:
-		typ, ok := public(fn.ReturnType)
+		typ, ok, err := public(fn.ReturnType, "return")
+		if err != nil {
+			return m, "", err
+		}
 		if !ok {
 			return m, "pending-type:" + cmodel.Spelling(fn.ReturnType), nil
 		}
@@ -628,11 +653,4 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		}
 	}
 	return m, "", nil
-}
-
-func mustResolve(defs cmodel.Typedefs, t cmodel.Type) cmodel.Type {
-	if r, err := defs.Resolve(t); err == nil {
-		return r
-	}
-	return t
 }

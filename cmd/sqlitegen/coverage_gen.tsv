@@ -1,4 +1,4 @@
-# safe=74 raw=214 skipped=79 total=367 wrapped=74
+# safe=74 raw=214 skipped=79 unsupported=3 total=370 wrapped=74
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
@@ -83,6 +83,7 @@ sqlite3_create_module	raw			unclaimed-param:1:const char*
 sqlite3_create_module_v2	raw			unclaimed-param:1:const char*
 sqlite3_create_window_function	raw			unclaimed-param:1:const char*
 sqlite3_data_count	safe	Stmt.DataCount	yes	
+sqlite3_data_directory	unsupported			header:6959: exported variable (unsupported): SQLITE_API SQLITE_EXTERN char *sqlite3_data_directory;
 sqlite3_database_file_object	raw			unclaimed-param:0:const char*
 sqlite3_db_cacheflush	safe	Conn.DBCacheFlush	yes	
 sqlite3_db_config	skipped			variadic
@@ -252,6 +253,7 @@ sqlite3_strlike	raw			unclaimed-param:0:const char*
 sqlite3_strnicmp	raw			unclaimed-param:0:const char*
 sqlite3_system_errno	safe	Conn.SystemErrno	yes	
 sqlite3_table_column_metadata	raw			unclaimed-param:1:const char*
+sqlite3_temp_directory	unsupported			header:6922: exported variable (unsupported): SQLITE_API SQLITE_EXTERN char *sqlite3_temp_directory;
 sqlite3_test_control	skipped			variadic
 sqlite3_thread_cleanup	skipped			deprecated
 sqlite3_threadsafe	raw			ambiguous-int-return
@@ -287,6 +289,7 @@ sqlite3_value_text16	skipped			utf16
 sqlite3_value_text16be	skipped			utf16
 sqlite3_value_text16le	skipped			utf16
 sqlite3_value_type	raw			unclaimed-param:0:sqlite3_value*
+sqlite3_version	unsupported			header:188: exported variable (unsupported): SQLITE_API SQLITE_EXTERN const char sqlite3_version[];
 sqlite3_vfs_find	raw			unclaimed-param:0:const char*
 sqlite3_vfs_register	raw			unclaimed-param:0:sqlite3_vfs*
 sqlite3_vfs_unregister	raw			unclaimed-param:0:sqlite3_vfs*

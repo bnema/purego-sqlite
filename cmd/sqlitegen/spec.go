@@ -2,6 +2,8 @@ package main
 
 import (
 	_ "embed"
+	"fmt"
+	"regexp"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/classify"
@@ -133,18 +135,21 @@ var emitConfig = emit.Config{
 
 // coverageReport is the classification report path relative to the output root.
 const coverageReport = "cmd/sqlitegen/coverage_gen.tsv"
+const wrappedSymbols = "cmd/sqlitegen/wrapped_symbols.txt"
+
+var declarationName = regexp.MustCompile(parseConfig.FunctionNamePattern)
 
 // targetDir holds the hand-written public API checked for name collisions.
 const targetDir = "sqlite"
 
 var classifySpec = classify.Spec{
 	Handles: []classify.Handle{
-		{CType: "sqlite3", GoType: "Conn", StripPrefixes: []string{"sqlite3_"}, ErrSource: classify.Self, Dtor: "sqlite3_close_v2"},
-		{CType: "sqlite3_stmt", GoType: "Stmt", StripPrefixes: []string{"sqlite3_stmt_", "sqlite3_"}, ErrSource: classify.Parent, ParentAccessor: "sqlite3_db_handle", Dtor: "sqlite3_finalize"},
+		{CType: "sqlite3", GoType: "Conn", StripPrefixes: []string{"sqlite3_"}},
+		{CType: "sqlite3_stmt", GoType: "Stmt", StripPrefixes: []string{"sqlite3_stmt_", "sqlite3_"}},
 		// SQLite has no accessor for the connection of a blob or backup; the
 		// Go wrapper keeps its parent Conn.
-		{CType: "sqlite3_blob", GoType: "Blob", StripPrefixes: []string{"sqlite3_blob_", "sqlite3_"}, ErrSource: classify.Parent, Dtor: "sqlite3_blob_close"},
-		{CType: "sqlite3_backup", GoType: "Backup", StripPrefixes: []string{"sqlite3_backup_", "sqlite3_"}, ErrSource: classify.Parent, Dtor: "sqlite3_backup_finish"},
+		{CType: "sqlite3_blob", GoType: "Blob", StripPrefixes: []string{"sqlite3_blob_", "sqlite3_"}},
+		{CType: "sqlite3_backup", GoType: "Backup", StripPrefixes: []string{"sqlite3_backup_", "sqlite3_"}},
 	},
 	// Review every integer-returning wrapper explicitly.
 	IntReturns: []classify.IntReturnRule{
@@ -320,6 +325,23 @@ var classifySpec = classify.Spec{
 	TargetDir:     targetDir,
 }
 
+var extendedResult = regexp.MustCompile(`^\(\s*([A-Za-z_]\w*)\s*\|\s*\(\s*[0-9]+\s*<<\s*8\s*\)\s*\)$`)
+
+func sqliteExtendedPrimary(expr string) string {
+	if m := extendedResult.FindStringSubmatch(expr); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+func sqliteSentinel(code, primary, message string) string {
+	extended := ""
+	if code != primary {
+		extended = ", ExtendedCode: " + code
+	}
+	return fmt.Sprintf("&Error{Code: %s%s, Msg: %q}", primary, extended, message)
+}
+
 // reexport generates constants and error sentinels into the public package.
 var reexport = emit.Reexport{
 	PackageName:      "sqlite",
@@ -335,10 +357,11 @@ var reexport = emit.Reexport{
 		"Status", "Dbstatus", "Stmtstatus", "Checkpoint", "Txn", "Dbconfig",
 	},
 	Errors: emit.ErrorSentinels{
-		Category:   "Result",
-		TrimPrefix: "SQLITE_",
-		NamePrefix: "Err",
-		TypeName:   "Error",
+		Category:        "Result",
+		TrimPrefix:      "SQLITE_",
+		NamePrefix:      "Err",
+		ExtendedPrimary: sqliteExtendedPrimary,
+		Initializer:     sqliteSentinel,
 		// Success codes.
 		Exclude: []string{"SQLITE_OK", "SQLITE_ROW", "SQLITE_DONE"},
 		// sqlite3_errstr text for each primary code; the integration tests

@@ -42,6 +42,21 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 	if {{$.CAPI}}.{{.CVar}} == nil {
 		return {{.ZeroReturn (printf "%s(%q)" $.Helpers.NotAvailable .CName)}}
 	}
+{{- else}}
+{{- if .Recv}}
+	cHandle, cErr := {{.Recv.Var}}.{{$.Helpers.Handle}}()
+	if cErr != nil {
+		return{{if .Zero}} {{.Zero}}{{end}}
+	}
+{{- else}}
+	if cErr := {{$.Helpers.Load}}(); cErr != nil {
+		panic(cErr)
+	}
+{{- end}}
+	if {{$.CAPI}}.{{.CVar}} == nil {
+		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
+	}
+{{- end}}
 {{- range .Convs}}
 {{- if .Checked}}
 	{{.Local}}, cOK := {{.Expr}}
@@ -54,17 +69,6 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 	{{.Local}} := {{.Expr}}
 {{- end}}
 {{- end}}
-{{- if not .IsRC}}
-{{- if .Return}}
- cRet := {{.Call}}
-{{- else}}
- {{.Call}}
-{{- end}}
-{{- range .KeepAlive}}
- runtime.KeepAlive({{.}})
-{{- end}}
- return {{if .Return}}{{.Return}}, {{end}}nil
-{{- else}}
 {{- range .Locals}}
 	var {{.Name}} {{.Type}}
 {{- end}}
@@ -74,10 +78,11 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .Ctor}}
 	var {{.Ctor.Local}} unsafe.Pointer
 {{- end}}
-	cRC := {{.Call}}
+	{{if .IsRC}}cRC := {{else if .Return}}cRet := {{end}}{{.Call}}
 {{- range .KeepAlive}}
 	runtime.KeepAlive({{.}})
 {{- end}}
+{{- if .IsRC}}
 {{- if .Ctor}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
 		cErr := {{.ErrFunc}}(cRC)
@@ -106,40 +111,10 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 	}
 	return {{.OutReturn "" "nil"}}
 {{- end}}
-{{- end}}
-{{- else}}
-{{- if .Recv}}
-	cHandle, cErr := {{.Recv.Var}}.{{$.Helpers.Handle}}()
-	if cErr != nil {
-		return{{if .Zero}} {{.Zero}}{{end}}
-	}
-{{- else}}
-	if cErr := {{$.Helpers.Load}}(); cErr != nil {
-		panic(cErr)
-	}
-{{- end}}
-	if {{$.CAPI}}.{{.CVar}} == nil {
-		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
-	}
-{{- range .Convs}}
-{{- if .Bool}}
-	{{template "boolConv" .}}
-{{- else}}
-	{{.Local}} := {{.Expr}}
-{{- end}}
-{{- end}}
-{{- if .Return}}
-	cRet := {{.Call}}
-{{- range .KeepAlive}}
-	runtime.KeepAlive({{.}})
-{{- end}}
+{{- else if .IsError}}
+	return {{if .Return}}{{.Return}}, {{end}}nil
+{{- else if .Return}}
 	return {{.Return}}
-{{- else}}
-	{{.Call}}
-{{- range .KeepAlive}}
-	runtime.KeepAlive({{.}})
-{{- end}}
-{{- end}}
 {{- end}}
 }
 {{- end}}

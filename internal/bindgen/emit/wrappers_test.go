@@ -36,8 +36,8 @@ FOO_API int foo_item_size(foo_item*);
 `), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, DefineNamePattern: `FOO_\w+`})
 	spec := classify.Spec{
 		Handles: []classify.Handle{
-			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
-			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}, ErrSource: classify.Parent},
+			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}},
+			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}},
 		},
 		IntReturns: []classify.IntReturnRule{
 			{Pattern: "foo_dirty", Kind: classify.Bool},
@@ -155,8 +155,8 @@ FOO_API int foo_item_step(foo_item*, int n);
 `), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, DefineNamePattern: `FOO_\w+`})
 	spec := classify.Spec{
 		Handles: []classify.Handle{
-			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
-			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}, ErrSource: classify.Parent},
+			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}},
+			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}},
 		},
 		IntReturns: []classify.IntReturnRule{{Pattern: "foo_*", Kind: classify.RC}},
 		Annotations: map[string]classify.Annotation{
