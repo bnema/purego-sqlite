@@ -39,3 +39,22 @@ func TestGeneratedBindBlobEmptyAndNil(t *testing.T) {
 	require.Equal(t, "xyz", columnText(stmt.ptr, 4))
 	require.Equal(t, "blob", columnText(stmt.ptr, 5))
 }
+
+func TestBindTextRoundTrip(t *testing.T) {
+	db, err := Open(":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+	stmt, err := db.Prepare("SELECT ?")
+	require.NoError(t, err)
+	defer stmt.Close()
+	for _, want := range []string{"a\x00b", ""} {
+		require.NoError(t, stmt.BindText(1, want))
+		row, err := stmt.Step()
+		require.NoError(t, err)
+		require.True(t, row)
+		var got any
+		require.NoError(t, stmt.Scan(&got))
+		require.Equal(t, want, got)
+		require.NoError(t, stmt.Reset())
+	}
+}

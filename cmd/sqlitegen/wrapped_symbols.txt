@@ -9,6 +9,7 @@ sqlite3_bind_int64
 sqlite3_bind_null
 sqlite3_bind_parameter_index
 sqlite3_bind_parameter_name
+sqlite3_bind_text
 sqlite3_bind_zeroblob
 sqlite3_bind_zeroblob64
 sqlite3_blob_bytes

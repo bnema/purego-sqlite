@@ -227,6 +227,30 @@ func (s *Stmt) BindNull(index int) error {
 	return nil
 }
 
+// BindText calls sqlite3_bind_text. It binds UTF-8 text by byte length, preserving embedded NULs.
+func (s *Stmt) BindText(index int, text string) error {
+	cHandle, cErr := s.handle()
+	if cErr != nil {
+		return cErr
+	}
+	if capi.Sqlite3BindText == nil {
+		return notAvailable("sqlite3_bind_text")
+	}
+	cArg1, cOK := int32Arg(index)
+	if !cOK {
+		return argRangeError("index")
+	}
+	cArg3, cOK := int32Arg(len(text))
+	if !cOK {
+		return bufferTooBig()
+	}
+	cRC := capi.Sqlite3BindText(cHandle, cArg1, text, cArg3, transientDestructor)
+	if cRC != capi.SQLITE_OK {
+		return s.lastError(cRC)
+	}
+	return nil
+}
+
 // BindZeroBlob calls sqlite3_bind_zeroblob.
 func (s *Stmt) BindZeroBlob(index int, size int) error {
 	cHandle, cErr := s.handle()

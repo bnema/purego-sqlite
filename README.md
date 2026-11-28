@@ -100,17 +100,17 @@ if err != nil {
     return err
 }
 defer stmt.Close()
-if err := stmt.BindInt64(1, 5); err != nil {
+if err := stmt.BindText(1, "hello"); err != nil {
     return err
 }
 if row, err := stmt.Step(); err != nil {
     return err
 } else if row {
-    var value int64
+    var value string
     if err := stmt.Scan(&value); err != nil {
         return err
     }
-    // value == 5
+    // value == "hello"
 }
 ```
 

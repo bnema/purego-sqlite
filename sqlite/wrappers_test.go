@@ -225,3 +225,20 @@ func TestStmtStatusRuntimeVersionBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func TestBindTextPassesByteLengthAndTransient(t *testing.T) {
+	db := fakeConn()
+	stmt := &Stmt{db: db, ptr: db.ptr}
+	calls := 0
+	stub(t, &capi.Sqlite3BindText, func(ptr unsafe.Pointer, index int32, text string, n int32, dtor uintptr) int32 {
+		calls++
+		require.Equal(t, stmt.ptr, ptr)
+		require.EqualValues(t, 2, index)
+		require.Equal(t, "a\x00é", text)
+		require.EqualValues(t, 4, n)
+		require.Equal(t, transientDestructor, dtor)
+		return SQLITE_OK
+	})
+	require.NoError(t, stmt.BindText(2, "a\x00é"))
+	require.Equal(t, 1, calls)
+}

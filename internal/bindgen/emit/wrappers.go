@@ -422,7 +422,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 	for _, p := range b.Params {
 		switch p.Kind {
 		case classify.Receiver, classify.Scalar, classify.StrIn, classify.StrInNullable, classify.ErrmsgOut,
-			classify.BytesIn, classify.BytesOut, classify.OutScalar, classify.OutHandle:
+			classify.BytesIn, classify.BytesOut, classify.SizedStringIn, classify.OutScalar, classify.OutHandle:
 		default:
 			return m, "pending-marshal:" + p.Kind.String(), nil
 		}
@@ -581,17 +581,29 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			m.KeepAlive = append(m.KeepAlive, local)
 			args[i] = local
 			continue
-		case classify.BytesIn, classify.BytesOut:
-			if p.GoType != "unsafe.Pointer" || !isRC {
+		case classify.BytesIn, classify.BytesOut, classify.SizedStringIn:
+			if !isRC {
 				return m, "pending-marshal:" + marshal.Kind.String(), nil
 			}
-			m.Params = append(m.Params, wrapperParam{Name: name, Type: "[]byte"})
-			if marshal.Kind == classify.BytesIn {
-				m.Notes = append(m.Notes, fmt.Sprintf("A nil %s passes NULL; an empty non-nil %s passes an empty buffer.", name, name))
+			if marshal.Kind == classify.SizedStringIn {
+				if p.GoType != "string" {
+					return m, conversion("sized string", p.GoType), nil
+				}
+				// The raw string ABI passes a pointer to the full string, including embedded NULs.
+				m.Params = append(m.Params, wrapperParam{Name: name, Type: "string"})
+				args[i] = name
+			} else {
+				if p.GoType != "unsafe.Pointer" {
+					return m, conversion("buffer", p.GoType), nil
+				}
+				m.Params = append(m.Params, wrapperParam{Name: name, Type: "[]byte"})
+				if marshal.Kind == classify.BytesIn {
+					m.Notes = append(m.Notes, fmt.Sprintf("A nil %s passes NULL; an empty non-nil %s passes an empty buffer.", name, name))
+				}
+				m.Convs = append(m.Convs, wrapperConv{Local: local, Expr: fmt.Sprintf("%s(%s)", w.Helpers.BytesPtr, name)})
+				m.KeepAlive = append(m.KeepAlive, name)
+				args[i] = local
 			}
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Expr: fmt.Sprintf("%s(%s)", w.Helpers.BytesPtr, name)})
-			m.KeepAlive = append(m.KeepAlive, name)
-			args[i] = local
 			n, reason := lengthArg(marshal.Len, name)
 			if reason != "" {
 				return m, reason, nil

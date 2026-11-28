@@ -47,6 +47,7 @@ const (
 	StrIn                                 // const char* converted from a Go string
 	StrInNullable                         // const char* where nil is meaningful
 	BytesIn                               // const void* plus length [plus destructor, passed as transient]
+	SizedStringIn                         // const char* plus explicit byte length and optional transient destructor
 	BytesOut                              // void* buffer plus length, filled by C
 	OutScalar                             // non-const pointer to an integer, written by C
 	OutHandle                             // T** for a configured handle, a constructor result
@@ -57,7 +58,7 @@ const (
 )
 
 var marshalNames = [...]string{"", "receiver", "scalar", "boolInt", "resultCode", "strIn", "strInNullable",
-	"bytesIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet"}
+	"bytesIn", "sizedStringIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet"}
 
 func (k MarshalKind) String() string {
 	if int(k) < len(marshalNames) && k != 0 {
@@ -75,8 +76,8 @@ type Marshal struct {
 	Index  int // zero-based C parameter index, or ReturnIndex
 	CType  string
 	Handle *Handle // Receiver and OutHandle
-	Len    int     // length parameter index for BytesIn and BytesOut, else -1
-	Dtor   int     // destructor parameter index for BytesIn, else -1
+	Len    int     // length parameter index for sized inputs and outputs, else -1
+	Dtor   int     // destructor parameter index for sized inputs, else -1
 }
 
 // Binding is the classification of one C function.
@@ -268,10 +269,14 @@ func (c classifier) validateClaims(fn cmodel.Function, ann Annotation) error {
 		switch claim.Kind {
 		case StrIn:
 			valid = isPointerTo(t, false, "char", true)
-		case BytesIn, BytesOut:
-			valid = isPointerTo(t, false, "void", claim.Kind == BytesIn) && claim.Length == i+1 && i+1 < len(fn.Params) && c.isInteger(fn.Params[i+1].Type)
+		case BytesIn, BytesOut, SizedStringIn:
+			pointerOK := isPointerTo(t, false, "void", claim.Kind == BytesIn)
+			if claim.Kind == SizedStringIn {
+				pointerOK = isPointerTo(t, false, "char", true)
+			}
+			valid = pointerOK && claim.Length == i+1 && i+1 < len(fn.Params) && c.isInteger(fn.Params[i+1].Type)
 			if claim.Transient {
-				valid = valid && claim.Kind == BytesIn && i+2 < len(fn.Params) && c.isDestructor(fn.Params[i+2].Type)
+				valid = valid && claim.Kind != BytesOut && i+2 < len(fn.Params) && c.isDestructor(fn.Params[i+2].Type)
 			}
 			if _, exists := ann.Params[i+1]; exists {
 				valid = false
@@ -286,7 +291,7 @@ func (c classifier) validateClaims(fn cmodel.Function, ann Annotation) error {
 		case ErrmsgOut:
 			valid = ptr && isPointerTo(*t.Elem, false, "char", false)
 		}
-		if claim.Kind != BytesIn && claim.Kind != BytesOut && (claim.Transient || claim.Length != 0) {
+		if claim.Kind != BytesIn && claim.Kind != BytesOut && claim.Kind != SizedStringIn && (claim.Transient || claim.Length != 0) {
 			valid = false
 		}
 		if !valid {
@@ -313,7 +318,7 @@ func (c classifier) claimParam(fn cmodel.Function, i int, ann Annotation) (Marsh
 			if slices.Contains(ann.Nullable, i) {
 				m.Kind = StrInNullable
 			}
-		case BytesIn, BytesOut:
+		case BytesIn, BytesOut, SizedStringIn:
 			m.Len, n = claim.Length, 2
 			if claim.Transient {
 				m.Dtor, n = i+2, 3
