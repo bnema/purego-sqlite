@@ -13,6 +13,7 @@ func TestFunctionSignatures(t *testing.T) {
 		want reflect.Type
 	}{
 		{"Sqlite3StrAppendchar", Sqlite3StrAppendchar, reflect.TypeFor[func(unsafe.Pointer, int32, int8)]()},
+		{"Sqlite3UserData", Sqlite3UserData, reflect.TypeFor[func(unsafe.Pointer) uintptr]()},
 		{"Sqlite3TraceV2", Sqlite3TraceV2, reflect.TypeFor[func(unsafe.Pointer, uint32, uintptr, unsafe.Pointer) int32]()},
 		{"Sqlite3Win32SetDirectory", Sqlite3Win32SetDirectory, reflect.TypeFor[func(uint, unsafe.Pointer) int32]()},
 		{"Sqlite3BindText", Sqlite3BindText, reflect.TypeFor[func(unsafe.Pointer, int32, string, int32, uintptr) int32]()},

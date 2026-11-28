@@ -33,21 +33,11 @@ func (r *Rows) Next() bool {
 		return false
 	}
 	r.stmt.hasRow = false
-	rc := capi.Sqlite3Step(r.stmt.ptr)
-	switch rc {
-	case capi.SQLITE_ROW:
-		r.hasRow = true
-		return true
-	case capi.SQLITE_DONE:
-		r.exhausted = true
-		r.hasRow = false
-		return false
-	default:
-		r.lastErr = r.stmt.db.lastError(rc)
-		r.exhausted = true
-		r.hasRow = false
-		return false
-	}
+	row, err := r.stmt.step(r.stmt.ptr)
+	r.hasRow = row
+	r.exhausted = !row
+	r.lastErr = err
+	return row
 }
 
 // Scan reads the current row's columns into dest pointers.

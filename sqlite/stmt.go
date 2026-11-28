@@ -30,16 +30,21 @@ func (s *Stmt) Step() (row bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	row, err = s.step(ptr)
+	s.hasRow = row
+	return row, err
+}
+
+// step is shared by direct stepping, Exec, and query iteration.
+func (s *Stmt) step(ptr unsafe.Pointer) (bool, error) {
 	rc := capi.Sqlite3Step(ptr)
-	s.hasRow = rc == capi.SQLITE_ROW
-	switch rc {
-	case capi.SQLITE_ROW:
-		return true, nil
-	case capi.SQLITE_DONE:
-		return false, nil
-	default:
-		return false, s.lastError(rc)
+	if rc != capi.SQLITE_ROW && rc != capi.SQLITE_DONE {
+		return false, s.db.withCallbackErr(s.lastError(rc))
 	}
+	if err := s.db.takeCallbackErr(); err != nil {
+		return false, err
+	}
+	return rc == capi.SQLITE_ROW, nil
 }
 
 // Scan reads the current row after a successful Step, using the same destination types as Rows.Scan.
@@ -83,26 +88,26 @@ func (s *Stmt) ClearBindings() error {
 
 // Exec executes the prepared statement with the given arguments.
 func (s *Stmt) Exec(args ...any) (*Result, error) {
-	if err := s.bind(args); err != nil {
+	if err := s.withCallbackErr(s.bind(args)); err != nil {
 		return nil, err
 	}
 	// A read-only query can yield rows indefinitely. Only step it once.
 	// Writes with RETURNING must run to completion to detect late errors.
 	readOnly := capi.Sqlite3StmtReadonly(s.ptr) != 0
 	for {
-		rc := capi.Sqlite3Step(s.ptr)
-		if rc == capi.SQLITE_DONE {
-			break
+		row, err := s.step(s.ptr)
+		if err != nil {
+			return nil, err
 		}
-		if rc != capi.SQLITE_ROW {
-			return nil, s.db.lastError(rc)
-		}
-		if readOnly {
+		if !row || readOnly {
 			break
 		}
 	}
 	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK {
-		return nil, s.db.lastError(rc)
+		return nil, s.db.withCallbackErr(s.db.lastError(rc))
+	}
+	if err := s.db.takeCallbackErr(); err != nil {
+		return nil, err
 	}
 	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)
 	changes := capi.Sqlite3Changes(s.db.ptr)
@@ -111,7 +116,7 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 
 // Query executes the prepared statement and returns rows.
 func (s *Stmt) Query(args ...any) (*Rows, error) {
-	if err := s.bind(args); err != nil {
+	if err := s.withCallbackErr(s.bind(args)); err != nil {
 		return nil, err
 	}
 	return &Rows{
@@ -119,6 +124,14 @@ func (s *Stmt) Query(args ...any) (*Rows, error) {
 		ownsStmt:  false,
 		exhausted: false,
 	}, nil
+}
+
+// withCallbackErr also handles bind failures on nil or disconnected statements.
+func (s *Stmt) withCallbackErr(err error) error {
+	if s == nil || s.db == nil {
+		return err
+	}
+	return s.db.withCallbackErr(err)
 }
 
 // NumInput returns the number of bind parameters.

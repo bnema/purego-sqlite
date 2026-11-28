@@ -18,9 +18,13 @@ func lowerABI(fn cmodel.Function, defs cmodel.Typedefs, cfg Config) (loweredFunc
 	}
 
 	var err error
-	out.ReturnGoType, err = lowerType(fn.ReturnType, fn.ReturnCType, true, false, defs, cfg)
-	if err != nil {
-		return out, fmt.Errorf("%s return: %w", fn.CName, err)
+	if v, ok := cfg.ReturnOverrides[fn.CName]; ok {
+		out.ReturnGoType = v.To
+	} else {
+		out.ReturnGoType, err = lowerType(fn.ReturnType, fn.ReturnCType, true, false, defs, cfg)
+		if err != nil {
+			return out, fmt.Errorf("%s return: %w", fn.CName, err)
+		}
 	}
 	for i, p := range fn.Params {
 		dst := &out.Params[i]
@@ -149,6 +153,22 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 	functions := make(map[string]cmodel.Function)
 	for _, f := range hdr.Functions {
 		functions[f.CName] = f
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.ReturnOverrides)) {
+		v := cfg.ReturnOverrides[name]
+		if strings.TrimSpace(v.From) == "" {
+			return fmt.Errorf("%s: empty C type for return override", name)
+		}
+		if _, err := parser.ParseExpr(v.To); err != nil {
+			return fmt.Errorf("%s: invalid Go type for return override: %w", name, err)
+		}
+		if fn, ok := functions[name]; ok {
+			if got := cmodel.Spelling(fn.ReturnType); got != v.From {
+				return fmt.Errorf("%s: incompatible return override: expected %s, got %s", name, v.From, got)
+			}
+		} else if err := missing("return", name); err != nil {
+			return err
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(cfg.ParamOverrides)) {
 		overrides := cfg.ParamOverrides[name]

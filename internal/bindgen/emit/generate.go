@@ -30,6 +30,7 @@ type Config struct {
 	RegisterComment        string // complete comment preceding Register
 	OptionalSymbolsComment string // final lines of the helper's documentation
 	Overrides              []cmodel.Override
+	ReturnOverrides        map[string]ReturnOverride        // C function name to result override
 	ParamOverrides         map[string]map[int]ParamOverride // C function name to zero-based parameter overrides
 	TypedefChoice          map[string]string                // typedef name to alias spelling or "funcptr"
 	CTypes                 map[string]string                // explicit normalized C-to-Go ABI mappings
@@ -39,6 +40,9 @@ type Config struct {
 
 // ParamOverride pins the declared C type before replacing its Go ABI mapping.
 type ParamOverride struct{ From, To string }
+
+// ReturnOverride pins the declared C result before replacing its Go ABI mapping.
+type ReturnOverride struct{ From, To string }
 
 // File maps an embedded template name to a destination relative to the output root.
 type File struct {

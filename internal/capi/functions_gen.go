@@ -252,7 +252,7 @@ var Sqlite3ValueSubtype func(arg0 unsafe.Pointer) uint32
 var Sqlite3ValueDup func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3ValueFree func(arg0 unsafe.Pointer)
 var Sqlite3AggregateContext func(arg0 unsafe.Pointer, nBytes int32) unsafe.Pointer
-var Sqlite3UserData func(arg0 unsafe.Pointer) unsafe.Pointer
+var Sqlite3UserData func(arg0 unsafe.Pointer) uintptr
 var Sqlite3ContextDBHandle func(arg0 unsafe.Pointer) unsafe.Pointer
 var Sqlite3GetAuxdata func(arg0 unsafe.Pointer, n int32) unsafe.Pointer
 var Sqlite3SetAuxdata func(arg0 unsafe.Pointer, n int32, arg1 unsafe.Pointer, arg2 uintptr)

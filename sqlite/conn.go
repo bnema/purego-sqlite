@@ -20,6 +20,9 @@ type Conn struct {
 	noCopy      noCopy
 	interruptMu sync.Mutex     // protects the handle against Interrupt racing with Close
 	ptr         unsafe.Pointer // sqlite3* handle
+	callbackMu  sync.Mutex
+	callbackErr error
+	ownedHooks  map[hookKind]uintptr
 }
 
 // The first Open call loads SQLite and registers its symbols.
@@ -115,7 +118,13 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 		nil, // pzTail - we don't use multi-statement parsing
 	)
 	if rc != capi.SQLITE_OK {
-		return nil, db.lastError(rc)
+		return nil, db.withCallbackErr(db.lastError(rc))
+	}
+	if err := db.takeCallbackErr(); err != nil {
+		if stmtPtr != nil {
+			capi.Sqlite3Finalize(stmtPtr)
+		}
+		return nil, db.withCallbackErr(err)
 	}
 	if stmtPtr == nil {
 		return nil, errors.New("sqlite3: empty statement")
@@ -141,7 +150,10 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 		// Fast path: use sqlite3_exec for argument-free statements.
 		rc := capi.Sqlite3Exec(ptr, sql, 0, 0, nil)
 		if rc != capi.SQLITE_OK {
-			return nil, db.lastError(rc)
+			return nil, db.withCallbackErr(db.lastError(rc))
+		}
+		if err := db.takeCallbackErr(); err != nil {
+			return nil, err
 		}
 		lastID := capi.Sqlite3LastInsertRowid(db.ptr)
 		changes := capi.Sqlite3Changes(db.ptr)
@@ -156,9 +168,9 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 	closeErr := stmt.Close()
 	if execErr != nil {
 		// Finalize can repeat the error already returned by sqlite3_step.
-		return nil, execErr
+		return nil, db.withCallbackErr(execErr)
 	}
-	return result, closeErr
+	return result, db.withCallbackErr(closeErr)
 }
 
 // Query executes a SQL statement that returns rows.
@@ -167,11 +179,11 @@ func (db *Conn) Query(sql string, args ...any) (*Rows, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := stmt.bind(args); err != nil {
+	if err := db.withCallbackErr(stmt.bind(args)); err != nil {
 		if closeErr := stmt.Close(); closeErr != nil {
 			err = errors.Join(err, closeErr)
 		}
-		return nil, err
+		return nil, db.withCallbackErr(err)
 	}
 	return &Rows{
 		stmt:      stmt,

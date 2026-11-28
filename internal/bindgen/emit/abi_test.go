@@ -118,3 +118,31 @@ type FooInstallCallback2 func(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 *in
 		t.Fatalf("expected callback name collision, got %v", err)
 	}
 }
+
+func TestReturnOverride(t *testing.T) {
+	h := cparse.Parse([]byte(`FOO_API void *foo_get(void); FOO_API void *foo_other(void);`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`})
+	for _, tc := range []struct {
+		name, from, to, want string
+	}{
+		{"foo_get", "void*", "uintptr", ""},
+		{"foo_missing", "void*", "uintptr", "unknown function"},
+		{"foo_get", "char*", "uintptr", "incompatible return override"},
+		{"foo_get", "", "uintptr", "empty C type"},
+		{"foo_get", "void*", "*", "invalid Go type"},
+	} {
+		cfg := Config{ReturnOverrides: map[string]ReturnOverride{tc.name: {From: tc.from, To: tc.to}}}
+		plan, err := PlanRaw(h.Header, cfg, nil)
+		if tc.want != "" {
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("%+v: got %v", tc, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plan.functions["foo_get"].ReturnGoType != "uintptr" || plan.functions["foo_other"].ReturnGoType != "unsafe.Pointer" {
+			t.Fatalf("unexpected return types: %+v", plan.functions)
+		}
+	}
+}
