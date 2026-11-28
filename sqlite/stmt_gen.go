@@ -394,7 +394,7 @@ func (s *Stmt) DataCount() int {
 	return int(cRet)
 }
 
-// Status calls sqlite3_stmt_status. SQLITE_STMTSTATUS_FILTER_MISS requires runtime version 3038000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_FILTER_HIT requires runtime version 3038000; older libraries return ErrNotAvailable.
+// Status calls sqlite3_stmt_status. SQLITE_STMTSTATUS_VM_STEP requires runtime version 3008000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_REPREPARE requires runtime version 3020000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_RUN requires runtime version 3020000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_FILTER_MISS requires runtime version 3038000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_FILTER_HIT requires runtime version 3038000; older libraries return ErrNotAvailable. SQLITE_STMTSTATUS_MEMUSED requires runtime version 3020000; older libraries return ErrNotAvailable.
 func (s *Stmt) Status(op int, reset bool) (int, error) {
 	cHandle, cErr := s.handle()
 	if cErr != nil {
@@ -404,7 +404,19 @@ func (s *Stmt) Status(op int, reset bool) (int, error) {
 		return 0, notAvailable("sqlite3_stmt_status")
 	}
 	switch op {
-	case capi.SQLITE_STMTSTATUS_FULLSCAN_STEP, capi.SQLITE_STMTSTATUS_SORT, capi.SQLITE_STMTSTATUS_AUTOINDEX, capi.SQLITE_STMTSTATUS_VM_STEP, capi.SQLITE_STMTSTATUS_REPREPARE, capi.SQLITE_STMTSTATUS_RUN, capi.SQLITE_STMTSTATUS_MEMUSED:
+	case capi.SQLITE_STMTSTATUS_FULLSCAN_STEP, capi.SQLITE_STMTSTATUS_SORT, capi.SQLITE_STMTSTATUS_AUTOINDEX:
+	case capi.SQLITE_STMTSTATUS_VM_STEP:
+		if runtimeVersion() < 3008000 {
+			return 0, notAvailable("SQLITE_STMTSTATUS_VM_STEP")
+		}
+	case capi.SQLITE_STMTSTATUS_REPREPARE:
+		if runtimeVersion() < 3020000 {
+			return 0, notAvailable("SQLITE_STMTSTATUS_REPREPARE")
+		}
+	case capi.SQLITE_STMTSTATUS_RUN:
+		if runtimeVersion() < 3020000 {
+			return 0, notAvailable("SQLITE_STMTSTATUS_RUN")
+		}
 	case capi.SQLITE_STMTSTATUS_FILTER_MISS:
 		if runtimeVersion() < 3038000 {
 			return 0, notAvailable("SQLITE_STMTSTATUS_FILTER_MISS")
@@ -412,6 +424,10 @@ func (s *Stmt) Status(op int, reset bool) (int, error) {
 	case capi.SQLITE_STMTSTATUS_FILTER_HIT:
 		if runtimeVersion() < 3038000 {
 			return 0, notAvailable("SQLITE_STMTSTATUS_FILTER_HIT")
+		}
+	case capi.SQLITE_STMTSTATUS_MEMUSED:
+		if runtimeVersion() < 3020000 {
+			return 0, notAvailable("SQLITE_STMTSTATUS_MEMUSED")
 		}
 	default:
 		return 0, argRangeError("op")

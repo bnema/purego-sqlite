@@ -154,6 +154,18 @@ var stmtstatusOps = []string{
 	"SQLITE_STMTSTATUS_FILTER_HIT",
 	"SQLITE_STMTSTATUS_MEMUSED",
 }
+
+// Minimum versions from the tagged SQLite src/sqlite.h.in releases.
+// The first three counters are available on all supported runtimes.
+var stmtstatusSince = map[string]int{
+	"SQLITE_STMTSTATUS_VM_STEP":     3008000,
+	"SQLITE_STMTSTATUS_REPREPARE":   3020000,
+	"SQLITE_STMTSTATUS_RUN":         3020000,
+	"SQLITE_STMTSTATUS_MEMUSED":     3020000,
+	"SQLITE_STMTSTATUS_FILTER_MISS": 3038000,
+	"SQLITE_STMTSTATUS_FILTER_HIT":  3038000,
+}
+
 var dbstatusOps = []string{
 	"SQLITE_DBSTATUS_LOOKASIDE_USED",
 	"SQLITE_DBSTATUS_CACHE_USED",
@@ -291,7 +303,7 @@ var classifySpec = classify.Spec{
 		"sqlite3_expanded_sql":          {OwnedReturn: classify.Free},
 		"sqlite3_stmt_readonly":         {Rename: "ReadOnly"},
 		"sqlite3_stmt_isexplain":        {Rename: "IsExplain", Doc: "It returns 0 for ordinary statements, 1 for EXPLAIN, or 2 for EXPLAIN QUERY PLAN."},
-		"sqlite3_stmt_status":           {Enum: map[int][]string{1: stmtstatusOps}, EnumSince: map[string]int{"SQLITE_STMTSTATUS_FILTER_MISS": 3038000, "SQLITE_STMTSTATUS_FILTER_HIT": 3038000}, ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
+		"sqlite3_stmt_status":           {Enum: map[int][]string{1: stmtstatusOps}, EnumSince: stmtstatusSince, ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
 		"sqlite3_stmt_scanstatus_reset": {Rename: "ScanStatusReset"},
 		"sqlite3_bind_blob":             {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},
 		"sqlite3_bind_blob64":           {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},

@@ -171,16 +171,57 @@ func TestBlobOpenRequiresClose(t *testing.T) {
 	require.ErrorContains(t, err, "sqlite3_blob_close")
 }
 
-func TestStmtStatusRejectsFilterCounterOnOlderLibrary(t *testing.T) {
-	calls := 0
-	stub(t, &capi.Sqlite3LibversionNumber, func() int32 { calls++; return 3037002 })
-	stub(t, &runtimeVersion, sync.OnceValue(readRuntimeVersion))
-	stub(t, &capi.Sqlite3StmtStatus, func(unsafe.Pointer, int32, int32) int32 { t.Fatal("called stmt_status"); return 0 })
-	db := fakeConn()
-	stmt := &Stmt{db: db, ptr: db.ptr}
-	for _, op := range []int{SQLITE_STMTSTATUS_FILTER_HIT, SQLITE_STMTSTATUS_FILTER_MISS} {
-		_, err := stmt.Status(op, true)
-		require.ErrorIs(t, err, ErrNotAvailable)
+func TestStmtStatusRuntimeVersionBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		op    int
+		since int32
+	}{
+		{"VM_STEP", SQLITE_STMTSTATUS_VM_STEP, 3008000},
+		{"REPREPARE", SQLITE_STMTSTATUS_REPREPARE, 3020000},
+		{"RUN", SQLITE_STMTSTATUS_RUN, 3020000},
+		{"MEMUSED", SQLITE_STMTSTATUS_MEMUSED, 3020000},
+		{"FILTER_MISS", SQLITE_STMTSTATUS_FILTER_MISS, 3038000},
+		{"FILTER_HIT", SQLITE_STMTSTATUS_FILTER_HIT, 3038000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, boundary := range []struct {
+				name      string
+				version   int32
+				available bool
+			}{
+				{"below", tc.since - 1, false}, {"at", tc.since, true},
+			} {
+				t.Run(boundary.name, func(t *testing.T) {
+					versionCalls, statusCalls := 0, 0
+					stub(t, &capi.Sqlite3LibversionNumber, func() int32 { versionCalls++; return boundary.version })
+					stub(t, &runtimeVersion, sync.OnceValue(readRuntimeVersion))
+					db := fakeConn()
+					stmt := &Stmt{db: db, ptr: db.ptr}
+					stub(t, &capi.Sqlite3StmtStatus, func(ptr unsafe.Pointer, op, reset int32) int32 {
+						statusCalls++
+						require.Equal(t, stmt.ptr, ptr)
+						require.EqualValues(t, tc.op, op)
+						require.EqualValues(t, 1, reset)
+						return 42
+					})
+					for range 2 {
+						got, err := stmt.Status(tc.op, true)
+						if boundary.available {
+							require.NoError(t, err)
+							require.Equal(t, 42, got)
+						} else {
+							require.ErrorIs(t, err, ErrNotAvailable)
+						}
+					}
+					require.Equal(t, 1, versionCalls)
+					if boundary.available {
+						require.Equal(t, 2, statusCalls)
+					} else {
+						require.Zero(t, statusCalls)
+					}
+				})
+			}
+		})
 	}
-	require.Equal(t, 1, calls)
 }
