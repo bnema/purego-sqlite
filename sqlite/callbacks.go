@@ -102,6 +102,10 @@ func (db *Conn) takeCallbackErr() error {
 func (db *Conn) withCallbackErr(err error) error {
 	if callbackErr := db.takeCallbackErr(); callbackErr != nil {
 		if err == nil {
+			// SQLite can finish a short sort without checking its interrupt flag.
+			if p, ok := callbackErr.(*CallbackPanicError); ok && p.Where == collationCallbackName {
+				return errors.Join(ErrInterrupt, callbackErr)
+			}
 			return callbackErr
 		}
 		return errors.Join(err, callbackErr)

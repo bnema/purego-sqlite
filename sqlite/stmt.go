@@ -41,7 +41,7 @@ func (s *Stmt) step(ptr unsafe.Pointer) (bool, error) {
 	if rc != capi.SQLITE_ROW && rc != capi.SQLITE_DONE {
 		return false, s.db.withCallbackErr(s.lastError(rc))
 	}
-	if err := s.db.takeCallbackErr(); err != nil {
+	if err := s.db.withCallbackErr(nil); err != nil {
 		return false, err
 	}
 	return rc == capi.SQLITE_ROW, nil
@@ -106,7 +106,7 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK {
 		return nil, s.db.withCallbackErr(s.db.lastError(rc))
 	}
-	if err := s.db.takeCallbackErr(); err != nil {
+	if err := s.db.withCallbackErr(nil); err != nil {
 		return nil, err
 	}
 	lastID := capi.Sqlite3LastInsertRowid(s.db.ptr)

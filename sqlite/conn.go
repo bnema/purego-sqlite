@@ -17,12 +17,13 @@ import (
 // A Conn is not safe for concurrent use except for Interrupt.
 // Close all Rows and Stmt values before closing their Conn.
 type Conn struct {
-	noCopy      noCopy
-	interruptMu sync.Mutex     // protects the handle against Interrupt racing with Close
-	ptr         unsafe.Pointer // sqlite3* handle
-	callbackMu  sync.Mutex
-	callbackErr error
-	ownedHooks  map[hookKind]uintptr
+	noCopy          noCopy
+	interruptMu     sync.Mutex     // protects the handle against Interrupt racing with Close
+	ptr             unsafe.Pointer // sqlite3* handle
+	callbackMu      sync.Mutex
+	callbackErr     error
+	ownedHooks      map[hookKind]uintptr
+	ownedAggregates map[uintptr]struct{}
 }
 
 // The first Open call loads SQLite and registers its symbols.
@@ -120,7 +121,7 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 	if rc != capi.SQLITE_OK {
 		return nil, db.withCallbackErr(db.lastError(rc))
 	}
-	if err := db.takeCallbackErr(); err != nil {
+	if err := db.withCallbackErr(nil); err != nil {
 		if stmtPtr != nil {
 			capi.Sqlite3Finalize(stmtPtr)
 		}
@@ -152,7 +153,7 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 		if rc != capi.SQLITE_OK {
 			return nil, db.withCallbackErr(db.lastError(rc))
 		}
-		if err := db.takeCallbackErr(); err != nil {
+		if err := db.withCallbackErr(nil); err != nil {
 			return nil, err
 		}
 		lastID := capi.Sqlite3LastInsertRowid(db.ptr)
@@ -214,6 +215,11 @@ func (db *Conn) Close() error {
 		return db.lastError(rc)
 	}
 	db.ptr = nil
+	// Statements must be closed first. Drop any instances SQLite did not finalize.
+	for id := range db.ownedAggregates {
+		aggregateInstances.remove(id)
+	}
+	db.ownedAggregates = nil
 	return nil
 }
 

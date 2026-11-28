@@ -20,6 +20,7 @@ type aggregateFunction struct {
 }
 
 type aggregateInstance struct {
+	owner  *Conn
 	agg    Aggregate
 	failed bool // suppress user Final after a failed factory or Step
 }
@@ -76,8 +77,12 @@ func callAggregateStep(ptr unsafe.Pointer, argc int32, argv uintptr) {
 	}
 	var state *aggregateInstance
 	if *slot == 0 {
-		state = &aggregateInstance{}
+		state = &aggregateInstance{owner: entry.owner}
 		*slot = aggregateInstances.add(state)
+		if entry.owner.ownedAggregates == nil {
+			entry.owner.ownedAggregates = make(map[uintptr]struct{})
+		}
+		entry.owner.ownedAggregates[*slot] = struct{}{}
 	} else if state, ok = aggregateInstances.get(*slot); !ok || state.failed {
 		setFunctionCallbackError(ptr, "unavailable Go aggregate instance")
 		return
@@ -112,7 +117,11 @@ func callAggregateFinal(ptr unsafe.Pointer) {
 		*slot = 0
 		defer aggregateInstances.remove(id)
 		state, ok := aggregateInstances.get(id)
-		if !ok || state.failed {
+		if !ok {
+			return
+		}
+		defer delete(state.owner.ownedAggregates, id)
+		if state.failed {
 			return
 		}
 		agg = state.agg

@@ -98,3 +98,18 @@ func TestCallbackSizedResults(t *testing.T) {
 	require.Equal(t, 1, errorCalls)
 	require.Zero(t, tooBig)
 }
+
+func TestCloseReleasesLeftoverAggregate(t *testing.T) {
+	db := fakeConn()
+	id := aggregateInstances.add(&aggregateInstance{owner: db})
+	other := aggregateInstances.add(&aggregateInstance{})
+	t.Cleanup(func() { aggregateInstances.remove(id); aggregateInstances.remove(other) })
+	db.ownedAggregates = map[uintptr]struct{}{id: {}}
+	stub(t, &capi.Sqlite3CloseV2, func(unsafe.Pointer) int32 { return capi.SQLITE_OK })
+	require.NoError(t, db.Close())
+	_, ok := aggregateInstances.get(id)
+	require.False(t, ok)
+	_, ok = aggregateInstances.get(other)
+	require.True(t, ok)
+	require.Empty(t, db.ownedAggregates)
+}
