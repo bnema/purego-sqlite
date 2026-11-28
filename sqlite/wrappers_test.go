@@ -55,7 +55,7 @@ func TestWrapperConversions(t *testing.T) {
 	var gotMS int32
 	stub(t, &capi.Sqlite3BusyTimeout, func(_ unsafe.Pointer, ms int32) int32 { gotMS = ms; return SQLITE_OK })
 	var gotCol int32
-	stub(t, &capi.Sqlite3ColumnInt, func(_ unsafe.Pointer, col int32) int32 { gotCol = col; return 7 })
+	stub(t, &capi.Sqlite3ColumnName, func(_ unsafe.Pointer, col int32) string { gotCol = col; return "name" })
 	stub(t, &capi.Sqlite3GetAutocommit, func(unsafe.Pointer) int32 { return 1 })
 
 	db := fakeConn()
@@ -67,7 +67,7 @@ func TestWrapperConversions(t *testing.T) {
 	assert.True(t, db.Autocommit())
 
 	s := &Stmt{db: db, ptr: db.ptr}
-	assert.Equal(t, 7, s.ColumnInt(math.MaxInt64))
+	assert.Equal(t, "name", s.ColumnName(math.MaxInt64))
 	assert.EqualValues(t, math.MaxInt32, gotCol, "out-of-range value arguments saturate")
 }
 
@@ -107,4 +107,21 @@ func TestNullableStringWrapper(t *testing.T) {
 	require.Len(t, got, 2)
 	assert.Nil(t, got[0], "an empty schema passes NULL")
 	assert.Equal(t, "temp", goString(got[1]))
+}
+
+func TestWALCheckpointKeepsBusyCounts(t *testing.T) {
+	stub(t, &capi.Sqlite3WALCheckpointV2, func(_ unsafe.Pointer, _ string, _ int32, log, checkpointed *int32) int32 {
+		*log, *checkpointed = 7, 3
+		return SQLITE_BUSY
+	})
+	stub(t, &capi.Sqlite3Errstr, func(int32) string { return "database is locked" })
+	db := fakeConn()
+	log, checkpointed, err := db.WALCheckpoint("main", SQLITE_CHECKPOINT_FULL)
+	require.ErrorIs(t, err, ErrBusy)
+	require.Equal(t, 7, log)
+	require.Equal(t, 3, checkpointed)
+	log, checkpointed, err = db.WALCheckpoint("", SQLITE_CHECKPOINT_FULL)
+	require.ErrorIs(t, err, ErrBusy)
+	require.Equal(t, -1, log)
+	require.Equal(t, -1, checkpointed)
 }

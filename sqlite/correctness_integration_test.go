@@ -23,7 +23,6 @@ func TestLowLevelStatementExecution(t *testing.T) {
 		row, err := stmt.Step()
 		require.NoError(t, err)
 		require.True(t, row)
-		require.Equal(t, want, stmt.ColumnInt64(0))
 		row, err = stmt.Step()
 		require.NoError(t, err)
 		require.False(t, row)
@@ -33,7 +32,6 @@ func TestLowLevelStatementExecution(t *testing.T) {
 	row, err := stmt.Step()
 	require.NoError(t, err)
 	require.True(t, row)
-	require.Equal(t, sqlite.SQLITE_NULL, stmt.ColumnType(0))
 }
 
 func TestClosedHandlesRejectExecution(t *testing.T) {

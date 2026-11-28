@@ -320,26 +320,6 @@ func (db *Conn) LoadExtension(path string, entryPoint string) error {
 	return withErrmsg(nil, cArg3)
 }
 
-// EnableLoadExtension calls sqlite3_enable_load_extension. Enable this only for trusted SQL, because it also enables the SQL load_extension function.
-func (db *Conn) EnableLoadExtension(on bool) error {
-	cHandle, cErr := db.handle()
-	if cErr != nil {
-		return cErr
-	}
-	if capi.Sqlite3EnableLoadExtension == nil {
-		return notAvailable("sqlite3_enable_load_extension")
-	}
-	var cArg1 int32
-	if on {
-		cArg1 = 1
-	}
-	cRC := capi.Sqlite3EnableLoadExtension(cHandle, cArg1)
-	if cRC != capi.SQLITE_OK {
-		return db.lastError(cRC)
-	}
-	return nil
-}
-
 // BlobOpen calls sqlite3_blob_open.
 func (db *Conn) BlobOpen(schema string, table string, column string, rowID int64, writable bool) (*Blob, error) {
 	cHandle, cErr := db.handle()
@@ -435,44 +415,6 @@ func (db *Conn) WALAutoCheckpoint(pages int) error {
 		return db.lastError(cRC)
 	}
 	return nil
-}
-
-// WALCheckpoint calls sqlite3_wal_checkpoint. An empty schema checkpoints all attached databases.
-func (db *Conn) WALCheckpoint(schema string) error {
-	cHandle, cErr := db.handle()
-	if cErr != nil {
-		return cErr
-	}
-	if capi.Sqlite3WALCheckpoint == nil {
-		return notAvailable("sqlite3_wal_checkpoint")
-	}
-	cRC := capi.Sqlite3WALCheckpoint(cHandle, schema)
-	if cRC != capi.SQLITE_OK {
-		return db.lastError(cRC)
-	}
-	return nil
-}
-
-// WALCheckpointV2 calls sqlite3_wal_checkpoint_v2. An empty schema checkpoints all attached databases and leaves the frame counts undefined.
-func (db *Conn) WALCheckpointV2(schema string, mode int) (logFrames int, checkpointed int, err error) {
-	cHandle, cErr := db.handle()
-	if cErr != nil {
-		return 0, 0, cErr
-	}
-	if capi.Sqlite3WALCheckpointV2 == nil {
-		return 0, 0, notAvailable("sqlite3_wal_checkpoint_v2")
-	}
-	cArg2, cOK := int32Arg(mode)
-	if !cOK {
-		return 0, 0, argRangeError("mode")
-	}
-	var cArg3 int32
-	var cArg4 int32
-	cRC := capi.Sqlite3WALCheckpointV2(cHandle, schema, cArg2, &cArg3, &cArg4)
-	if cRC != capi.SQLITE_OK {
-		return 0, 0, db.lastError(cRC)
-	}
-	return int(cArg3), int(cArg4), nil
 }
 
 // DBCacheFlush calls sqlite3_db_cacheflush.

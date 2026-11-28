@@ -3,6 +3,7 @@ package classify
 import (
 	"fmt"
 	"go/token"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -46,7 +47,7 @@ const (
 	BytesOut                              // void* buffer plus length, filled by C
 	OutScalar                             // non-const pointer to an integer, written by C
 	OutHandle                             // T** for a configured handle, a constructor result
-	ErrmsgOut                             // char** named like an error message, freed by the wrapper
+	ErrmsgOut                             // explicit char** error message, freed by the wrapper
 	OwnedStrRet                           // char* return the wrapper must free
 	BorrowedStrRet                        // char* or const char* return owned by C
 	HandleRet                             // T* return for a configured handle
@@ -119,6 +120,9 @@ func Classify(functions []cmodel.Function, defs cmodel.Typedefs, spec Spec) ([]B
 	bindings := make([]Binding, 0, len(functions))
 	symbols := make(map[string]string)
 	for _, fn := range functions {
+		if err := c.validateClaims(fn, spec.Annotations[fn.CName]); err != nil {
+			return nil, err
+		}
 		b := c.classify(fn)
 		if b.Status == Safe {
 			if !token.IsIdentifier(b.GoName) || !token.IsExported(b.GoName) {
@@ -220,46 +224,79 @@ func (c classifier) marshal(kind MarshalKind, index int, t cmodel.Type, h *Handl
 	return Marshal{Kind: kind, Index: index, CType: cmodel.Spelling(t), Handle: h, Len: -1, Dtor: -1}
 }
 
+// validateClaims checks shapes without deriving ownership or argument relationships from them.
+func (c classifier) validateClaims(fn cmodel.Function, ann Annotation) error {
+	if ann.OwnedReturn != 0 {
+		r, err := c.defs.Resolve(fn.ReturnType)
+		if err != nil || !(ann.OwnedReturn == Free && isPointerTo(r, false, "char", false) || ann.OwnedReturn == Borrowed && (isPointerTo(r, false, "char", false) || isPointerTo(r, false, "char", true))) {
+			return fmt.Errorf("%s: incompatible string return ownership", fn.CName)
+		}
+	}
+	for _, i := range slices.Sorted(maps.Keys(ann.Params)) {
+		claim := ann.Params[i]
+		if i < 0 || i >= len(fn.Params) {
+			return fmt.Errorf("%s: claim for unknown parameter %d", fn.CName, i)
+		}
+		t := fn.Params[i].Type
+		ptr := t.Kind == cmodel.TypePointer && !t.Const && t.Elem != nil
+		valid := false
+		switch claim.Kind {
+		case StrIn:
+			valid = isPointerTo(t, false, "char", true)
+		case BytesIn, BytesOut:
+			valid = isPointerTo(t, false, "void", claim.Kind == BytesIn) && claim.Length == i+1 && i+1 < len(fn.Params) && c.isInteger(fn.Params[i+1].Type)
+			if claim.Transient {
+				valid = valid && claim.Kind == BytesIn && i+2 < len(fn.Params) && c.isDestructor(fn.Params[i+2].Type)
+			}
+			if _, exists := ann.Params[i+1]; exists {
+				valid = false
+			}
+			if _, exists := ann.Params[i+2]; exists && claim.Transient {
+				valid = false
+			}
+		case OutScalar:
+			valid = ptr && !t.Elem.Const && c.isInteger(*t.Elem) && !c.isChar(*t.Elem)
+		case OutHandle:
+			valid = ptr && c.handlePtr(*t.Elem) != nil
+		case ErrmsgOut:
+			valid = ptr && isPointerTo(*t.Elem, false, "char", false)
+		}
+		if claim.Kind != BytesIn && claim.Kind != BytesOut && (claim.Transient || claim.Length != 0) {
+			valid = false
+		}
+		if !valid {
+			return fmt.Errorf("%s: incompatible %s claim for parameter %d (%s)", fn.CName, claim.Kind, i, cmodel.Spelling(t))
+		}
+	}
+	if !ann.HandWritten {
+		for _, i := range ann.Nullable {
+			if ann.Params[i].Kind != StrIn {
+				return fmt.Errorf("%s: nullable parameter %d requires a string claim", fn.CName, i)
+			}
+		}
+	}
+	return nil
+}
+
 // claimParam claims the parameter group starting at i and returns its size.
 func (c classifier) claimParam(fn cmodel.Function, i int, ann Annotation) (Marshal, int, string) {
-	params := fn.Params
-	t := params[i].Type
-	next := func(k int) (cmodel.Type, bool) {
-		if i+k < len(params) {
-			return params[i+k].Type, true
-		}
-		return cmodel.Type{}, false
-	}
-	switch {
-	case isPointerTo(t, false, "void", true): // const void*
-		if l, ok := next(1); ok && c.isInteger(l) {
-			m := c.marshal(BytesIn, i, t, nil)
-			m.Len = i + 1
-			if d, ok := next(2); ok && c.isDestructor(d) {
-				m.Dtor = i + 2
-				return m, 3, ""
+	t := fn.Params[i].Type
+	if claim, ok := ann.Params[i]; ok {
+		m, n := c.marshal(claim.Kind, i, t, nil), 1
+		switch claim.Kind {
+		case StrIn:
+			if slices.Contains(ann.Nullable, i) {
+				m.Kind = StrInNullable
 			}
-			return m, 2, ""
+		case BytesIn, BytesOut:
+			m.Len, n = claim.Length, 2
+			if claim.Transient {
+				m.Dtor, n = i+2, 3
+			}
+		case OutHandle:
+			m.Handle = c.handlePtr(*t.Elem)
 		}
-	case isPointerTo(t, false, "void", false): // void*
-		if l, ok := next(1); ok && c.isInteger(l) {
-			m := c.marshal(BytesOut, i, t, nil)
-			m.Len = i + 1
-			return m, 2, ""
-		}
-	case isPointerTo(t, false, "char", true): // const char*
-		kind := StrIn
-		if slices.Contains(ann.Nullable, i) {
-			kind = StrInNullable
-		}
-		return c.marshal(kind, i, t, nil), 1, ""
-	case t.Kind == cmodel.TypePointer && !t.Const && t.Elem != nil && isPointerTo(*t.Elem, false, "char", false) && // char**
-		strings.Contains(strings.ToLower(params[i].CName), "err"):
-		return c.marshal(ErrmsgOut, i, t, nil), 1, ""
-	case t.Kind == cmodel.TypePointer && !t.Const && t.Elem != nil && !t.Elem.Const && c.handlePtr(*t.Elem) != nil: // T**
-		return c.marshal(OutHandle, i, t, c.handlePtr(*t.Elem)), 1, ""
-	case t.Kind == cmodel.TypePointer && !t.Const && t.Elem != nil && !t.Elem.Const && c.isInteger(*t.Elem) && !c.isChar(*t.Elem): // int*
-		return c.marshal(OutScalar, i, t, nil), 1, ""
+		return m, n, ""
 	}
 	if r, err := c.defs.Resolve(t); err == nil {
 		switch r.Kind {
@@ -275,28 +312,8 @@ func (c classifier) claimParam(fn cmodel.Function, i int, ann Annotation) (Marsh
 func (c classifier) claimReturn(fn cmodel.Function, ann Annotation) (Marshal, string) {
 	t := fn.ReturnType
 	m := c.marshal(0, ReturnIndex, t, nil)
-	if isPointerTo(t, false, "char", true) {
-		m.Kind = BorrowedStrRet
-		return m, ""
-	}
-	if isPointerTo(t, false, "char", false) {
-		switch ann.OwnedReturn {
-		case Free:
-			m.Kind = OwnedStrRet
-		case Borrowed:
-			m.Kind = BorrowedStrRet
-		default:
-			return m, "ambiguous-ownership"
-		}
-		return m, ""
-	}
-	if h := c.handlePtr(t); h != nil {
-		m.Kind, m.Handle = HandleRet, h
-		return m, ""
-	}
 	r, err := c.defs.Resolve(t)
-	// A typedef resolving to a C string is claimed only with explicit ownership.
-	if err == nil && ann.OwnedReturn != 0 && (isPointerTo(r, false, "char", true) || isPointerTo(r, false, "char", false)) {
+	if ann.OwnedReturn != 0 {
 		m.Kind = BorrowedStrRet
 		if ann.OwnedReturn == Free {
 			m.Kind = OwnedStrRet

@@ -72,48 +72,6 @@ func CompileOptionGet(index int) string {
 	return cRet
 }
 
-// Initialize calls sqlite3_initialize.
-func Initialize() error {
-	if cErr := loadLibrary(); cErr != nil {
-		return cErr
-	}
-	if capi.Sqlite3Initialize == nil {
-		return notAvailable("sqlite3_initialize")
-	}
-	cRC := capi.Sqlite3Initialize()
-	if cRC != capi.SQLITE_OK {
-		return staticError(cRC)
-	}
-	return nil
-}
-
-// Shutdown calls sqlite3_shutdown.
-func Shutdown() error {
-	if cErr := loadLibrary(); cErr != nil {
-		return cErr
-	}
-	if capi.Sqlite3Shutdown == nil {
-		return notAvailable("sqlite3_shutdown")
-	}
-	cRC := capi.Sqlite3Shutdown()
-	if cRC != capi.SQLITE_OK {
-		return staticError(cRC)
-	}
-	return nil
-}
-
-// Complete calls sqlite3_complete.
-func Complete(sql string) bool {
-	if cErr := loadLibrary(); cErr != nil {
-		panic(cErr)
-	}
-	if capi.Sqlite3Complete == nil {
-		panic(notAvailable("sqlite3_complete"))
-	}
-	cRet := capi.Sqlite3Complete(sql)
-	return cRet != 0
-}
-
 // Incomplete calls sqlite3_incomplete. It reports zero for complete SQL, SQLITE_EMPTY for whitespace or comments alone, or a nonzero value describing what is needed to complete the input.
 func Incomplete(sql string) int64 {
 	if cErr := loadLibrary(); cErr != nil {
@@ -189,17 +147,6 @@ func HardHeapLimit64(bytes int64) int64 {
 	}
 	cRet := capi.Sqlite3HardHeapLimit64(bytes)
 	return cRet
-}
-
-// ResetAutoExtension calls sqlite3_reset_auto_extension.
-func ResetAutoExtension() {
-	if cErr := loadLibrary(); cErr != nil {
-		panic(cErr)
-	}
-	if capi.Sqlite3ResetAutoExtension == nil {
-		panic(notAvailable("sqlite3_reset_auto_extension"))
-	}
-	capi.Sqlite3ResetAutoExtension()
 }
 
 // KeywordCount calls sqlite3_keyword_count.

@@ -27,13 +27,15 @@ func TestGeneratedBindBlobEmptyAndNil(t *testing.T) {
 	payload[0] = 'X' // SQLITE_TRANSIENT copied the bytes during the call
 	require.NoError(t, stmt.BindBlob64(4, []byte{}))
 
-	require.EqualValues(t, capi.SQLITE_ROW, capi.Sqlite3Step(stmt.ptr))
+	row, err := stmt.Step()
+	require.NoError(t, err)
+	require.True(t, row)
 	require.Equal(t, "blob", columnText(stmt.ptr, 0), "an empty non-nil slice binds an empty blob")
-	require.Zero(t, stmt.ColumnInt(1))
+	require.Zero(t, capi.Sqlite3ColumnInt(stmt.ptr, 1))
 	require.Equal(t, "null", columnText(stmt.ptr, 2), "a nil slice binds NULL")
 	require.Equal(t, "blob", columnText(stmt.ptr, 3))
-	require.Equal(t, SQLITE_BLOB, stmt.ColumnType(4))
-	require.Equal(t, 3, stmt.ColumnBytes(4))
+	require.Equal(t, SQLITE_BLOB, int(capi.Sqlite3ColumnType(stmt.ptr, 4)))
+	require.Equal(t, 3, int(capi.Sqlite3ColumnBytes(stmt.ptr, 4)))
 	require.Equal(t, "xyz", columnText(stmt.ptr, 4))
 	require.Equal(t, "blob", columnText(stmt.ptr, 5))
 }

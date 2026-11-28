@@ -42,8 +42,12 @@ func TestGeneratedStringWrappers(t *testing.T) {
 	require.NoError(t, stmt.BindDouble(2, 1.5))
 	require.Equal(t, "SELECT id, name FROM t WHERE id = 7 AND name = 1.5", stmt.ExpandedSQL())
 
-	require.True(t, sqlite.Complete("SELECT 1;"))
-	require.False(t, sqlite.Complete("SELECT 'unterminated"))
+	complete, err := sqlite.Complete("SELECT 1;")
+	require.NoError(t, err)
+	require.True(t, complete)
+	complete, err = sqlite.Complete("SELECT 'unterminated")
+	require.NoError(t, err)
+	require.False(t, complete)
 	require.NotEmpty(t, sqlite.LibVersion())
 	require.Equal(t, "database is locked", sqlite.ErrString(sqlite.SQLITE_BUSY))
 }
@@ -52,12 +56,15 @@ func TestLoadExtensionErrmsg(t *testing.T) {
 	db, err := sqlite.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	if err := db.EnableLoadExtension(true); err != nil {
+	if err := db.EnableLoadExtensionAPI(true); err != nil {
 		t.Skipf("extension loading unavailable: %v", err)
 	}
+	_, err = db.Exec("SELECT load_extension('x')")
+	require.ErrorContains(t, err, "not authorized")
 	err = db.LoadExtension(filepath.Join(t.TempDir(), "missing.so"), "")
 	require.ErrorIs(t, err, sqlite.ErrError)
 	require.Contains(t, err.Error(), "missing.so", "the sqlite3_load_extension message replaces the generic one")
+	require.NotContains(t, err.Error(), "not authorized")
 }
 
 func TestOpenFlagsReadOnly(t *testing.T) {

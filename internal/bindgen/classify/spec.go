@@ -57,7 +57,14 @@ const (
 // corresponding policy unspecified. Nullable lists zero-based indices of
 // const char* parameters where NULL is meaningful; it applies even to
 // hand-written functions, whose raw bindings must be able to pass NULL.
+type ParamClaim struct {
+	Kind      MarshalKind
+	Length    int  // adjacent length parameter for byte slices
+	Transient bool // next parameter is a destructor that accepts the transient sentinel
+}
+
 type Annotation struct {
+	Params           map[int]ParamClaim
 	ParamNames       map[int]string // Go parameter and out-result names by C parameter index
 	BoolParams       []int          // C int parameters exposed as Go bool
 	Doc              string         // extra public wrapper documentation

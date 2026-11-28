@@ -126,7 +126,7 @@ func TestWALCheckpointOutParams(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
 	_, err = db.Exec("PRAGMA journal_mode=WAL; CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (1);")
 	require.NoError(t, err)
-	nLog, nCkpt, err := db.WALCheckpointV2("main", sqlite.SQLITE_CHECKPOINT_TRUNCATE)
+	nLog, nCkpt, err := db.WALCheckpoint("main", sqlite.SQLITE_CHECKPOINT_TRUNCATE)
 	require.NoError(t, err)
 	require.Zero(t, nLog, "TRUNCATE resets the log")
 	require.Zero(t, nCkpt)

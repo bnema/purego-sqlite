@@ -106,7 +106,7 @@ if err := stmt.BindInt64(1, 5); err != nil {
 if row, err := stmt.Step(); err != nil {
     return err
 } else if row {
-    fmt.Println(stmt.ColumnInt64(0)) // 5
+    // A row is ready; use Query and Rows.Scan when you need column values.
 }
 ```
 

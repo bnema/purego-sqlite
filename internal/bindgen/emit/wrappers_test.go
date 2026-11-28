@@ -42,7 +42,9 @@ FOO_API int foo_item_size(foo_item*);
 			{Pattern: "foo_*", Kind: classify.RC},
 		},
 		Annotations: map[string]classify.Annotation{
-			"foo_find": {Nullable: []int{2}},
+			"foo_find": {Nullable: []int{2}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}}},
+			"foo_name": {OwnedReturn: classify.Borrowed},
+			"foo_load": {Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.ErrmsgOut}}},
 			"foo_dump": {OwnedReturn: classify.Free},
 		},
 		StripPrefixes: []string{"foo_"},
@@ -148,8 +150,15 @@ FOO_API int foo_item_step(foo_item*, int n);
 			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
 			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}, ErrSource: classify.Parent},
 		},
-		IntReturns:  []classify.IntReturnRule{{Pattern: "foo_*", Kind: classify.RC}},
-		Annotations: map[string]classify.Annotation{"foo_item_step": {DoneCodes: []string{"FOO_DONE"}}},
+		IntReturns: []classify.IntReturnRule{{Pattern: "foo_*", Kind: classify.RC}},
+		Annotations: map[string]classify.Annotation{
+			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}},
+			"foo_put":       {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2, Transient: true}}},
+			"foo_put64":     {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2, Transient: true}}},
+			"foo_get":       {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesOut, Length: 2}}},
+			"foo_stat":      {Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
+			"foo_item_open": {Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.OutHandle}}},
+		},
 	}
 	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
 	if err != nil {

@@ -61,11 +61,19 @@ func fooSpec() Spec {
 			{"foo_*", RC},
 		},
 		Annotations: map[string]Annotation{
-			"foo_expanded":  {OwnedReturn: Free},
-			"foo_written":   {HandWritten: true},
-			"foo_path_of":   {OwnedReturn: Borrowed},
-			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}},
-			"foo_item_rows": {Return: Value, DoneCodes: []string{"FOO_DONE"}},
+			"foo_open":          {Params: map[int]ParamClaim{0: {Kind: StrIn}, 1: {Kind: OutHandle}}},
+			"foo_item_new":      {Params: map[int]ParamClaim{2: {Kind: OutHandle}}},
+			"foo_item_set_blob": {Params: map[int]ParamClaim{2: {Kind: BytesIn, Length: 3, Transient: true}}},
+			"foo_item_set_raw":  {Params: map[int]ParamClaim{1: {Kind: BytesIn, Length: 2, Transient: true}}},
+			"foo_item_read":     {Params: map[int]ParamClaim{1: {Kind: BytesOut, Length: 2}}},
+			"foo_status":        {Params: map[int]ParamClaim{2: {Kind: OutScalar}, 3: {Kind: OutScalar}}},
+			"foo_exec":          {Params: map[int]ParamClaim{1: {Kind: StrIn}, 2: {Kind: ErrmsgOut}}},
+			"foo_errmsg":        {OwnedReturn: Borrowed},
+			"foo_expanded":      {OwnedReturn: Free},
+			"foo_written":       {HandWritten: true},
+			"foo_path_of":       {OwnedReturn: Borrowed},
+			"foo_item_step":     {DoneCodes: []string{"FOO_DONE"}},
+			"foo_item_rows":     {Return: Value, DoneCodes: []string{"FOO_DONE"}},
 		},
 		Skips:         []SkipRule{{Deprecated: true, Reason: "deprecated"}},
 		Initialisms:   map[string]bool{"SQL": true},
@@ -119,8 +127,8 @@ func TestClassify(t *testing.T) {
 		{"foo_busy_handler", "raw", "callback", "", "", ""},
 		{"foo_errmsg", "safe", "", "DB.Errmsg", "receiver", "borrowedStrRet"},
 		{"foo_expanded", "safe", "", "DB.Expanded", "receiver", "ownedStrRet"},
-		{"foo_temp", "raw", "ambiguous-ownership", "", "", ""},
-		{"foo_item_owner", "safe", "", "Item.Owner", "receiver", "handleRet"},
+		{"foo_temp", "raw", "unclaimed-return:char*", "", "", ""},
+		{"foo_item_owner", "raw", "unclaimed-return:foo*", "", "", ""},
 		{"foo_free", "raw", "unclaimed-param:0:void*", "", "", ""},
 		{"foo_item_peek", "raw", "unclaimed-param:1:const void*", "", "", ""},
 		{"foo_legacy", "skipped", "deprecated", "", "", ""},
@@ -178,7 +186,9 @@ func TestClassifyUnmatchedIntReturn(t *testing.T) {
 
 func TestClassifyNullable(t *testing.T) {
 	spec := fooSpec()
-	spec.Annotations["foo_open"] = Annotation{Nullable: []int{0}}
+	ann := spec.Annotations["foo_open"]
+	ann.Nullable = []int{0}
+	spec.Annotations["foo_open"] = ann
 	if got := classifyFoo(t, spec)["foo_open"].Params[0].Kind; got != StrInNullable {
 		t.Fatalf("got %v", got)
 	}
@@ -250,5 +260,27 @@ func TestReport(t *testing.T) {
 		if Unclassified(reason) != want {
 			t.Errorf("Unclassified(%q) != %t", reason, want)
 		}
+	}
+}
+
+func TestPointerClaimsFailClosed(t *testing.T) {
+	spec := fooSpec()
+	for _, name := range []string{"foo_open", "foo_item_set_blob", "foo_status", "foo_exec", "foo_errmsg"} {
+		delete(spec.Annotations, name)
+	}
+	bindings := classifyFoo(t, spec)
+	for _, name := range []string{"foo_open", "foo_item_set_blob", "foo_status", "foo_exec", "foo_errmsg"} {
+		if b := bindings[name]; b.Status != Raw || !strings.HasPrefix(b.Reason, "unclaimed-") {
+			t.Errorf("%s: got %s (%s)", name, b.Status, b.Reason)
+		}
+	}
+	h := cparse.Parse([]byte(fooHeader), fooConfig)
+	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec.Annotations["foo_status"] = Annotation{Params: map[int]ParamClaim{1: {Kind: OutScalar}}}
+	if _, err := Classify(h.Functions, defs, spec); err == nil || !strings.Contains(err.Error(), "foo_status: incompatible outScalar claim") {
+		t.Fatalf("expected incompatible claim error, got %v", err)
 	}
 }
