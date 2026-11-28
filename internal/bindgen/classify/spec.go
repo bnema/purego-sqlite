@@ -63,6 +63,8 @@ type Annotation struct {
 	Return           IntReturnKind
 	DoneCodes        []string // result-code constants meaning success with completion, e.g. FOO_DONE
 	Nullable         []int
+	CopyReturn       string // C byte-count accessor for a borrowed char or void buffer
+	LengthFailure    string // C void(handle) function for oversized input on a void wrapper
 	OwnedReturn      ReturnOwnership
 	Rename           string
 	Skip             bool

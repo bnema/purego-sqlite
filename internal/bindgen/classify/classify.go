@@ -54,11 +54,12 @@ const (
 	ErrmsgOut                             // explicit char** error message, freed by the wrapper
 	OwnedStrRet                           // char* return the wrapper must free
 	BorrowedStrRet                        // char* or const char* return owned by C
-
+	SizedStrRet
+	SizedBytesRet
 )
 
 var marshalNames = [...]string{"", "receiver", "scalar", "boolInt", "resultCode", "strIn", "strInNullable",
-	"bytesIn", "sizedStringIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet"}
+	"bytesIn", "sizedStringIn", "bytesOut", "outScalar", "outHandle", "errmsgOut", "ownedStrRet", "borrowedStrRet", "sizedStrRet", "sizedBytesRet"}
 
 func (k MarshalKind) String() string {
 	if int(k) < len(marshalNames) && k != 0 {
@@ -86,6 +87,8 @@ type Binding struct {
 	EnumSince        map[string]int // minimum runtime version by enum constant
 	ParamNames       map[int]string
 	BoolParams       []int
+	CopyReturn       string
+	LengthFailure    string
 	Doc              string
 	UnrecordedErrors bool
 	CheckedArgs      bool
@@ -225,6 +228,7 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 		b.DoneCodes = ann.DoneCodes
 	}
 	b.ParamNames, b.BoolParams, b.Doc = ann.ParamNames, ann.BoolParams, ann.Doc
+	b.CopyReturn, b.LengthFailure = ann.CopyReturn, ann.LengthFailure
 	b.UnrecordedErrors = ann.UnrecordedErrors
 	b.CheckedArgs = ann.CheckedArgs
 	b.Enum, b.EnumSince = ann.Enum, ann.EnumSince
@@ -252,6 +256,12 @@ func (c classifier) marshal(kind MarshalKind, index int, t cmodel.Type, h *Handl
 
 // validateClaims checks shapes without deriving ownership or argument relationships from them.
 func (c classifier) validateClaims(fn cmodel.Function, ann Annotation) error {
+	if ann.CopyReturn != "" {
+		r, err := c.defs.Resolve(fn.ReturnType)
+		if err != nil || ann.OwnedReturn != 0 || len(fn.Params) != 1 || c.handlePtr(fn.Params[0].Type) == nil || sizedReturnKind(r) == 0 {
+			return fmt.Errorf("%s: incompatible sized buffer return", fn.CName)
+		}
+	}
 	if ann.OwnedReturn != 0 {
 		r, err := c.defs.Resolve(fn.ReturnType)
 		if err != nil || !(ann.OwnedReturn == Free && isPointerTo(r, false, "char", false) || ann.OwnedReturn == Borrowed && (isPointerTo(r, false, "char", false) || isPointerTo(r, false, "char", true))) {
@@ -339,10 +349,25 @@ func (c classifier) claimParam(fn cmodel.Function, i int, ann Annotation) (Marsh
 	return Marshal{}, 0, fmt.Sprintf("unclaimed-param:%d:%s", i, cmodel.Spelling(t))
 }
 
+func sizedReturnKind(t cmodel.Type) MarshalKind {
+	switch {
+	case isPointerTo(t, false, "char", true), isPointerTo(t, false, "unsigned char", true):
+		return SizedStrRet
+	case isPointerTo(t, false, "void", true):
+		return SizedBytesRet
+	default:
+		return 0
+	}
+}
+
 func (c classifier) claimReturn(fn cmodel.Function, ann Annotation) (Marshal, string) {
 	t := fn.ReturnType
 	m := c.marshal(0, ReturnIndex, t, nil)
 	r, err := c.defs.Resolve(t)
+	if ann.CopyReturn != "" {
+		m.Kind = sizedReturnKind(r)
+		return m, ""
+	}
 	if ann.OwnedReturn != 0 {
 		m.Kind = BorrowedStrRet
 		if ann.OwnedReturn == Free {

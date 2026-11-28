@@ -53,7 +53,7 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		panic(cErr)
 	}
 {{- end}}
-	if {{$.CAPI}}.{{.CVar}} == nil {
+	if {{$.CAPI}}.{{.CVar}} == nil{{if .CopyLength}} || {{.CopyLength}} == nil{{end}} {
 		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
 	}
 {{- end}}
@@ -81,7 +81,15 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .Checked}}
 	{{.Local}}, cOK := {{.Expr}}
 	if !cOK {
+{{- if .Failure}}
+		if {{.Failure}} == nil {
+			panic({{$.Helpers.NotAvailable}}({{printf "%q" $m.CName}}))
+		}
+		{{.Failure}}(cHandle)
+		return
+{{- else}}
 		return {{if .Buffer}}{{$m.ZeroReturn (printf "%s()" $.Helpers.BufferError)}}{{else}}{{$m.ZeroReturn (printf "%s(%q)" $.Helpers.RangeError .Name)}}{{end}}
+{{- end}}
 	}
 {{- else if .Bool}}
 	{{template "boolConv" .}}
@@ -134,6 +142,15 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- else if .IsError}}
 	return {{if .Return}}{{.Return}}, {{end}}nil
 {{- else if .Return}}
+{{- if .CopyLength}}
+	if cRet == nil {
+		return {{.Zero}}
+	}
+	cLen := {{.CopyLength}}(cHandle)
+	if cLen <= 0 {
+		return {{.Zero}}
+	}
+{{- end}}
 	return {{.Return}}
 {{- end}}
 }

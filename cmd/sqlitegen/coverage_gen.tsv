@@ -1,7 +1,7 @@
-# safe=74 raw=171 skipped=122 unsupported=3 total=370 wrapped=74
+# safe=93 raw=139 skipped=135 unsupported=3 total=370 wrapped=93
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
-sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_aggregate_context	skipped			aggregate state is managed in Go
 sqlite3_aggregate_count	skipped			deprecated
 sqlite3_auto_extension	skipped			process-global callbacks deferred
 sqlite3_autovacuum_pages	skipped			connection callbacks deferred
@@ -71,7 +71,7 @@ sqlite3_compileoption_used	safe	CompileOptionUsed	yes
 sqlite3_complete	skipped			hand-written
 sqlite3_complete16	skipped			utf16
 sqlite3_config	skipped			variadic
-sqlite3_context_db_handle	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_context_db_handle	skipped			native callback connection handle is not exposed
 sqlite3_create_collation	skipped			legacy registration without destructor
 sqlite3_create_collation16	skipped			UTF-16 callbacks deferred
 sqlite3_create_collation_v2	raw			unclaimed-param:1:const char*
@@ -119,7 +119,7 @@ sqlite3_free	raw			unclaimed-param:0:void*
 sqlite3_free_filename	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_free_table	raw			unclaimed-param:0:char**
 sqlite3_get_autocommit	safe	Conn.Autocommit	yes	
-sqlite3_get_auxdata	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_get_auxdata	skipped			auxiliary callback data is not exposed
 sqlite3_get_clientdata	raw			unclaimed-param:1:const char*
 sqlite3_get_table	raw			unclaimed-param:1:const char*
 sqlite3_global_recover	skipped			deprecated
@@ -179,28 +179,28 @@ sqlite3_realloc64	raw			unclaimed-param:0:void*
 sqlite3_release_memory	raw			ambiguous-int-return
 sqlite3_reset	skipped			hand-written
 sqlite3_reset_auto_extension	skipped			process-global lifecycle
-sqlite3_result_blob	skipped			result payload ownership deferred
+sqlite3_result_blob	safe	Context.ResultBlob	yes	
 sqlite3_result_blob64	skipped			result payload ownership deferred
-sqlite3_result_double	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_error	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_error16	skipped			utf16
-sqlite3_result_error_code	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_error_nomem	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_error_toobig	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_int	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_int64	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_null	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_result_double	safe	Context.ResultDouble	yes	
+sqlite3_result_error	safe	Context.ResultError	yes	
+sqlite3_result_error16	skipped			UTF-16 value and result access is not exposed
+sqlite3_result_error_code	safe	Context.ResultErrorCode	yes	
+sqlite3_result_error_nomem	safe	Context.ResultErrorNoMem	yes	
+sqlite3_result_error_toobig	safe	Context.ResultErrorTooBig	yes	
+sqlite3_result_int	skipped			use Context.ResultInt64
+sqlite3_result_int64	safe	Context.ResultInt64	yes	
+sqlite3_result_null	safe	Context.ResultNull	yes	
 sqlite3_result_pointer	skipped			auxiliary payload ownership deferred
-sqlite3_result_str	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_subtype	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_text	skipped			result payload ownership deferred
+sqlite3_result_str	skipped			native string builder ownership is not exposed
+sqlite3_result_subtype	skipped			subtype metadata is not exposed
+sqlite3_result_text	safe	Context.ResultText	yes	
 sqlite3_result_text16	skipped			UTF-16 callbacks deferred
 sqlite3_result_text16be	skipped			UTF-16 callbacks deferred
 sqlite3_result_text16le	skipped			UTF-16 callbacks deferred
 sqlite3_result_text64	skipped			result payload ownership deferred
-sqlite3_result_value	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_zeroblob	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_zeroblob64	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_result_value	skipped			forwarding native values is not exposed
+sqlite3_result_zeroblob	skipped			use Context.ResultZeroBlob64
+sqlite3_result_zeroblob64	safe	Context.ResultZeroBlob64	yes	
 sqlite3_rollback_hook	raw			callback
 sqlite3_rtree_geometry_callback	skipped			virtual table callbacks deferred
 sqlite3_rtree_query_callback	skipped			virtual table callbacks deferred
@@ -269,26 +269,26 @@ sqlite3_uri_boolean	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_int64	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_key	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_parameter	raw			unclaimed-param:0:sqlite3_filename
-sqlite3_user_data	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_value_blob	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_bytes	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_bytes16	skipped			utf16
-sqlite3_value_double	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_dup	raw			unclaimed-param:0:const sqlite3_value*
-sqlite3_value_encoding	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_free	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_frombind	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_int	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_int64	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_nochange	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_numeric_type	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_pointer	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_subtype	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_text	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_value_text16	skipped			utf16
-sqlite3_value_text16be	skipped			utf16
-sqlite3_value_text16le	skipped			utf16
-sqlite3_value_type	raw			unclaimed-param:0:sqlite3_value*
+sqlite3_user_data	skipped			callback dispatch is internal
+sqlite3_value_blob	safe	Value.Blob	yes	
+sqlite3_value_bytes	safe	Value.Bytes	yes	
+sqlite3_value_bytes16	skipped			UTF-16 value and result access is not exposed
+sqlite3_value_double	safe	Value.Double	yes	
+sqlite3_value_dup	skipped			retained value ownership is not exposed
+sqlite3_value_encoding	skipped			value encoding metadata is not exposed
+sqlite3_value_free	skipped			retained value ownership is not exposed
+sqlite3_value_frombind	safe	Value.FromBind	yes	
+sqlite3_value_int	skipped			use Value.Int64
+sqlite3_value_int64	safe	Value.Int64	yes	
+sqlite3_value_nochange	safe	Value.NoChange	yes	
+sqlite3_value_numeric_type	safe	Value.NumericType	yes	
+sqlite3_value_pointer	skipped			opaque pointer values are not exposed
+sqlite3_value_subtype	skipped			subtype metadata is not exposed
+sqlite3_value_text	safe	Value.Text	yes	
+sqlite3_value_text16	skipped			UTF-16 value and result access is not exposed
+sqlite3_value_text16be	skipped			UTF-16 value and result access is not exposed
+sqlite3_value_text16le	skipped			UTF-16 value and result access is not exposed
+sqlite3_value_type	safe	Value.Type	yes	
 sqlite3_version	unsupported			header:188: exported variable (unsupported): SQLITE_API SQLITE_EXTERN const char sqlite3_version[];
 sqlite3_vfs_find	raw			unclaimed-param:0:const char*
 sqlite3_vfs_register	raw			unclaimed-param:0:sqlite3_vfs*
@@ -299,9 +299,9 @@ sqlite3_vtab_collation	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_vtab_config	skipped			variadic
 sqlite3_vtab_distinct	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_vtab_in	raw			unclaimed-param:0:sqlite3_index_info*
-sqlite3_vtab_in_first	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_vtab_in_next	raw			unclaimed-param:0:sqlite3_value*
-sqlite3_vtab_nochange	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_vtab_in_first	raw			unclaimed-param:1:sqlite3_value**
+sqlite3_vtab_in_next	raw			unclaimed-param:1:sqlite3_value**
+sqlite3_vtab_nochange	raw			ambiguous-int-return
 sqlite3_vtab_on_conflict	raw			ambiguous-int-return
 sqlite3_vtab_rhs_value	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_wal_autocheckpoint	safe	Conn.WALAutoCheckpoint	yes	

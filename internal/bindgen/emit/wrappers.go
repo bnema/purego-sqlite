@@ -67,7 +67,7 @@ type WrapperHelpers struct {
 }
 
 // Reserved local names in generated bodies; cArg<N> locals are reserved per call.
-var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cRet", "cOK", "err", "done"}
+var wrapperLocals = []string{"cHandle", "cErr", "cRC", "cRet", "cLen", "cOK", "err", "done"}
 
 type wrapperParam struct{ Name, Type string }
 
@@ -75,6 +75,7 @@ type wrapperParam struct{ Name, Type string }
 // RangeError for Name when Expr reports failure through cOK.
 type wrapperConv struct {
 	Local, Name, Expr string
+	Failure           string
 	Checked           bool
 	Buffer            bool
 	Bool              bool
@@ -104,22 +105,23 @@ type enumGate struct {
 }
 
 type callPlan struct {
-	Enums     []enumCheck
-	Params    []wrapperParam
-	Convs     []wrapperConv
-	Locals    []wrapperParam // zero-valued locals passed by pointer
-	KeepAlive []string
-	Errmsg    string // *byte local receiving an error message
-	Call      string // qualified raw call expression
-	Outs      []wrapperOut
-	Result    string // public result type of the return value, empty for void or error
-	IsError   bool
-	IsRC      bool
-	Zero      string // value returned for a closed receiver
-	Return    string // expression of cRet returned for value results
-	ErrFunc   string // error builder for result codes
-	Done      []string
-	Ctor      *wrapperCtor
+	Enums      []enumCheck
+	Params     []wrapperParam
+	Convs      []wrapperConv
+	Locals     []wrapperParam // zero-valued locals passed by pointer
+	KeepAlive  []string
+	Errmsg     string // *byte local receiving an error message
+	CopyLength string // qualified byte-count accessor for a copied return
+	Call       string // qualified raw call expression
+	Outs       []wrapperOut
+	Result     string // public result type of the return value, empty for void or error
+	IsError    bool
+	IsRC       bool
+	Zero       string // value returned for a closed receiver
+	Return     string // expression of cRet returned for value results
+	ErrFunc    string // error builder for result codes
+	Done       []string
+	Ctor       *wrapperCtor
 }
 
 // wrapperCtor returns a constructed handle from a T** out parameter.
@@ -291,7 +293,7 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 		if err := p.validateDoneCodes(b, w.SuccessCode, raw.ReturnGoType); err != nil {
 			return nil, err
 		}
-		m, reason, err := lowerWrapper(b, raw, defs, w, receivers, capi)
+		m, reason, err := lowerWrapper(b, raw, p.functions, defs, w, receivers, capi)
 		if err != nil {
 			return nil, err
 		}
@@ -319,7 +321,7 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 		f := files[key]
 		f.Methods = append(f.Methods, m)
 		f.Runtime = f.Runtime || len(m.KeepAlive) > 0
-		f.Unsafe = f.Unsafe || m.Errmsg != "" || m.Ctor != nil || strings.Contains(m.Call, "unsafe.")
+		f.Unsafe = f.Unsafe || m.Errmsg != "" || m.Ctor != nil || strings.Contains(m.Call, "unsafe.") || m.CopyLength != ""
 	}
 	write := func(key, path string) error {
 		out, err := emitTemplate("wrappers.tmpl", files[key])
@@ -406,7 +408,7 @@ func countMethods(files map[string]*wrapperFile) int {
 	return n
 }
 
-func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
+func lowerWrapper(b classify.Binding, raw loweredFunction, inventory map[string]loweredFunction, defs cmodel.Typedefs, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
 	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, callPlan: callPlan{IsError: b.CheckedArgs || len(b.Enum) > 0}}
 	if b.Doc != "" {
@@ -438,13 +440,32 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 	if n := len(b.Results); n > 0 && b.Results[n-1].Index == classify.ReturnIndex {
 		ret = &b.Results[n-1]
 		switch ret.Kind {
-		case classify.Scalar, classify.BoolInt, classify.ResultCode, classify.BorrowedStrRet, classify.OwnedStrRet:
+		case classify.Scalar, classify.BoolInt, classify.ResultCode, classify.BorrowedStrRet, classify.OwnedStrRet, classify.SizedStrRet, classify.SizedBytesRet:
 		default:
 			return m, "pending-marshal:" + ret.Kind.String(), nil
 		}
 	}
 	isRC := ret != nil && ret.Kind == classify.ResultCode
 	m.IsRC = isRC
+	lookupHelper := func(name, result string) (string, error) {
+		helper, ok := inventory[name]
+		if !ok || m.Recv == nil || len(helper.Params) != 1 || helper.Params[0].GoType != "unsafe.Pointer" ||
+			helper.Params[0].CType != raw.Params[0].CType || helper.ReturnGoType != result {
+			return "", fmt.Errorf("%s: missing or incompatible buffer helper %s", fn.CName, name)
+		}
+		return capi + "." + helper.GoName, nil
+	}
+	var lengthFailure string
+	if b.LengthFailure != "" {
+		if ret != nil || m.IsError {
+			return m, "", fmt.Errorf("%s: length failure helper requires a void wrapper", fn.CName)
+		}
+		helper, err := lookupHelper(b.LengthFailure, "")
+		if err != nil {
+			return m, "", err
+		}
+		lengthFailure = helper
+	}
 	m.CVar = raw.GoName
 	public := func(t cmodel.Type, where string) (string, bool, error) {
 		r, err := defs.Resolve(t)
@@ -488,9 +509,9 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		local := fmt.Sprintf("cArg%d", li)
 		switch raw.Params[li].GoType {
 		case "int32":
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true, Buffer: w.Helpers.BufferError != ""})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true, Buffer: w.Helpers.BufferError != "", Failure: lengthFailure})
 		case "uint64":
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true, Failure: lengthFailure})
 		default:
 			return "", conversion("length", raw.Params[li].GoType)
 		}
@@ -582,7 +603,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			args[i] = local
 			continue
 		case classify.BytesIn, classify.BytesOut, classify.SizedStringIn:
-			if !isRC {
+			if !isRC && lengthFailure == "" {
 				return m, "pending-marshal:" + marshal.Kind.String(), nil
 			}
 			if marshal.Kind == classify.SizedStringIn {
@@ -687,6 +708,25 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		}
 	}
 	m.Call = fmt.Sprintf("%s.%s(%s)", capi, m.CVar, strings.Join(args, ", "))
+	if lengthFailure != "" && !slices.ContainsFunc(m.Convs, func(c wrapperConv) bool { return c.Failure != "" }) {
+		return m, "", fmt.Errorf("%s: length failure helper requires a sized input", fn.CName)
+	}
+	if b.CopyReturn != "" {
+		helper, err := lookupHelper(b.CopyReturn, "int32")
+		if err != nil {
+			return m, "", err
+		}
+		m.CopyLength = helper
+		switch {
+		case ret.Kind == classify.SizedStrRet && raw.ReturnGoType == "*byte":
+			m.Result, m.Zero, m.Return = "string", `""`, "string(unsafe.Slice(cRet, cLen))"
+		case ret.Kind == classify.SizedBytesRet && raw.ReturnGoType == "unsafe.Pointer":
+			m.Result, m.Zero, m.Return = "[]byte", "nil", "append([]byte(nil), unsafe.Slice((*byte)(cRet), cLen)...)"
+		default:
+			return m, "", fmt.Errorf("%s: incompatible sized buffer ABI", fn.CName)
+		}
+		return m, "", nil
+	}
 	return lowerWrapperResult(m, b, raw, ret, w, public)
 }
 

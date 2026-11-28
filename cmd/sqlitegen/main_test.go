@@ -80,7 +80,7 @@ func TestGeneratedFiles(t *testing.T) {
 
 // maxUnclassified counts unsupported declarations and undecided bindings.
 // Lower it whenever the generator resolves more declarations.
-const maxUnclassified = 168
+const maxUnclassified = 136
 
 func TestCoverageRatchet(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))
