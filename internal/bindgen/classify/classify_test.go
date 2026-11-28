@@ -88,7 +88,6 @@ func fooSpec() Spec {
 			"foo_written":       {HandWritten: true},
 			"foo_path_of":       {OwnedReturn: Borrowed},
 			"foo_item_step":     {DoneCodes: []string{"FOO_DONE"}},
-			"foo_item_rows":     {Return: Value, DoneCodes: []string{"FOO_DONE"}},
 		},
 		Skips:         []SkipRule{{Deprecated: true, Reason: "deprecated"}},
 		Initialisms:   map[string]bool{"SQL": true},
@@ -154,7 +153,6 @@ func TestClassify(t *testing.T) {
 		{"foo_path_of", "safe", "", "DB.PathOf", "receiver", "borrowedStrRet"},
 		{"foo_path_raw", "raw", "unclaimed-return:foo_path", "", "", ""},
 		{"foo_item_step", "safe", "", "Item.Step", "receiver,scalar", "resultCode"},
-		{"foo_item_rows", "raw", "done-codes-without-result-code", "", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b, ok := bindings[tc.name]
@@ -193,6 +191,7 @@ func TestClassify(t *testing.T) {
 func TestClassifyUnmatchedIntReturn(t *testing.T) {
 	spec := fooSpec()
 	spec.IntReturns = []IntReturnRule{{"foo_count", Value}}
+	delete(spec.Annotations, "foo_item_step")
 	b := classifyFoo(t, spec)["foo_close"]
 	if b.Status != Raw || b.Reason != "ambiguous-int-return" {
 		t.Fatalf("got %v %q", b.Status, b.Reason)
@@ -297,5 +296,16 @@ func TestPointerClaimsFailClosed(t *testing.T) {
 	spec.Annotations["foo_status"] = Annotation{Params: map[int]ParamClaim{1: {Kind: OutScalar}}}
 	if _, err := Classify(h.Functions, defs, spec); err == nil || !strings.Contains(err.Error(), "foo_status: incompatible outScalar claim") {
 		t.Fatalf("expected incompatible claim error, got %v", err)
+	}
+}
+
+func TestDoneCodesRequireRC(t *testing.T) {
+	h := cparse.Parse([]byte(fooHeader), fooConfig)
+	for _, kind := range []IntReturnKind{Value, Bool} {
+		spec := fooSpec()
+		spec.Annotations["foo_item_rows"] = Annotation{Return: kind, DoneCodes: []string{"FOO_DONE"}}
+		if _, err := Classify(h.Functions[len(h.Functions)-1:], nil, spec); err == nil || !strings.Contains(err.Error(), "done codes require a result-code return") {
+			t.Fatalf("got %v", err)
+		}
 	}
 }

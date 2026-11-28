@@ -28,6 +28,17 @@ var (
 	initErr  error
 )
 
+// The version symbol is stable for the lifetime of the loaded library.
+// Missing version information fails closed for version-gated operations.
+var runtimeVersion = sync.OnceValue(readRuntimeVersion)
+
+func readRuntimeVersion() int {
+	if capi.Sqlite3LibversionNumber == nil {
+		return 0
+	}
+	return int(capi.Sqlite3LibversionNumber())
+}
+
 // loadLibrary loads SQLite and registers its symbols once, returning the cached
 // result on later calls.
 func loadLibrary() error {

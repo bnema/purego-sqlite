@@ -306,3 +306,32 @@ func TestReservedReceiverVariable(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestEnumValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, decl, constant, want string
+		index                      int
+		params                     map[int]classify.ParamClaim
+	}{
+		{"overflow", "int op", "2147483648", "invalid or duplicate enum constant", 0, nil},
+		{"consumed length", "const void *buf, int len", "1", "enum parameter 1 is unused", 1, map[int]classify.ParamClaim{0: {Kind: classify.BytesIn, Length: 1}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, pc := safetyConfig()
+			pc.DefineNamePattern = `FOO_\w+`
+			h := cparse.Parse([]byte("#define FOO_OK 0\n#define FOO_VERB "+tc.constant+"\nFOO_API int foo_test("+tc.decl+");"), pc)
+			spec := classify.Spec{Annotations: map[string]classify.Annotation{"foo_test": {Return: classify.RC, Params: tc.params, Enum: map[int][]string{tc.index: {"FOO_VERB"}}}}}
+			if err := spec.Validate(h.Functions); err != nil {
+				t.Fatal(err)
+			}
+			bindings, err := classify.Classify(h.Functions, nil, spec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = GenerateWrappers(t.TempDir(), h.Header, cfg, bindings, Wrappers{PackageName: "foo", CAPIImportPath: "example.org/raw", FuncsPath: "foo.go", SuccessCode: "FOO_OK"}, nil)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
+			}
+		})
+	}
+}

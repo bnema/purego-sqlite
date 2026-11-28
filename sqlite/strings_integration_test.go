@@ -68,6 +68,10 @@ func TestLoadExtensionErrmsg(t *testing.T) {
 	require.ErrorIs(t, err, sqlite.ErrError)
 	require.Contains(t, err.Error(), "missing.so", "the sqlite3_load_extension message replaces the generic one")
 	require.NotContains(t, err.Error(), "not authorized")
+	require.NoError(t, db.EnableLoadExtensionAPI(false))
+	err = db.LoadExtension("missing.so", "")
+	require.ErrorIs(t, err, sqlite.ErrError)
+	require.ErrorContains(t, err, "not authorized")
 }
 
 func TestOpenFlagsReadOnly(t *testing.T) {
@@ -100,4 +104,21 @@ func TestOpenFlagsUnknownVFS(t *testing.T) {
 	_, err := sqlite.OpenFlags(":memory:", sqlite.SQLITE_OPEN_READWRITE|sqlite.SQLITE_OPEN_CREATE, "no-such-vfs")
 	require.ErrorIs(t, err, sqlite.ErrError)
 	require.Contains(t, err.Error(), "no such vfs")
+}
+
+func TestBoundTextWithNUL(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec("CREATE TABLE t (value TEXT)")
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO t VALUES (?)", "a\x00b")
+	require.NoError(t, err)
+	rows, err := db.Query("SELECT value FROM t")
+	require.NoError(t, err)
+	defer rows.Close()
+	require.True(t, rows.Next())
+	var got string
+	require.NoError(t, rows.Scan(&got))
+	require.Equal(t, "a\x00b", got)
 }

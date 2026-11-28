@@ -177,9 +177,6 @@ func (s *Stmt) bind(args []any) error {
 			}
 			rc = capi.Sqlite3BindInt64(s.ptr, idx, n)
 		case string:
-			if err := checkCString("text argument", v); err != nil {
-				return err
-			}
 			if len(v) > math.MaxInt32 {
 				return fmt.Errorf("text too large (%d bytes)", len(v))
 			}

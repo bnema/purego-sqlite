@@ -53,6 +53,7 @@ type WrapperHelpers struct {
 	NotAvailable string // func(symbol string) error for absent optional symbols
 	Int32        string // func(int) (int32, bool) range-checked conversion for error results
 	Clamp        string // func(int) int32 saturating conversion for value results
+	Version      string // func() int returning the cached runtime version
 	RangeError   string // func(name string) error
 	BufferError  string // func() error for a buffer too large for the length argument
 	Nullable     string // func(string) *byte: nil for "", else a NUL-terminated copy
@@ -94,6 +95,12 @@ type wrapperMethod struct {
 type enumCheck struct {
 	Name  string
 	Cases []string
+	Gated []enumGate
+}
+
+type enumGate struct {
+	Name  string
+	Since int
 }
 
 type callPlan struct {
@@ -275,7 +282,7 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 			seen := map[string]bool{}
 			for _, name := range b.Enum[i] {
 				v := p.constants[name]
-				if v == nil || v.Kind() != constant.Int || seen[v.ExactString()] {
+				if i < 0 || i >= len(raw.Params) || !fitsResultCode(v, raw.Params[i].GoType) || seen[v.ExactString()] {
 					return nil, fmt.Errorf("%s: invalid or duplicate enum constant %s", b.Func.CName, name)
 				}
 				seen[v.ExactString()] = true
@@ -382,7 +389,7 @@ func reservedWrapperNames(capi string, helpers WrapperHelpers) map[string]bool {
 		reserved[name] = true
 	}
 	h := helpers
-	for _, name := range []string{h.StaticError, h.Load, h.NotAvailable, h.Int32, h.Clamp, h.RangeError, h.BufferError, h.Nullable, h.PtrString, h.AddrString, h.OwnedString, h.Errmsg, h.Transient, h.BytesPtr, h.Uint64} {
+	for _, name := range []string{h.StaticError, h.Load, h.NotAvailable, h.Int32, h.Clamp, h.RangeError, h.Version, h.BufferError, h.Nullable, h.PtrString, h.AddrString, h.OwnedString, h.Errmsg, h.Transient, h.BytesPtr, h.Uint64} {
 		reserved[name] = true
 	}
 	for _, l := range wrapperLocals {
@@ -618,7 +625,19 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 			if typ != "int" || p.GoType != "int32" {
 				return m, "", fmt.Errorf("%s: incompatible enum %s", fn.CName, name)
 			}
-			m.Enums = append(m.Enums, enumCheck{Name: name, Cases: cases})
+			check := enumCheck{Name: name}
+			for _, code := range cases {
+				if since := b.EnumSince[code]; since > 0 {
+					if w.Helpers.Version == "" {
+						return m, "", fmt.Errorf("%s: enum version gate needs a runtime version helper", fn.CName)
+					}
+					check.Gated = append(check.Gated, enumGate{Name: code, Since: since})
+					m.Notes = append(m.Notes, fmt.Sprintf("%s requires runtime version %d; older libraries return ErrNotAvailable.", code, since))
+				} else {
+					check.Cases = append(check.Cases, code)
+				}
+			}
+			m.Enums = append(m.Enums, check)
 		}
 		m.Params = append(m.Params, wrapperParam{Name: name, Type: typ})
 		switch {
@@ -638,6 +657,11 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 	for _, i := range slices.Sorted(maps.Keys(b.ParamNames)) {
 		if !named[i] {
 			return m, "", fmt.Errorf("%s: annotated parameter name for index %d is unused", fn.CName, i)
+		}
+	}
+	for _, i := range slices.Sorted(maps.Keys(b.Enum)) {
+		if marshals[i].Kind != classify.Scalar || claimed[i] {
+			return m, "", fmt.Errorf("%s: annotated enum parameter %d is unused", fn.CName, i)
 		}
 	}
 	for _, i := range b.BoolParams {

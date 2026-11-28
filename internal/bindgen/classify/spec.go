@@ -53,6 +53,7 @@ type ParamClaim struct {
 // hand-written functions whose raw bindings must be able to pass NULL.
 type Annotation struct {
 	Enum             map[int][]string
+	EnumSince        map[string]int // minimum runtime version by enum constant
 	Params           map[int]ParamClaim
 	ParamNames       map[int]string // Go parameter and out-result names by C parameter index
 	BoolParams       []int          // C int parameters exposed as Go bool
@@ -117,6 +118,15 @@ func (s Spec) ValidatePartial(functions []cmodel.Function, partial bool) error {
 		}
 		if annotation.Skip && annotation.Reason == "" {
 			return fmt.Errorf("skip annotation for %s requires a reason", name)
+		}
+		for _, code := range slices.Sorted(maps.Keys(annotation.EnumSince)) {
+			found := false
+			for _, values := range annotation.Enum {
+				found = found || slices.Contains(values, code)
+			}
+			if !found || annotation.EnumSince[code] <= 0 {
+				return fmt.Errorf("%s: invalid enum minimum version for %s", name, code)
+			}
 		}
 		fn, ok := byName[name]
 		if !ok {

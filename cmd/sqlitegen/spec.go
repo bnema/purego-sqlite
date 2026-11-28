@@ -140,6 +140,9 @@ const wrappedSymbols = "cmd/sqlitegen/wrapped_symbols.txt"
 // targetDir holds the hand-written public API checked for name collisions.
 const targetDir = "sqlite"
 
+// Only statement counters need a version gate: sqlite3_stmt_status can
+// index counters directly. DB status dispatches by switch (unsupported verbs
+// fail), runtime status bounds-checks its index, and limit checks its ID.
 var stmtstatusOps = []string{
 	"SQLITE_STMTSTATUS_FULLSCAN_STEP",
 	"SQLITE_STMTSTATUS_SORT",
@@ -288,7 +291,7 @@ var classifySpec = classify.Spec{
 		"sqlite3_expanded_sql":          {OwnedReturn: classify.Free},
 		"sqlite3_stmt_readonly":         {Rename: "ReadOnly"},
 		"sqlite3_stmt_isexplain":        {Rename: "IsExplain", Doc: "It returns 0 for ordinary statements, 1 for EXPLAIN, or 2 for EXPLAIN QUERY PLAN."},
-		"sqlite3_stmt_status":           {Enum: map[int][]string{1: stmtstatusOps}, ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
+		"sqlite3_stmt_status":           {Enum: map[int][]string{1: stmtstatusOps}, EnumSince: map[string]int{"SQLITE_STMTSTATUS_FILTER_MISS": 3038000, "SQLITE_STMTSTATUS_FILTER_HIT": 3038000}, ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
 		"sqlite3_stmt_scanstatus_reset": {Rename: "ScanStatusReset"},
 		"sqlite3_bind_blob":             {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},
 		"sqlite3_bind_blob64":           {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},
@@ -487,6 +490,7 @@ var wrappers = emit.Wrappers{
 		NotAvailable: "notAvailable",
 		Int32:        "int32Arg",
 		Clamp:        "clampInt32",
+		Version:      "runtimeVersion",
 		RangeError:   "argRangeError",
 		BufferError:  "bufferTooBig",
 		Nullable:     "nullableCString",

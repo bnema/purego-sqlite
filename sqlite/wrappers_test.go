@@ -3,6 +3,7 @@ package sqlite
 import (
 	"math"
 	"strconv"
+	"sync"
 	"testing"
 	"unsafe"
 
@@ -168,4 +169,18 @@ func TestBlobOpenRequiresClose(t *testing.T) {
 	_, err := fakeConn().BlobOpen("main", "t", "b", 1, false)
 	require.ErrorIs(t, err, ErrNotAvailable)
 	require.ErrorContains(t, err, "sqlite3_blob_close")
+}
+
+func TestStmtStatusRejectsFilterCounterOnOlderLibrary(t *testing.T) {
+	calls := 0
+	stub(t, &capi.Sqlite3LibversionNumber, func() int32 { calls++; return 3037002 })
+	stub(t, &runtimeVersion, sync.OnceValue(readRuntimeVersion))
+	stub(t, &capi.Sqlite3StmtStatus, func(unsafe.Pointer, int32, int32) int32 { t.Fatal("called stmt_status"); return 0 })
+	db := fakeConn()
+	stmt := &Stmt{db: db, ptr: db.ptr}
+	for _, op := range []int{SQLITE_STMTSTATUS_FILTER_HIT, SQLITE_STMTSTATUS_FILTER_MISS} {
+		_, err := stmt.Status(op, true)
+		require.ErrorIs(t, err, ErrNotAvailable)
+	}
+	require.Equal(t, 1, calls)
 }

@@ -82,6 +82,7 @@ type Marshal struct {
 // Binding is the classification of one C function.
 type Binding struct {
 	Enum             map[int][]string
+	EnumSince        map[string]int // minimum runtime version by enum constant
 	ParamNames       map[int]string
 	BoolParams       []int
 	Doc              string
@@ -130,6 +131,15 @@ func Classify(functions []cmodel.Function, defs cmodel.Typedefs, spec Spec) ([]B
 				if err := c.validateIntReturn(fn); err != nil {
 					return nil, err
 				}
+			}
+		}
+		if len(ann.DoneCodes) > 0 {
+			kind := ann.Return
+			if kind == 0 {
+				kind = c.intReturn(fn.CName)
+			}
+			if kind != RC {
+				return nil, fmt.Errorf("%s: done codes require a result-code return", fn.CName)
 			}
 		}
 		if ann.Return != 0 || len(ann.DoneCodes) > 0 || ann.UnrecordedErrors {
@@ -211,15 +221,12 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 		return c.raw(b, reason)
 	}
 	if len(ann.DoneCodes) > 0 {
-		if ret.Kind != ResultCode {
-			return c.raw(b, "done-codes-without-result-code")
-		}
 		b.DoneCodes = ann.DoneCodes
 	}
 	b.ParamNames, b.BoolParams, b.Doc = ann.ParamNames, ann.BoolParams, ann.Doc
 	b.UnrecordedErrors = ann.UnrecordedErrors
 	b.CheckedArgs = ann.CheckedArgs
-	b.Enum = ann.Enum
+	b.Enum, b.EnumSince = ann.Enum, ann.EnumSince
 	if ret.Kind != 0 {
 		b.Results = append(b.Results, ret)
 	}
