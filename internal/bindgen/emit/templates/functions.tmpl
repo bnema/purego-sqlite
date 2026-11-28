@@ -7,5 +7,11 @@ import (
 
 var _ unsafe.Pointer
 
-{{range .Functions}}{{if not .IsVariadic}}var {{.GoName}} func({{range $i, $p := .Params}}{{if $i}}, {{end}}{{$p.GoName}} {{$p.GoType}}{{end}}){{if .ReturnGoType}} {{.ReturnGoType}}{{end}}
+{{if .Callbacks}}// Callback types describe functions passed to native code. Callback parameters
+// declared as void* or pointer-to-pointer are represented as uintptr words.
+{{range .Callbacks}}type {{.GoName}} {{template "abiSignature" .}}
+{{end}}
+{{end}}{{range .Functions}}{{if not .IsVariadic}}var {{.GoName}} {{template "abiSignature" .}}
 {{end}}{{end}}{{end}}
+
+{{define "abiSignature"}}func({{range $i, $p := .Params}}{{if $i}}, {{end}}{{$p.GoName}} {{$p.GoType}}{{end}}){{if .ReturnGoType}} {{.ReturnGoType}}{{end}}{{end}}

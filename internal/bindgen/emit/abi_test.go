@@ -1,6 +1,7 @@
 package emit
 
 import (
+	"strings"
 	"testing"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -69,5 +70,51 @@ foo_buf foo_get(foo_callback cb);
 	}
 	if fn.ReturnGoType != "uintptr" || fn.Params[0].GoType != "unsafe.Pointer" || fn.GoName != "Xfoo_get" || fn.Params[0].GoName != "xcb" {
 		t.Fatalf("lowered: %+v", fn)
+	}
+}
+
+func TestEmitCallbackTypes(t *testing.T) {
+	const header = `
+	typedef void *foo_ctx;
+	typedef char *foo_text;
+	typedef int (*foo_cb)(foo_ctx, foo_text*, const void*, int*);
+	FOO_API void foo_install(int slot, foo_cb primary, int (*secondary)(void*, char**, const void*, int*));
+	FOO_API void foo_clear(void);
+	`
+	parse := func(src string) *cmodel.Header {
+		return cparse.Parse([]byte(src), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`}).Header
+	}
+	cfg := Config{PackageName: "raw", GeneratorName: "test",
+		CTypes: map[string]string{"int": "int32", "int*": "*int32"},
+		Files:  []File{{Template: "functions.tmpl", Path: "functions.go"}},
+	}
+	plan, err := PlanRaw(parse(header), cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := Outputs{}
+	if err := plan.Render(out); err != nil {
+		t.Fatal(err)
+	}
+	// Identical shapes deliberately preserve both numbered roles.
+	const want = `type FooInstallCallback1 func(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 *int32) int32
+type FooInstallCallback2 func(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 *int32) int32`
+	for _, line := range strings.Split(want, "\n") {
+		if !strings.Contains(out["functions.go"], strings.TrimSpace(line)+"\n") {
+			t.Errorf("missing %s in:\n%s", line, out["functions.go"])
+		}
+	}
+	if strings.Count(out["functions.go"], "\ntype ") != 2 || !strings.Contains(out["functions.go"], "var FooInstall func(slot int32, primary uintptr, arg0 uintptr)") {
+		t.Errorf("unexpected callback inventory or raw ABI:\n%s", out["functions.go"])
+	}
+
+	cfg.NameTransform = func(name string) string {
+		if name == "foo_clear" {
+			return "FooInstallCallback1"
+		}
+		return Config{}.goName(name)
+	}
+	if _, err := PlanRaw(parse(header), cfg, nil); err == nil || !strings.Contains(err.Error(), "duplicate name FooInstallCallback1") {
+		t.Fatalf("expected callback name collision, got %v", err)
 	}
 }

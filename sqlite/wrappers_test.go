@@ -150,7 +150,7 @@ func TestInvalidSelectorsDoNotCallSQLite(t *testing.T) {
 
 func TestEmbeddedNULDoesNotCallSQLite(t *testing.T) {
 	stub(t, &capi.Sqlite3Complete, func(string) int32 { t.Fatal("called complete"); return 0 })
-	stub(t, &capi.Sqlite3Exec, func(unsafe.Pointer, string, uintptr, unsafe.Pointer, unsafe.Pointer) int32 {
+	stub(t, &capi.Sqlite3Exec, func(unsafe.Pointer, string, uintptr, uintptr, unsafe.Pointer) int32 {
 		t.Fatal("called exec")
 		return 0
 	})

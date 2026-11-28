@@ -1,10 +1,10 @@
-# safe=74 raw=212 skipped=81 unsupported=3 total=370 wrapped=74
+# safe=74 raw=171 skipped=122 unsupported=3 total=370 wrapped=74
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_aggregate_count	skipped			deprecated
-sqlite3_auto_extension	raw			callback
-sqlite3_autovacuum_pages	raw			callback
+sqlite3_auto_extension	skipped			process-global callbacks deferred
+sqlite3_autovacuum_pages	skipped			connection callbacks deferred
 sqlite3_backup_finish	skipped			hand-written
 sqlite3_backup_init	skipped			hand-written
 sqlite3_backup_pagecount	safe	Backup.PageCount	yes	
@@ -19,9 +19,9 @@ sqlite3_bind_null	safe	Stmt.BindNull	yes
 sqlite3_bind_parameter_count	skipped			use Stmt.NumInput
 sqlite3_bind_parameter_index	safe	Stmt.BindParameterIndex	yes	
 sqlite3_bind_parameter_name	safe	Stmt.BindParameterName	yes	
-sqlite3_bind_pointer	raw			unclaimed-param:2:void*
+sqlite3_bind_pointer	skipped			auxiliary payload ownership deferred
 sqlite3_bind_text	safe	Stmt.BindText	yes	
-sqlite3_bind_text16	skipped			utf16
+sqlite3_bind_text16	skipped			UTF-16 callbacks deferred
 sqlite3_bind_text64	skipped			use Stmt.BindText for UTF-8 text
 sqlite3_bind_value	raw			unclaimed-param:2:const sqlite3_value*
 sqlite3_bind_zeroblob	safe	Stmt.BindZeroBlob	yes	
@@ -34,16 +34,16 @@ sqlite3_blob_reopen	safe	Blob.Reopen	yes
 sqlite3_blob_write	safe	Blob.Write	yes	
 sqlite3_busy_handler	raw			callback
 sqlite3_busy_timeout	safe	Conn.BusyTimeout	yes	
-sqlite3_cancel_auto_extension	raw			callback
-sqlite3_carray_bind	raw			unclaimed-param:2:void*
-sqlite3_carray_bind_v2	raw			unclaimed-param:2:void*
+sqlite3_cancel_auto_extension	skipped			process-global callbacks deferred
+sqlite3_carray_bind	skipped			array payload ownership deferred
+sqlite3_carray_bind_v2	skipped			array payload ownership deferred
 sqlite3_changes	safe	Conn.Changes	yes	
 sqlite3_changes64	safe	Conn.Changes64	yes	
 sqlite3_clear_bindings	skipped			hand-written
 sqlite3_close	skipped			hand-written
 sqlite3_close_v2	skipped			hand-written
-sqlite3_collation_needed	raw			unclaimed-param:1:void*
-sqlite3_collation_needed16	skipped			utf16
+sqlite3_collation_needed	skipped			connection callbacks deferred
+sqlite3_collation_needed16	skipped			connection callbacks deferred
 sqlite3_column_blob	skipped			row accessor: use Rows.Scan
 sqlite3_column_bytes	skipped			row accessor: use Rows.Scan
 sqlite3_column_bytes16	skipped			row accessor: use Rows.Scan
@@ -72,16 +72,16 @@ sqlite3_complete	skipped			hand-written
 sqlite3_complete16	skipped			utf16
 sqlite3_config	skipped			variadic
 sqlite3_context_db_handle	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_create_collation	raw			unclaimed-param:1:const char*
-sqlite3_create_collation16	skipped			utf16
+sqlite3_create_collation	skipped			legacy registration without destructor
+sqlite3_create_collation16	skipped			UTF-16 callbacks deferred
 sqlite3_create_collation_v2	raw			unclaimed-param:1:const char*
 sqlite3_create_filename	raw			unclaimed-param:0:const char*
-sqlite3_create_function	raw			unclaimed-param:1:const char*
-sqlite3_create_function16	skipped			utf16
+sqlite3_create_function	skipped			legacy registration without destructor
+sqlite3_create_function16	skipped			UTF-16 callbacks deferred
 sqlite3_create_function_v2	raw			unclaimed-param:1:const char*
-sqlite3_create_module	raw			unclaimed-param:1:const char*
-sqlite3_create_module_v2	raw			unclaimed-param:1:const char*
-sqlite3_create_window_function	raw			unclaimed-param:1:const char*
+sqlite3_create_module	skipped			virtual table callbacks deferred
+sqlite3_create_module_v2	skipped			virtual table callbacks deferred
+sqlite3_create_window_function	skipped			window callbacks deferred
 sqlite3_data_count	safe	Stmt.DataCount	yes	
 sqlite3_data_directory	unsupported			header:6959: exported variable (unsupported): SQLITE_API SQLITE_EXTERN char *sqlite3_data_directory;
 sqlite3_database_file_object	raw			unclaimed-param:0:const char*
@@ -139,7 +139,7 @@ sqlite3_load_extension	safe	Conn.LoadExtension	yes
 sqlite3_log	skipped			variadic
 sqlite3_malloc	raw			unclaimed-return:void*
 sqlite3_malloc64	raw			unclaimed-return:void*
-sqlite3_memory_alarm	skipped			deprecated
+sqlite3_memory_alarm	skipped			process-global callbacks deferred
 sqlite3_memory_highwater	safe	MemoryHighWater	yes	
 sqlite3_memory_used	safe	MemoryUsed	yes	
 sqlite3_mprintf	skipped			variadic
@@ -168,10 +168,10 @@ sqlite3_prepare_v3	skipped			hand-written
 sqlite3_preupdate_blobwrite	raw			ambiguous-int-return
 sqlite3_preupdate_count	skipped			only valid inside a preupdate callback (MR3c)
 sqlite3_preupdate_depth	raw			ambiguous-int-return
-sqlite3_preupdate_hook	raw			callback
+sqlite3_preupdate_hook	skipped			connection callbacks deferred
 sqlite3_preupdate_new	raw			unclaimed-param:2:sqlite3_value**
 sqlite3_preupdate_old	raw			unclaimed-param:2:sqlite3_value**
-sqlite3_profile	skipped			deprecated
+sqlite3_profile	skipped			trace and profiling callbacks deferred
 sqlite3_progress_handler	raw			callback
 sqlite3_randomness	raw			unclaimed-param:1:void*
 sqlite3_realloc	raw			unclaimed-param:0:void*
@@ -179,8 +179,8 @@ sqlite3_realloc64	raw			unclaimed-param:0:void*
 sqlite3_release_memory	raw			ambiguous-int-return
 sqlite3_reset	skipped			hand-written
 sqlite3_reset_auto_extension	skipped			process-global lifecycle
-sqlite3_result_blob	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_blob64	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_result_blob	skipped			result payload ownership deferred
+sqlite3_result_blob64	skipped			result payload ownership deferred
 sqlite3_result_double	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_error	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_error16	skipped			utf16
@@ -190,24 +190,24 @@ sqlite3_result_error_toobig	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_int	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_int64	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_null	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_pointer	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_result_pointer	skipped			auxiliary payload ownership deferred
 sqlite3_result_str	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_subtype	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_text	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_result_text16	skipped			utf16
-sqlite3_result_text16be	skipped			utf16
-sqlite3_result_text16le	skipped			utf16
-sqlite3_result_text64	raw			unclaimed-param:0:sqlite3_context*
+sqlite3_result_text	skipped			result payload ownership deferred
+sqlite3_result_text16	skipped			UTF-16 callbacks deferred
+sqlite3_result_text16be	skipped			UTF-16 callbacks deferred
+sqlite3_result_text16le	skipped			UTF-16 callbacks deferred
+sqlite3_result_text64	skipped			result payload ownership deferred
 sqlite3_result_value	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_zeroblob	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_result_zeroblob64	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_rollback_hook	raw			callback
-sqlite3_rtree_geometry_callback	raw			unclaimed-param:1:const char*
-sqlite3_rtree_query_callback	raw			unclaimed-param:1:const char*
+sqlite3_rtree_geometry_callback	skipped			virtual table callbacks deferred
+sqlite3_rtree_query_callback	skipped			virtual table callbacks deferred
 sqlite3_serialize	raw			unclaimed-param:1:const char*
 sqlite3_set_authorizer	raw			callback
-sqlite3_set_auxdata	raw			unclaimed-param:0:sqlite3_context*
-sqlite3_set_clientdata	raw			unclaimed-param:1:const char*
+sqlite3_set_auxdata	skipped			auxiliary payload ownership deferred
+sqlite3_set_clientdata	skipped			auxiliary payload ownership deferred
 sqlite3_set_errmsg	raw			unclaimed-param:2:const char*
 sqlite3_set_last_insert_rowid	safe	Conn.SetLastInsertRowID	yes	
 sqlite3_setlk_timeout	raw			ambiguous-int-return
@@ -259,11 +259,11 @@ sqlite3_thread_cleanup	skipped			deprecated
 sqlite3_threadsafe	raw			ambiguous-int-return
 sqlite3_total_changes	safe	Conn.TotalChanges	yes	
 sqlite3_total_changes64	safe	Conn.TotalChanges64	yes	
-sqlite3_trace	skipped			deprecated
-sqlite3_trace_v2	raw			callback
+sqlite3_trace	skipped			trace and profiling callbacks deferred
+sqlite3_trace_v2	skipped			trace and profiling callbacks deferred
 sqlite3_transfer_bindings	skipped			deprecated
 sqlite3_txn_state	safe	Conn.TxnState	yes	
-sqlite3_unlock_notify	raw			callback
+sqlite3_unlock_notify	skipped			connection callbacks deferred
 sqlite3_update_hook	raw			callback
 sqlite3_uri_boolean	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_int64	raw			unclaimed-param:0:sqlite3_filename
@@ -307,13 +307,13 @@ sqlite3_vtab_rhs_value	raw			unclaimed-param:0:sqlite3_index_info*
 sqlite3_wal_autocheckpoint	safe	Conn.WALAutoCheckpoint	yes	
 sqlite3_wal_checkpoint	skipped			superseded by Conn.WALCheckpoint
 sqlite3_wal_checkpoint_v2	skipped			hand-written
-sqlite3_wal_hook	raw			callback
+sqlite3_wal_hook	skipped			connection callbacks deferred
 sqlite3_win32_set_directory	raw			unclaimed-param:1:void*
 sqlite3_win32_set_directory16	skipped			utf16
 sqlite3_win32_set_directory8	raw			unclaimed-param:1:const char*
 sqlite3changegroup_add	raw			unclaimed-param:0:sqlite3_changegroup*
 sqlite3changegroup_add_change	raw			unclaimed-param:0:sqlite3_changegroup*
-sqlite3changegroup_add_strm	raw			unclaimed-param:0:sqlite3_changegroup*
+sqlite3changegroup_add_strm	skipped			changegroup streaming callbacks deferred
 sqlite3changegroup_change_begin	raw			unclaimed-param:0:sqlite3_changegroup*
 sqlite3changegroup_change_blob	raw			unclaimed-param:0:sqlite3_changegroup*
 sqlite3changegroup_change_double	raw			unclaimed-param:0:sqlite3_changegroup*
@@ -325,39 +325,39 @@ sqlite3changegroup_config	raw			unclaimed-param:0:sqlite3_changegroup*
 sqlite3changegroup_delete	raw			unclaimed-param:0:sqlite3_changegroup*
 sqlite3changegroup_new	raw			unclaimed-param:0:sqlite3_changegroup**
 sqlite3changegroup_output	raw			unclaimed-param:0:sqlite3_changegroup*
-sqlite3changegroup_output_strm	raw			unclaimed-param:0:sqlite3_changegroup*
+sqlite3changegroup_output_strm	skipped			changegroup streaming callbacks deferred
 sqlite3changegroup_schema	raw			unclaimed-param:0:sqlite3_changegroup*
-sqlite3changeset_apply	raw			unclaimed-param:2:void*
-sqlite3changeset_apply_strm	raw			callback
-sqlite3changeset_apply_v2	raw			unclaimed-param:2:void*
-sqlite3changeset_apply_v2_strm	raw			callback
-sqlite3changeset_apply_v3	raw			unclaimed-param:2:void*
-sqlite3changeset_apply_v3_strm	raw			callback
+sqlite3changeset_apply	skipped			changeset callbacks deferred
+sqlite3changeset_apply_strm	skipped			changeset callbacks deferred
+sqlite3changeset_apply_v2	skipped			changeset callbacks deferred
+sqlite3changeset_apply_v2_strm	skipped			changeset callbacks deferred
+sqlite3changeset_apply_v3	skipped			changeset callbacks deferred
+sqlite3changeset_apply_v3_strm	skipped			changeset callbacks deferred
 sqlite3changeset_concat	raw			unclaimed-param:1:void*
-sqlite3changeset_concat_strm	raw			callback
+sqlite3changeset_concat_strm	skipped			changeset streaming callbacks deferred
 sqlite3changeset_conflict	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_finalize	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_fk_conflicts	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_invert	raw			unclaimed-param:1:const void*
-sqlite3changeset_invert_strm	raw			callback
+sqlite3changeset_invert_strm	skipped			changeset streaming callbacks deferred
 sqlite3changeset_new	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_next	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_old	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_op	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_pk	raw			unclaimed-param:0:sqlite3_changeset_iter*
 sqlite3changeset_start	raw			unclaimed-param:0:sqlite3_changeset_iter**
-sqlite3changeset_start_strm	raw			unclaimed-param:0:sqlite3_changeset_iter**
+sqlite3changeset_start_strm	skipped			changeset streaming callbacks deferred
 sqlite3changeset_start_v2	raw			unclaimed-param:0:sqlite3_changeset_iter**
-sqlite3changeset_start_v2_strm	raw			unclaimed-param:0:sqlite3_changeset_iter**
+sqlite3changeset_start_v2_strm	skipped			changeset streaming callbacks deferred
 sqlite3rebaser_configure	raw			unclaimed-param:0:sqlite3_rebaser*
 sqlite3rebaser_create	raw			unclaimed-param:0:sqlite3_rebaser**
 sqlite3rebaser_delete	raw			unclaimed-param:0:sqlite3_rebaser*
 sqlite3rebaser_rebase	raw			unclaimed-param:0:sqlite3_rebaser*
-sqlite3rebaser_rebase_strm	raw			unclaimed-param:0:sqlite3_rebaser*
+sqlite3rebaser_rebase_strm	skipped			rebaser streaming callbacks deferred
 sqlite3session_attach	raw			unclaimed-param:0:sqlite3_session*
 sqlite3session_changeset	raw			unclaimed-param:0:sqlite3_session*
 sqlite3session_changeset_size	raw			unclaimed-param:0:sqlite3_session*
-sqlite3session_changeset_strm	raw			unclaimed-param:0:sqlite3_session*
+sqlite3session_changeset_strm	skipped			session streaming callbacks deferred
 sqlite3session_config	raw			unclaimed-param:1:void*
 sqlite3session_create	raw			unclaimed-param:1:const char*
 sqlite3session_delete	raw			unclaimed-param:0:sqlite3_session*
@@ -368,5 +368,5 @@ sqlite3session_isempty	raw			unclaimed-param:0:sqlite3_session*
 sqlite3session_memory_used	raw			unclaimed-param:0:sqlite3_session*
 sqlite3session_object_config	raw			unclaimed-param:0:sqlite3_session*
 sqlite3session_patchset	raw			unclaimed-param:0:sqlite3_session*
-sqlite3session_patchset_strm	raw			unclaimed-param:0:sqlite3_session*
-sqlite3session_table_filter	raw			unclaimed-param:0:sqlite3_session*
+sqlite3session_patchset_strm	skipped			session streaming callbacks deferred
+sqlite3session_table_filter	skipped			session callbacks deferred

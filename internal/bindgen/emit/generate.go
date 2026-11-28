@@ -56,6 +56,7 @@ type loweredFunction struct {
 type templateData struct {
 	Config
 	Functions         []loweredFunction
+	Callbacks         []loweredFunction
 	VariadicFunctions []variadicFuncData
 	Groups            []enumGroup
 }
@@ -128,7 +129,7 @@ func PlanRaw(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) (*RawPla
 		return nil, err
 	}
 	// Separate regular functions from variadic functions with supported arities.
-	var regular []loweredFunction
+	var regular, callbacks []loweredFunction
 	var variadic []variadicFuncData
 	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
 	if err != nil {
@@ -147,6 +148,11 @@ func PlanRaw(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) (*RawPla
 		if err != nil {
 			return nil, err
 		}
+		types, err := lowerCallbacks(fn, lowered.GoName, defs, cfg)
+		if err != nil {
+			return nil, err
+		}
+		callbacks = append(callbacks, types...)
 		if fn.IsVariadic {
 			if err := validateVariadic(fn, lowered, defs); err != nil {
 				return nil, err
@@ -167,7 +173,7 @@ func PlanRaw(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) (*RawPla
 	enumGroups := groupDefines(hdr.Defines, cfg, logf)
 	logf("enum groups: %d", len(enumGroups))
 
-	plan := &RawPlan{data: templateData{Config: cfg, Functions: regular, VariadicFunctions: variadic, Groups: enumGroups}, defs: defs, functions: map[string]loweredFunction{}, constants: map[string]constant.Value{}}
+	plan := &RawPlan{data: templateData{Config: cfg, Functions: regular, Callbacks: callbacks, VariadicFunctions: variadic, Groups: enumGroups}, defs: defs, functions: map[string]loweredFunction{}, constants: map[string]constant.Value{}}
 	names := map[string]bool{"Register": true, "tryRegisterLibFunc": true}
 	reserve := func(name string) error {
 		if names[name] {
@@ -190,6 +196,11 @@ func PlanRaw(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) (*RawPla
 			if err := reserve(fmt.Sprintf("%s%d", f.GoName, a.Arity)); err != nil {
 				return nil, err
 			}
+		}
+	}
+	for _, cb := range callbacks {
+		if err := reserve(cb.GoName); err != nil {
+			return nil, err
 		}
 	}
 	// Evaluate the already lowered constants in their original declaration order.

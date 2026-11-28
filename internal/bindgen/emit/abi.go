@@ -16,55 +16,9 @@ func lowerABI(fn cmodel.Function, defs cmodel.Typedefs, cfg Config) (loweredFunc
 	if !token.IsIdentifier(out.GoName) || out.GoName == "_" {
 		return out, fmt.Errorf("%s: invalid Go function name %q", fn.CName, out.GoName)
 	}
-	lower := func(t cmodel.Type, raw string, result bool) (string, error) {
-		resolved, err := defs.Resolve(t)
-		if err != nil {
-			return "", err
-		}
-		if result && resolved.Kind == cmodel.TypeVoid {
-			return "", nil
-		}
-		original, target := cmodel.Spelling(t), cmodel.Spelling(resolved)
-		if resolved.Kind == cmodel.TypePointer && resolved.Elem != nil {
-			elem, err := defs.Resolve(*resolved.Elem)
-			if err != nil {
-				return "", err
-			}
-			resolved.Elem = &elem
-			target = cmodel.Spelling(resolved)
-		}
-		if result {
-			if v := cfg.ReturnTypes[original]; v != "" {
-				return v, nil
-			}
-		}
-		if v := cfg.CTypes[original]; v != "" && original != target {
-			return v, nil
-		}
-		if result {
-			if v := cfg.ReturnTypes[target]; v != "" {
-				return v, nil
-			}
-		}
-		if v := cfg.CTypes[target]; v != "" {
-			return v, nil
-		}
-		if resolved.Const {
-			resolved.Const = false
-			if v := cfg.CTypes[cmodel.Spelling(resolved)]; v != "" {
-				return v, nil
-			}
-		}
-		switch resolved.Kind {
-		case cmodel.TypeFuncPtr:
-			return "uintptr", nil
-		case cmodel.TypePointer:
-			return "unsafe.Pointer", nil
-		}
-		return "", fmt.Errorf("unmapped by-value type %q", raw)
-	}
+
 	var err error
-	out.ReturnGoType, err = lower(fn.ReturnType, fn.ReturnCType, true)
+	out.ReturnGoType, err = lowerType(fn.ReturnType, fn.ReturnCType, true, false, defs, cfg)
 	if err != nil {
 		return out, fmt.Errorf("%s return: %w", fn.CName, err)
 	}
@@ -82,13 +36,97 @@ func lowerABI(fn cmodel.Function, defs cmodel.Typedefs, cfg Config) (loweredFunc
 			dst.GoType = v.To
 			continue
 		}
-		dst.GoType, err = lower(p.Type, p.CType, false)
+		dst.GoType, err = lowerType(p.Type, p.CType, false, false, defs, cfg)
 		if err != nil {
 			return out, fmt.Errorf("%s parameter %d: %w", fn.CName, i, err)
 		}
 	}
 	sanitizeParams(&out)
 	return out, nil
+}
+
+func lowerType(t cmodel.Type, raw string, result, callback bool, defs cmodel.Typedefs, cfg Config) (string, error) {
+	resolved, err := defs.Resolve(t)
+	if err != nil {
+		return "", err
+	}
+	if result && resolved.Kind == cmodel.TypeVoid {
+		return "", nil
+	}
+	original, target := cmodel.Spelling(t), cmodel.Spelling(resolved)
+	if resolved.Kind == cmodel.TypePointer && resolved.Elem != nil {
+		elem, err := defs.Resolve(*resolved.Elem)
+		if err != nil {
+			return "", err
+		}
+		// Callback context and indirect pointers are transported as machine words.
+		if callback && !result && (elem.Kind == cmodel.TypeVoid || elem.Kind == cmodel.TypePointer || elem.Kind == cmodel.TypeFuncPtr) {
+			return "uintptr", nil
+		}
+		resolved.Elem = &elem
+		target = cmodel.Spelling(resolved)
+	}
+	if result {
+		if v := cfg.ReturnTypes[original]; v != "" {
+			return v, nil
+		}
+	}
+	if v := cfg.CTypes[original]; v != "" && original != target {
+		return v, nil
+	}
+	if result {
+		if v := cfg.ReturnTypes[target]; v != "" {
+			return v, nil
+		}
+	}
+	if v := cfg.CTypes[target]; v != "" {
+		return v, nil
+	}
+	if resolved.Const {
+		resolved.Const = false
+		if v := cfg.CTypes[cmodel.Spelling(resolved)]; v != "" {
+			return v, nil
+		}
+	}
+	switch resolved.Kind {
+	case cmodel.TypeFuncPtr:
+		return "uintptr", nil
+	case cmodel.TypePointer:
+		return "unsafe.Pointer", nil
+	}
+	return "", fmt.Errorf("unmapped by-value type %q", raw)
+}
+
+func lowerCallbacks(fn cmodel.Function, goName string, defs cmodel.Typedefs, cfg Config) ([]loweredFunction, error) {
+	var callbacks []loweredFunction
+	for i, p := range fn.Params {
+		t, err := defs.Resolve(p.Type)
+		if err != nil {
+			return nil, err
+		}
+		if t.Kind != cmodel.TypeFuncPtr {
+			continue
+		}
+		// Number only callback parameters, in declaration order. Keep a defined
+		// type for each role even when two roles have the same ABI shape.
+		cb := loweredFunction{GoName: fmt.Sprintf("%sCallback%d", goName, len(callbacks)+1)}
+		if t.Sig == nil || t.Sig.IsVariadic {
+			return nil, fmt.Errorf("%s parameter %d: missing or variadic callback signature", fn.CName, i)
+		}
+		cb.ReturnGoType, err = lowerType(t.Sig.ReturnType, cmodel.Spelling(t.Sig.ReturnType), true, true, defs, cfg)
+		if err != nil {
+			return nil, fmt.Errorf("%s return: %w", cb.GoName, err)
+		}
+		for j, arg := range t.Sig.Params {
+			typ, err := lowerType(arg.Type, arg.CType, false, true, defs, cfg)
+			if err != nil {
+				return nil, fmt.Errorf("%s parameter %d: %w", cb.GoName, j, err)
+			}
+			cb.Params = append(cb.Params, loweredParam{GoName: fmt.Sprintf("arg%d", j), GoType: typ})
+		}
+		callbacks = append(callbacks, cb)
+	}
+	return callbacks, nil
 }
 
 func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) error {

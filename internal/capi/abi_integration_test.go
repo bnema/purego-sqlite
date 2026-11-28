@@ -22,11 +22,21 @@ func TestNativeBindingABI(t *testing.T) {
 	var db, stmt unsafe.Pointer
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Open(":memory:", unsafe.Pointer(&db)))
 	t.Cleanup(func() { require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Close(db)) })
-	callback := purego.NewCallback(func(unsafe.Pointer, int32) int32 { return 0 })
+	callback := purego.NewCallback(capi.Sqlite3BusyHandlerCallback1(func(uintptr, int32) int32 { return 0 }))
 	require.NotZero(t, callback)
-	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, callback, nil))
-	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, 0, nil))
-	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Exec(db, "CREATE TABLE abi_probe (v)", 0, nil, nil))
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, callback, 0))
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3BusyHandler(db, 0, 0))
+	var seen uintptr
+	var columns int32
+	var onRow capi.Sqlite3ExecCallback1 = func(id uintptr, n int32, _, _ uintptr) int32 {
+		seen, columns = id, n
+		return 0
+	}
+	rowCallback := purego.NewCallback(onRow)
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Exec(db, "SELECT 1", rowCallback, 42, nil))
+	require.Equal(t, uintptr(42), seen)
+	require.Equal(t, int32(1), columns)
+	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Exec(db, "CREATE TABLE abi_probe (v)", 0, 0, nil))
 	require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3PrepareV2(db, "SELECT ?1, ?2", -1, unsafe.Pointer(&stmt), nil))
 	t.Cleanup(func() { require.EqualValues(t, capi.SQLITE_OK, capi.Sqlite3Finalize(stmt)) })
 	const transient = ^uintptr(0)
