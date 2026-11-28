@@ -57,6 +57,18 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
 	}
 {{- end}}
+{{- if and .Ctor .Ctor.CDtor}}
+ if {{$.CAPI}}.{{.Ctor.Dtor}} == nil {
+  return {{.ZeroReturn (printf "%s(%q)" $.Helpers.NotAvailable .Ctor.CDtor)}}
+ }
+{{- end}}
+{{- range .Enums}}
+ switch {{.Name}} {
+ case {{range $i, $c := .Cases}}{{if $i}}, {{end}}{{$.CAPI}}.{{$c}}{{end}}:
+ default:
+  return {{$m.ZeroReturn (printf "%s(%q)" $.Helpers.RangeError .Name)}}
+ }
+{{- end}}
 {{- range .Convs}}
 {{- if .Checked}}
 	{{.Local}}, cOK := {{.Expr}}

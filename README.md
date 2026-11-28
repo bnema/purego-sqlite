@@ -106,7 +106,11 @@ if err := stmt.BindInt64(1, 5); err != nil {
 if row, err := stmt.Step(); err != nil {
     return err
 } else if row {
-    // A row is ready; use Query and Rows.Scan when you need column values.
+    var value int64
+    if err := stmt.Scan(&value); err != nil {
+        return err
+    }
+    // value == 5
 }
 ```
 
@@ -139,6 +143,10 @@ if err != nil {
 }
 for {
     done, err := backup.Step(-1)
+    if errors.Is(err, sqlite.ErrBusy) || errors.Is(err, sqlite.ErrLocked) {
+        time.Sleep(10 * time.Millisecond) // bound retries with a deadline in production
+        continue
+    }
     if err != nil || done {
         return errors.Join(err, backup.Close())
     }

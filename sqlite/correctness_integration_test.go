@@ -18,20 +18,28 @@ func TestLowLevelStatementExecution(t *testing.T) {
 	stmt, err := db.Prepare("SELECT ?")
 	require.NoError(t, err)
 	defer stmt.Close()
-	for _, want := range []int64{5, 10} {
-		require.NoError(t, stmt.BindInt64(1, want))
+	var got any
+	require.Error(t, stmt.Scan(&got))
+	require.NoError(t, stmt.BindInt64(1, 5))
+	for range 2 {
 		row, err := stmt.Step()
 		require.NoError(t, err)
 		require.True(t, row)
-		row, err = stmt.Step()
-		require.NoError(t, err)
-		require.False(t, row)
+		require.NoError(t, stmt.Scan(&got))
+		require.Equal(t, int64(5), got)
 		require.NoError(t, stmt.Reset())
+		require.Error(t, stmt.Scan(&got))
 	}
 	require.NoError(t, stmt.ClearBindings())
 	row, err := stmt.Step()
 	require.NoError(t, err)
 	require.True(t, row)
+	require.NoError(t, stmt.Scan(&got))
+	require.Nil(t, got)
+	row, err = stmt.Step()
+	require.NoError(t, err)
+	require.False(t, row)
+	require.Error(t, stmt.Scan(&got))
 }
 
 func TestClosedHandlesRejectExecution(t *testing.T) {
@@ -94,4 +102,19 @@ func TestLimitRejectsOutOfRangeArgument(t *testing.T) {
 	after, err := db.Limit(id, -1)
 	require.NoError(t, err)
 	require.Equal(t, before, after)
+}
+
+func TestResetReportsStepError(t *testing.T) {
+	db, err := sqlite.Open(":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec("CREATE TABLE t (n INTEGER UNIQUE); INSERT INTO t VALUES (1)")
+	require.NoError(t, err)
+	stmt, err := db.Prepare("INSERT INTO t VALUES (1)")
+	require.NoError(t, err)
+	defer stmt.Close()
+	_, err = stmt.Step()
+	require.ErrorIs(t, err, sqlite.ErrConstraintUnique)
+	require.ErrorIs(t, stmt.Reset(), sqlite.ErrConstraintUnique)
+	require.Error(t, stmt.Scan())
 }

@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"math"
+	"strconv"
 	"testing"
 	"unsafe"
 
@@ -61,13 +62,20 @@ func TestWrapperConversions(t *testing.T) {
 	db := fakeConn()
 	require.NoError(t, db.BusyTimeout(250))
 	assert.EqualValues(t, 250, gotMS)
-	err := db.BusyTimeout(math.MaxInt32 + 1)
-	require.ErrorIs(t, err, ErrRange)
-	assert.EqualError(t, err, "sqlite3: argument ms out of range (25)")
+	if strconv.IntSize > 32 {
+		big := int64(math.MaxInt32) + 1
+		err := db.BusyTimeout(int(big))
+		require.ErrorIs(t, err, ErrRange)
+		assert.EqualError(t, err, "sqlite3: argument ms out of range (25)")
+	}
 	assert.True(t, db.Autocommit())
 
 	s := &Stmt{db: db, ptr: db.ptr}
-	assert.Equal(t, "name", s.ColumnName(math.MaxInt64))
+	col := int64(math.MaxInt32)
+	if strconv.IntSize > 32 {
+		col = math.MaxInt64
+	}
+	assert.Equal(t, "name", s.ColumnName(int(col)))
 	assert.EqualValues(t, math.MaxInt32, gotCol, "out-of-range value arguments saturate")
 }
 
@@ -124,4 +132,40 @@ func TestWALCheckpointKeepsBusyCounts(t *testing.T) {
 	require.ErrorIs(t, err, ErrBusy)
 	require.Equal(t, -1, log)
 	require.Equal(t, -1, checkpointed)
+}
+
+func TestInvalidSelectorsDoNotCallSQLite(t *testing.T) {
+	db := fakeConn()
+	stmt := &Stmt{db: db, ptr: db.ptr}
+	stub(t, &capi.Sqlite3StmtStatus, func(unsafe.Pointer, int32, int32) int32 { t.Fatal("called stmt_status"); return 0 })
+	stub(t, &capi.Sqlite3WALCheckpointV2, func(unsafe.Pointer, string, int32, *int32, *int32) int32 { t.Fatal("called checkpoint"); return 0 })
+	_, err := stmt.Status(98, true)
+	require.ErrorIs(t, err, ErrRange)
+	_, _, err = db.WALCheckpoint("main", 100)
+	require.ErrorIs(t, err, ErrRange)
+	_, _, err = db.WALCheckpoint("main\x00other", SQLITE_CHECKPOINT_FULL)
+	require.ErrorIs(t, err, ErrMisuse)
+}
+
+func TestEmbeddedNULDoesNotCallSQLite(t *testing.T) {
+	stub(t, &capi.Sqlite3Complete, func(string) int32 { t.Fatal("called complete"); return 0 })
+	stub(t, &capi.Sqlite3Exec, func(unsafe.Pointer, string, uintptr, unsafe.Pointer, unsafe.Pointer) int32 {
+		t.Fatal("called exec")
+		return 0
+	})
+	_, err := Complete("SELECT 1;\x00")
+	require.ErrorIs(t, err, ErrMisuse)
+	_, err = fakeConn().Exec("SELECT 1;\x00")
+	require.ErrorIs(t, err, ErrMisuse)
+}
+
+func TestBlobOpenRequiresClose(t *testing.T) {
+	stub(t, &capi.Sqlite3BlobClose, nil)
+	stub(t, &capi.Sqlite3BlobOpen, func(unsafe.Pointer, string, string, string, int64, int32, unsafe.Pointer) int32 {
+		t.Fatal("called blob_open")
+		return 0
+	})
+	_, err := fakeConn().BlobOpen("main", "t", "b", 1, false)
+	require.ErrorIs(t, err, ErrNotAvailable)
+	require.ErrorContains(t, err, "sqlite3_blob_close")
 }

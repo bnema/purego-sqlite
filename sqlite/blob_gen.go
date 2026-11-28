@@ -42,7 +42,7 @@ func (b *Blob) Bytes() int {
 	return int(cRet)
 }
 
-// Read calls sqlite3_blob_read.
+// Read calls sqlite3_blob_read. It transfers the entire buffer at offset; it does not implement io.ReaderAt or io.WriterAt.
 func (b *Blob) Read(buf []byte, offset int) error {
 	cHandle, cErr := b.handle()
 	if cErr != nil {
@@ -68,7 +68,7 @@ func (b *Blob) Read(buf []byte, offset int) error {
 	return nil
 }
 
-// Write calls sqlite3_blob_write. A nil data passes NULL; an empty non-nil data passes an empty buffer.
+// Write calls sqlite3_blob_write. It transfers the entire buffer at offset; it does not implement io.ReaderAt or io.WriterAt. A nil data passes NULL; an empty non-nil data passes an empty buffer.
 func (b *Blob) Write(data []byte, offset int) error {
 	cHandle, cErr := b.handle()
 	if cErr != nil {

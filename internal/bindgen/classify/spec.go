@@ -52,6 +52,7 @@ type ParamClaim struct {
 // Annotation specifies exceptions for a C function. Nullable also applies to
 // hand-written functions whose raw bindings must be able to pass NULL.
 type Annotation struct {
+	Enum             map[int][]string
 	Params           map[int]ParamClaim
 	ParamNames       map[int]string // Go parameter and out-result names by C parameter index
 	BoolParams       []int          // C int parameters exposed as Go bool
@@ -137,6 +138,18 @@ func (s Spec) ValidatePartial(functions []cmodel.Function, partial bool) error {
 				return fmt.Errorf("annotation for %s has duplicate Go parameter name %q", name, param)
 			}
 			seen[param] = true
+		}
+		for _, i := range slices.Sorted(maps.Keys(annotation.Enum)) {
+			if i < 0 || i >= len(fn.Params) || cmodel.Spelling(fn.Params[i].Type) != "int" || slices.Contains(annotation.BoolParams, i) || len(annotation.Enum[i]) == 0 {
+				return fmt.Errorf("%s: invalid enum parameter %d", name, i)
+			}
+			seen := map[string]bool{}
+			for _, c := range annotation.Enum[i] {
+				if !token.IsIdentifier(c) || c == "_" || seen[c] {
+					return fmt.Errorf("%s: invalid enum constant %q", name, c)
+				}
+				seen[c] = true
+			}
 		}
 		bools := make(map[int]bool)
 		for _, index := range annotation.BoolParams {

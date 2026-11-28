@@ -169,6 +169,11 @@ func Status(op int, reset bool) (current int, highwater int, err error) {
 	if capi.Sqlite3Status == nil {
 		return 0, 0, notAvailable("sqlite3_status")
 	}
+	switch op {
+	case capi.SQLITE_STATUS_MEMORY_USED, capi.SQLITE_STATUS_PAGECACHE_USED, capi.SQLITE_STATUS_PAGECACHE_OVERFLOW, capi.SQLITE_STATUS_SCRATCH_USED, capi.SQLITE_STATUS_SCRATCH_OVERFLOW, capi.SQLITE_STATUS_MALLOC_SIZE, capi.SQLITE_STATUS_PARSER_STACK, capi.SQLITE_STATUS_PAGECACHE_SIZE, capi.SQLITE_STATUS_SCRATCH_SIZE, capi.SQLITE_STATUS_MALLOC_COUNT:
+	default:
+		return 0, 0, argRangeError("op")
+	}
 	cArg0, cOK := int32Arg(op)
 	if !cOK {
 		return 0, 0, argRangeError("op")
@@ -193,6 +198,11 @@ func Status64(op int, reset bool) (current int64, highwater int64, err error) {
 	}
 	if capi.Sqlite3Status64 == nil {
 		return 0, 0, notAvailable("sqlite3_status64")
+	}
+	switch op {
+	case capi.SQLITE_STATUS_MEMORY_USED, capi.SQLITE_STATUS_PAGECACHE_USED, capi.SQLITE_STATUS_PAGECACHE_OVERFLOW, capi.SQLITE_STATUS_SCRATCH_USED, capi.SQLITE_STATUS_SCRATCH_OVERFLOW, capi.SQLITE_STATUS_MALLOC_SIZE, capi.SQLITE_STATUS_PARSER_STACK, capi.SQLITE_STATUS_PAGECACHE_SIZE, capi.SQLITE_STATUS_SCRATCH_SIZE, capi.SQLITE_STATUS_MALLOC_COUNT:
+	default:
+		return 0, 0, argRangeError("op")
 	}
 	cArg0, cOK := int32Arg(op)
 	if !cOK {

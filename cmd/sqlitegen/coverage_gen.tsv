@@ -1,4 +1,4 @@
-# safe=74 raw=214 skipped=79 unsupported=3 total=370 wrapped=74
+# safe=73 raw=214 skipped=80 unsupported=3 total=370 wrapped=73
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
@@ -16,7 +16,7 @@ sqlite3_bind_double	safe	Stmt.BindDouble	yes
 sqlite3_bind_int	safe	Stmt.BindInt	yes	
 sqlite3_bind_int64	safe	Stmt.BindInt64	yes	
 sqlite3_bind_null	safe	Stmt.BindNull	yes	
-sqlite3_bind_parameter_count	safe	Stmt.BindParameterCount	yes	
+sqlite3_bind_parameter_count	skipped			use Stmt.NumInput
 sqlite3_bind_parameter_index	safe	Stmt.BindParameterIndex	yes	
 sqlite3_bind_parameter_name	safe	Stmt.BindParameterName	yes	
 sqlite3_bind_pointer	raw			unclaimed-param:2:void*

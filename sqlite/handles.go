@@ -7,12 +7,12 @@ import (
 
 // Helpers used by the generated wrappers in *_gen.go.
 
-var errConnClosed = &Error{Code: SQLITE_MISUSE, Msg: "connection is closed"}
+func errConnClosed() error { return &Error{Code: SQLITE_MISUSE, Msg: "connection is closed"} }
 
 // handle returns the open sqlite3* handle.
 func (db *Conn) handle() (unsafe.Pointer, error) {
 	if db == nil || db.ptr == nil {
-		return nil, errConnClosed
+		return nil, errConnClosed()
 	}
 	return db.ptr, nil
 }
@@ -21,7 +21,7 @@ func (db *Conn) handle() (unsafe.Pointer, error) {
 // connection is still open.
 func (s *Stmt) handle() (unsafe.Pointer, error) {
 	if s == nil || s.ptr == nil || s.db == nil || s.db.ptr == nil {
-		return nil, errStmtClosed
+		return nil, errStmtClosed()
 	}
 	return s.ptr, nil
 }

@@ -271,19 +271,6 @@ func (s *Stmt) BindZeroBlob64(index int, size uint64) error {
 	return nil
 }
 
-// BindParameterCount calls sqlite3_bind_parameter_count.
-func (s *Stmt) BindParameterCount() int {
-	cHandle, cErr := s.handle()
-	if cErr != nil {
-		return 0
-	}
-	if capi.Sqlite3BindParameterCount == nil {
-		panic(notAvailable("sqlite3_bind_parameter_count"))
-	}
-	cRet := capi.Sqlite3BindParameterCount(cHandle)
-	return int(cRet)
-}
-
 // BindParameterName calls sqlite3_bind_parameter_name.
 func (s *Stmt) BindParameterName(index int) string {
 	cHandle, cErr := s.handle()
@@ -408,21 +395,29 @@ func (s *Stmt) DataCount() int {
 }
 
 // Status calls sqlite3_stmt_status.
-func (s *Stmt) Status(op int, reset bool) int {
+func (s *Stmt) Status(op int, reset bool) (int, error) {
 	cHandle, cErr := s.handle()
 	if cErr != nil {
-		return 0
+		return 0, cErr
 	}
 	if capi.Sqlite3StmtStatus == nil {
-		panic(notAvailable("sqlite3_stmt_status"))
+		return 0, notAvailable("sqlite3_stmt_status")
 	}
-	cArg1 := clampInt32(op)
+	switch op {
+	case capi.SQLITE_STMTSTATUS_FULLSCAN_STEP, capi.SQLITE_STMTSTATUS_SORT, capi.SQLITE_STMTSTATUS_AUTOINDEX, capi.SQLITE_STMTSTATUS_VM_STEP, capi.SQLITE_STMTSTATUS_REPREPARE, capi.SQLITE_STMTSTATUS_RUN, capi.SQLITE_STMTSTATUS_FILTER_MISS, capi.SQLITE_STMTSTATUS_FILTER_HIT, capi.SQLITE_STMTSTATUS_MEMUSED:
+	default:
+		return 0, argRangeError("op")
+	}
+	cArg1, cOK := int32Arg(op)
+	if !cOK {
+		return 0, argRangeError("op")
+	}
 	var cArg2 int32
 	if reset {
 		cArg2 = 1
 	}
 	cRet := capi.Sqlite3StmtStatus(cHandle, cArg1, cArg2)
-	return int(cRet)
+	return int(cRet), nil
 }
 
 // ScanStatusReset calls sqlite3_stmt_scanstatus_reset.

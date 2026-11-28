@@ -11,6 +11,9 @@ func (db *Conn) EnableLoadExtensionAPI(on bool) error {
 	if err != nil {
 		return err
 	}
+	if capi.Sqlite3LoadExtension == nil {
+		return notAvailable("sqlite3_load_extension")
+	}
 	if capi.Sqlite3DBConfigAddr == 0 {
 		return notAvailable("sqlite3_db_config")
 	}
@@ -28,6 +31,9 @@ func (db *Conn) EnableLoadExtensionAPI(on bool) error {
 // Complete reports whether sql appears to end in a complete SQL statement.
 // It does not validate SQL syntax.
 func Complete(sql string) (bool, error) {
+	if err := checkCString("sql", sql); err != nil {
+		return false, err
+	}
 	if err := loadLibrary(); err != nil {
 		return false, err
 	}
@@ -56,10 +62,15 @@ func (db *Conn) WALCheckpoint(schema string, mode int) (logFrames, checkpointed 
 	if capi.Sqlite3WALCheckpointV2 == nil {
 		return -1, -1, notAvailable("sqlite3_wal_checkpoint_v2")
 	}
-	cMode, ok := int32Arg(mode)
-	if !ok {
+	if err := checkCString("schema", schema); err != nil {
+		return -1, -1, err
+	}
+	switch mode {
+	case SQLITE_CHECKPOINT_NOOP, SQLITE_CHECKPOINT_PASSIVE, SQLITE_CHECKPOINT_FULL, SQLITE_CHECKPOINT_RESTART, SQLITE_CHECKPOINT_TRUNCATE:
+	default:
 		return -1, -1, argRangeError("mode")
 	}
+	cMode := int32(mode)
 	log, ckpt := int32(-1), int32(-1)
 	rc := capi.Sqlite3WALCheckpointV2(ptr, schema, cMode, &log, &ckpt)
 	if rc != capi.SQLITE_OK {

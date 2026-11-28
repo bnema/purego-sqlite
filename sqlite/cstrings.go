@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"strings"
 	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
@@ -58,4 +59,11 @@ func withErrmsg(err error, msg *byte) error {
 		return &copy
 	}
 	return err
+}
+
+func checkCString(name, value string) error {
+	if strings.IndexByte(value, 0) >= 0 {
+		return &Error{Code: SQLITE_MISUSE, Msg: name + " contains an embedded NUL"}
+	}
+	return nil
 }

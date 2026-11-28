@@ -27,11 +27,12 @@ func (r *Rows) Next() bool {
 		return false
 	}
 	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
-		r.lastErr = errStmtClosed
+		r.lastErr = errStmtClosed()
 		r.exhausted = true
 		r.hasRow = false
 		return false
 	}
+	r.stmt.hasRow = false
 	rc := capi.Sqlite3Step(r.stmt.ptr)
 	switch rc {
 	case capi.SQLITE_ROW:
@@ -57,7 +58,7 @@ func (r *Rows) Scan(dest ...any) error {
 	}
 
 	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
-		return errStmtClosed
+		return errStmtClosed()
 	}
 	if r.lastErr != nil {
 		return r.lastErr
@@ -66,7 +67,10 @@ func (r *Rows) Scan(dest ...any) error {
 		return fmt.Errorf("sqlite3: Scan called without a valid row")
 	}
 
-	stmtPtr := r.stmt.ptr
+	return scanColumns(r.stmt.ptr, dest)
+}
+
+func scanColumns(stmtPtr unsafe.Pointer, dest []any) error {
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
 	if len(dest) > ncols {
 		return fmt.Errorf("sqlite3: Scan expected at most %d dest arguments, got %d", ncols, len(dest))
@@ -141,7 +145,7 @@ func (r *Rows) Columns() ([]string, error) {
 	}
 
 	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
-		return nil, errStmtClosed
+		return nil, errStmtClosed()
 	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
@@ -160,7 +164,7 @@ func (r *Rows) ColumnDeclTypes() ([]string, error) {
 	}
 
 	if r.stmt.ptr == nil || r.stmt.db.ptr == nil {
-		return nil, errStmtClosed
+		return nil, errStmtClosed()
 	}
 	stmtPtr := r.stmt.ptr
 	ncols := int(capi.Sqlite3ColumnCount(stmtPtr))
@@ -184,8 +188,9 @@ func (r *Rows) Close() error {
 		return s.Close()
 	}
 	if s.db.ptr == nil {
-		return errStmtClosed
+		return errStmtClosed()
 	}
+	s.hasRow = false
 	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK && r.lastErr == nil {
 		return s.db.lastError(rc)
 	}

@@ -116,8 +116,8 @@ func TestStatusOutParams(t *testing.T) {
 	_, err = db.Exec("SELECT * FROM missing_db_status_table")
 	require.ErrorContains(t, err, "missing_db_status_table")
 	_, _, err = db.DBStatus(-1, false)
-	require.ErrorIs(t, err, sqlite.ErrError)
-	require.EqualError(t, err, "sqlite3: SQL logic error (1)", "an unrecorded failure uses the static message")
+	require.ErrorIs(t, err, sqlite.ErrRange)
+	require.NotContains(t, err.Error(), "missing_db_status_table")
 }
 
 func TestWALCheckpointOutParams(t *testing.T) {
@@ -130,4 +130,23 @@ func TestWALCheckpointOutParams(t *testing.T) {
 	require.NoError(t, err)
 	require.Zero(t, nLog, "TRUNCATE resets the log")
 	require.Zero(t, nCkpt)
+}
+
+func TestWALCheckpointBusyWithWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "busy.db")
+	db, err := sqlite.Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec("PRAGMA journal_mode=WAL; CREATE TABLE t(n); INSERT INTO t VALUES (1)")
+	require.NoError(t, err)
+	writer, err := sqlite.Open(path)
+	require.NoError(t, err)
+	defer writer.Close()
+	_, err = writer.Exec("BEGIN IMMEDIATE; INSERT INTO t VALUES (2)")
+	require.NoError(t, err)
+	defer writer.Exec("ROLLBACK")
+	log, checkpointed, err := db.WALCheckpoint("main", sqlite.SQLITE_CHECKPOINT_FULL)
+	require.ErrorIs(t, err, sqlite.ErrBusy)
+	require.Positive(t, log)
+	require.GreaterOrEqual(t, checkpointed, 0)
 }

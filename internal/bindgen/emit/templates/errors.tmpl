@@ -3,7 +3,7 @@ package {{.PackageName}}
 
 // Result code sentinels for use with errors.Is. Primary sentinels match any
 // error with the same primary code; extended sentinels match only their
-// extended code.
+// extended code. Treat these exported sentinels as read-only.
 var (
 {{- range .Sentinels}}
 	// {{.GoName}} matches {{.CName}}.

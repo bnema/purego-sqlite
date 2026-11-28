@@ -54,6 +54,12 @@ func Open(dsn string) (*Conn, error) {
 // SQLITE_OPEN_READONLY or SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE. An empty
 // vfs selects the default VFS.
 func OpenFlags(dsn string, flags int, vfs string) (*Conn, error) {
+	if err := checkCString("dsn", dsn); err != nil {
+		return nil, err
+	}
+	if err := checkCString("vfs", vfs); err != nil {
+		return nil, err
+	}
 	if err := loadLibrary(); err != nil {
 		return nil, err
 	}
@@ -81,6 +87,9 @@ func OpenFlags(dsn string, flags int, vfs string) (*Conn, error) {
 func (db *Conn) Prepare(sql string) (*Stmt, error) {
 	ptr, err := db.handle()
 	if err != nil {
+		return nil, err
+	}
+	if err := checkCString("sql", sql); err != nil {
 		return nil, err
 	}
 	if len(sql) > math.MaxInt32 {
@@ -115,6 +124,9 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 		return nil, err
 	}
 	if len(args) == 0 {
+		if err := checkCString("sql", sql); err != nil {
+			return nil, err
+		}
 		// Fast path: use sqlite3_exec for argument-free statements.
 		rc := capi.Sqlite3Exec(ptr, sql, 0, nil, nil)
 		if rc != capi.SQLITE_OK {

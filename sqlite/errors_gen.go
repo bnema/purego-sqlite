@@ -3,7 +3,7 @@ package sqlite
 
 // Result code sentinels for use with errors.Is. Primary sentinels match any
 // error with the same primary code; extended sentinels match only their
-// extended code.
+// extended code. Treat these exported sentinels as read-only.
 var (
 	// ErrAbort matches SQLITE_ABORT.
 	ErrAbort = &Error{Code: SQLITE_ABORT, Msg: "query aborted"}

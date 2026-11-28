@@ -50,7 +50,7 @@ func TestGeneratedStmtWrappers(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, sel.Close()) })
 	require.Equal(t, 3, sel.ColumnCount())
-	require.Equal(t, 1, sel.BindParameterCount())
+	require.Equal(t, 1, sel.NumInput())
 	require.True(t, sel.ReadOnly())
 	require.False(t, sel.Busy())
 
@@ -58,7 +58,7 @@ func TestGeneratedStmtWrappers(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, ins.Close()) })
 	require.Zero(t, ins.ColumnCount())
-	require.Equal(t, 2, ins.BindParameterCount())
+	require.Equal(t, 2, ins.NumInput())
 	require.False(t, ins.ReadOnly())
 	require.NoError(t, ins.BindInt64(1, 42))
 	require.NoError(t, ins.BindNull(2))

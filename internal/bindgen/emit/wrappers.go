@@ -38,8 +38,9 @@ type WrapperReceiver struct {
 	// %[1]s, the new raw handle, and %[2]s, the receiver of the constructing
 	// method (empty without one). Constructors returning this handle are
 	// emitted only when Construct is set.
-	Construct string
-	Dtor      string // raw function variable releasing a handle after a failed constructor
+	Construct   string
+	Dtor        string // raw function variable releasing a handle after a failed constructor
+	RequireDtor bool   // require cleanup symbol before constructing
 }
 
 // WrapperHelpers names hand-written helpers called by generated code.
@@ -89,7 +90,13 @@ type wrapperMethod struct {
 }
 
 // callPlan contains the lowered arguments, conversions, call and result policy.
+type enumCheck struct {
+	Name  string
+	Cases []string
+}
+
 type callPlan struct {
+	Enums     []enumCheck
 	Params    []wrapperParam
 	Convs     []wrapperConv
 	Locals    []wrapperParam // zero-valued locals passed by pointer
@@ -109,7 +116,7 @@ type callPlan struct {
 
 // wrapperCtor returns a constructed handle from a T** out parameter.
 type wrapperCtor struct {
-	Local, Type, Construct, Dtor, CType string
+	Local, Type, Construct, Dtor, CType, CDtor string
 }
 
 // Signature returns the Go result list. Results are named only when out
@@ -260,6 +267,16 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 		if !ok {
 			return nil, fmt.Errorf("%s: public wrapper has no lowered raw symbol", b.Func.CName)
 		}
+		for _, i := range slices.Sorted(maps.Keys(b.Enum)) {
+			seen := map[string]bool{}
+			for _, name := range b.Enum[i] {
+				v := p.constants[name]
+				if v == nil || v.Kind() != constant.Int || seen[v.ExactString()] {
+					return nil, fmt.Errorf("%s: invalid or duplicate enum constant %s", b.Func.CName, name)
+				}
+				seen[v.ExactString()] = true
+			}
+		}
 		if err := p.validateDoneCodes(b, w.SuccessCode); err != nil {
 			return nil, err
 		}
@@ -275,6 +292,9 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 			found := false
 			for _, f := range p.functions {
 				if f.GoName == m.Ctor.Dtor && len(f.Params) == 1 && f.Params[0].GoType == "unsafe.Pointer" && f.Params[0].CType == m.Ctor.CType && (f.ReturnGoType == "int32" || f.ReturnGoType == "") {
+					if m.Recv != nil && receivers[m.Ctor.Type].RequireDtor {
+						m.Ctor.CDtor = f.CName
+					}
 					found = true
 					break
 				}
@@ -340,7 +360,7 @@ func countMethods(files map[string]*wrapperFile) int {
 
 func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
-	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, callPlan: callPlan{IsError: b.CheckedArgs}}
+	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, callPlan: callPlan{IsError: b.CheckedArgs || len(b.Enum) > 0}}
 	if b.Doc != "" {
 		m.Notes = append(m.Notes, b.Doc)
 	}
@@ -563,13 +583,19 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		if !ok {
 			return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
 		}
+		if cases := b.Enum[i]; len(cases) > 0 {
+			if typ != "int" || p.GoType != "int32" {
+				return m, "", fmt.Errorf("%s: incompatible enum %s", fn.CName, name)
+			}
+			m.Enums = append(m.Enums, enumCheck{Name: name, Cases: cases})
+		}
 		m.Params = append(m.Params, wrapperParam{Name: name, Type: typ})
 		switch {
 		case typ == p.GoType:
 			args[i] = name
 		case typ == "int" && p.GoType == "int32":
 			conv := wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Clamp, name)}
-			if isRC || b.CheckedArgs {
+			if isRC || b.CheckedArgs || len(b.Enum) > 0 {
 				conv.Expr, conv.Checked = fmt.Sprintf("%s(%s)", w.Helpers.Int32, name), true
 			}
 			m.Convs = append(m.Convs, conv)

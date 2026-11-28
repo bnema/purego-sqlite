@@ -205,6 +205,11 @@ func (db *Conn) Limit(id int, newValue int) (int, error) {
 	if capi.Sqlite3Limit == nil {
 		return 0, notAvailable("sqlite3_limit")
 	}
+	switch id {
+	case capi.SQLITE_LIMIT_LENGTH, capi.SQLITE_LIMIT_SQL_LENGTH, capi.SQLITE_LIMIT_COLUMN, capi.SQLITE_LIMIT_EXPR_DEPTH, capi.SQLITE_LIMIT_COMPOUND_SELECT, capi.SQLITE_LIMIT_VDBE_OP, capi.SQLITE_LIMIT_FUNCTION_ARG, capi.SQLITE_LIMIT_ATTACHED, capi.SQLITE_LIMIT_LIKE_PATTERN_LENGTH, capi.SQLITE_LIMIT_VARIABLE_NUMBER, capi.SQLITE_LIMIT_TRIGGER_DEPTH, capi.SQLITE_LIMIT_WORKER_THREADS, capi.SQLITE_LIMIT_PARSER_DEPTH, capi.SQLITE_LIMIT_SCHEMA, capi.SQLITE_LIMIT_TRIGGER_STEPS:
+	default:
+		return 0, argRangeError("id")
+	}
 	cArg1, cOK := int32Arg(id)
 	if !cOK {
 		return 0, argRangeError("id")
@@ -315,7 +320,7 @@ func (db *Conn) LoadExtension(path string, entryPoint string) error {
 	cRC := capi.Sqlite3LoadExtension(cHandle, path, cArg2, unsafe.Pointer(&cArg3))
 	runtime.KeepAlive(cArg2)
 	if cRC != capi.SQLITE_OK {
-		return withErrmsg(db.lastError(cRC), cArg3)
+		return withErrmsg(staticError(cRC), cArg3)
 	}
 	return withErrmsg(nil, cArg3)
 }
@@ -328,6 +333,9 @@ func (db *Conn) BlobOpen(schema string, table string, column string, rowID int64
 	}
 	if capi.Sqlite3BlobOpen == nil {
 		return nil, notAvailable("sqlite3_blob_open")
+	}
+	if capi.Sqlite3BlobClose == nil {
+		return nil, notAvailable("sqlite3_blob_close")
 	}
 	var cArg5 int32
 	if writable {
@@ -354,6 +362,11 @@ func (db *Conn) DBStatus(op int, reset bool) (current int, highwater int, err er
 	if capi.Sqlite3DBStatus == nil {
 		return 0, 0, notAvailable("sqlite3_db_status")
 	}
+	switch op {
+	case capi.SQLITE_DBSTATUS_LOOKASIDE_USED, capi.SQLITE_DBSTATUS_CACHE_USED, capi.SQLITE_DBSTATUS_SCHEMA_USED, capi.SQLITE_DBSTATUS_STMT_USED, capi.SQLITE_DBSTATUS_LOOKASIDE_HIT, capi.SQLITE_DBSTATUS_LOOKASIDE_MISS_SIZE, capi.SQLITE_DBSTATUS_LOOKASIDE_MISS_FULL, capi.SQLITE_DBSTATUS_CACHE_HIT, capi.SQLITE_DBSTATUS_CACHE_MISS, capi.SQLITE_DBSTATUS_CACHE_WRITE, capi.SQLITE_DBSTATUS_DEFERRED_FKS, capi.SQLITE_DBSTATUS_CACHE_USED_SHARED, capi.SQLITE_DBSTATUS_CACHE_SPILL, capi.SQLITE_DBSTATUS_TEMPBUF_SPILL:
+	default:
+		return 0, 0, argRangeError("op")
+	}
 	cArg1, cOK := int32Arg(op)
 	if !cOK {
 		return 0, 0, argRangeError("op")
@@ -379,6 +392,11 @@ func (db *Conn) DBStatus64(op int, reset bool) (current int64, highwater int64, 
 	}
 	if capi.Sqlite3DBStatus64 == nil {
 		return 0, 0, notAvailable("sqlite3_db_status64")
+	}
+	switch op {
+	case capi.SQLITE_DBSTATUS_LOOKASIDE_USED, capi.SQLITE_DBSTATUS_CACHE_USED, capi.SQLITE_DBSTATUS_SCHEMA_USED, capi.SQLITE_DBSTATUS_STMT_USED, capi.SQLITE_DBSTATUS_LOOKASIDE_HIT, capi.SQLITE_DBSTATUS_LOOKASIDE_MISS_SIZE, capi.SQLITE_DBSTATUS_LOOKASIDE_MISS_FULL, capi.SQLITE_DBSTATUS_CACHE_HIT, capi.SQLITE_DBSTATUS_CACHE_MISS, capi.SQLITE_DBSTATUS_CACHE_WRITE, capi.SQLITE_DBSTATUS_DEFERRED_FKS, capi.SQLITE_DBSTATUS_CACHE_USED_SHARED, capi.SQLITE_DBSTATUS_CACHE_SPILL, capi.SQLITE_DBSTATUS_TEMPBUF_SPILL:
+	default:
+		return 0, 0, argRangeError("op")
 	}
 	cArg1, cOK := int32Arg(op)
 	if !cOK {

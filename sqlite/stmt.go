@@ -18,9 +18,10 @@ type Stmt struct {
 	db       *Conn
 	ptr      unsafe.Pointer // sqlite3_stmt* handle
 	numInput int
+	hasRow   bool
 }
 
-var errStmtClosed = &Error{Code: SQLITE_MISUSE, Msg: "statement is closed"}
+func errStmtClosed() error { return &Error{Code: SQLITE_MISUSE, Msg: "statement is closed"} }
 
 // Step advances the statement using its current bindings. It returns true
 // when a row is available and false, nil when execution is complete.
@@ -29,7 +30,9 @@ func (s *Stmt) Step() (row bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	switch rc := capi.Sqlite3Step(ptr); rc {
+	rc := capi.Sqlite3Step(ptr)
+	s.hasRow = rc == capi.SQLITE_ROW
+	switch rc {
 	case capi.SQLITE_ROW:
 		return true, nil
 	case capi.SQLITE_DONE:
@@ -39,6 +42,19 @@ func (s *Stmt) Step() (row bool, err error) {
 	}
 }
 
+// Scan reads the current row after a successful Step, using the same destination types as Rows.Scan.
+// Do not mix manual stepping with an active Rows iterator.
+func (s *Stmt) Scan(dest ...any) error {
+	ptr, err := s.handle()
+	if err != nil {
+		return err
+	}
+	if !s.hasRow {
+		return fmt.Errorf("sqlite3: Scan called without a valid row")
+	}
+	return scanColumns(ptr, dest)
+}
+
 // Reset resets the statement for reuse without clearing its bindings. It
 // reports any error from the previous execution.
 func (s *Stmt) Reset() error {
@@ -46,6 +62,7 @@ func (s *Stmt) Reset() error {
 	if err != nil {
 		return err
 	}
+	s.hasRow = false
 	if rc := capi.Sqlite3Reset(ptr); rc != capi.SQLITE_OK {
 		return s.lastError(rc)
 	}
@@ -131,6 +148,7 @@ func (s *Stmt) bind(args []any) error {
 		return fmt.Errorf("sqlite3: expected %d arguments, got %d", s.NumInput(), len(args))
 	}
 	// Reset returns the previous step error, if any, but still resets the statement.
+	s.hasRow = false
 	capi.Sqlite3Reset(s.ptr)
 	if rc := capi.Sqlite3ClearBindings(s.ptr); rc != capi.SQLITE_OK {
 		return s.db.lastError(rc)
@@ -159,6 +177,9 @@ func (s *Stmt) bind(args []any) error {
 			}
 			rc = capi.Sqlite3BindInt64(s.ptr, idx, n)
 		case string:
+			if err := checkCString("text argument", v); err != nil {
+				return err
+			}
 			if len(v) > math.MaxInt32 {
 				return fmt.Errorf("text too large (%d bytes)", len(v))
 			}

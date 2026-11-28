@@ -14,13 +14,13 @@ type Blob struct {
 	ptr    unsafe.Pointer // sqlite3_blob* handle
 }
 
-var errBlobClosed = &Error{Code: SQLITE_MISUSE, Msg: "blob is closed"}
+func errBlobClosed() error { return &Error{Code: SQLITE_MISUSE, Msg: "blob is closed"} }
 
 // handle returns the open sqlite3_blob* handle of a blob whose connection is
 // still open.
 func (b *Blob) handle() (unsafe.Pointer, error) {
 	if b == nil || b.ptr == nil || b.db == nil || b.db.ptr == nil {
-		return nil, errBlobClosed
+		return nil, errBlobClosed()
 	}
 	return b.ptr, nil
 }

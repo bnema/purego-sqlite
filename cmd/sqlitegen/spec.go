@@ -142,6 +142,63 @@ var declarationName = regexp.MustCompile(parseConfig.FunctionNamePattern)
 // targetDir holds the hand-written public API checked for name collisions.
 const targetDir = "sqlite"
 
+var stmtstatusOps = []string{
+	"SQLITE_STMTSTATUS_FULLSCAN_STEP",
+	"SQLITE_STMTSTATUS_SORT",
+	"SQLITE_STMTSTATUS_AUTOINDEX",
+	"SQLITE_STMTSTATUS_VM_STEP",
+	"SQLITE_STMTSTATUS_REPREPARE",
+	"SQLITE_STMTSTATUS_RUN",
+	"SQLITE_STMTSTATUS_FILTER_MISS",
+	"SQLITE_STMTSTATUS_FILTER_HIT",
+	"SQLITE_STMTSTATUS_MEMUSED",
+}
+var dbstatusOps = []string{
+	"SQLITE_DBSTATUS_LOOKASIDE_USED",
+	"SQLITE_DBSTATUS_CACHE_USED",
+	"SQLITE_DBSTATUS_SCHEMA_USED",
+	"SQLITE_DBSTATUS_STMT_USED",
+	"SQLITE_DBSTATUS_LOOKASIDE_HIT",
+	"SQLITE_DBSTATUS_LOOKASIDE_MISS_SIZE",
+	"SQLITE_DBSTATUS_LOOKASIDE_MISS_FULL",
+	"SQLITE_DBSTATUS_CACHE_HIT",
+	"SQLITE_DBSTATUS_CACHE_MISS",
+	"SQLITE_DBSTATUS_CACHE_WRITE",
+	"SQLITE_DBSTATUS_DEFERRED_FKS",
+	"SQLITE_DBSTATUS_CACHE_USED_SHARED",
+	"SQLITE_DBSTATUS_CACHE_SPILL",
+	"SQLITE_DBSTATUS_TEMPBUF_SPILL",
+}
+var statusOps = []string{
+	"SQLITE_STATUS_MEMORY_USED",
+	"SQLITE_STATUS_PAGECACHE_USED",
+	"SQLITE_STATUS_PAGECACHE_OVERFLOW",
+	"SQLITE_STATUS_SCRATCH_USED",
+	"SQLITE_STATUS_SCRATCH_OVERFLOW",
+	"SQLITE_STATUS_MALLOC_SIZE",
+	"SQLITE_STATUS_PARSER_STACK",
+	"SQLITE_STATUS_PAGECACHE_SIZE",
+	"SQLITE_STATUS_SCRATCH_SIZE",
+	"SQLITE_STATUS_MALLOC_COUNT",
+}
+var limitOps = []string{
+	"SQLITE_LIMIT_LENGTH",
+	"SQLITE_LIMIT_SQL_LENGTH",
+	"SQLITE_LIMIT_COLUMN",
+	"SQLITE_LIMIT_EXPR_DEPTH",
+	"SQLITE_LIMIT_COMPOUND_SELECT",
+	"SQLITE_LIMIT_VDBE_OP",
+	"SQLITE_LIMIT_FUNCTION_ARG",
+	"SQLITE_LIMIT_ATTACHED",
+	"SQLITE_LIMIT_LIKE_PATTERN_LENGTH",
+	"SQLITE_LIMIT_VARIABLE_NUMBER",
+	"SQLITE_LIMIT_TRIGGER_DEPTH",
+	"SQLITE_LIMIT_WORKER_THREADS",
+	"SQLITE_LIMIT_PARSER_DEPTH",
+	"SQLITE_LIMIT_SCHEMA",
+	"SQLITE_LIMIT_TRIGGER_STEPS",
+}
+
 var classifySpec = classify.Spec{
 	Handles: []classify.Handle{
 		{CType: "sqlite3", GoType: "Conn", StripPrefixes: []string{"sqlite3_"}},
@@ -162,7 +219,6 @@ var classifySpec = classify.Spec{
 		{Pattern: "sqlite3_bind_int", Kind: classify.RC},
 		{Pattern: "sqlite3_bind_int64", Kind: classify.RC},
 		{Pattern: "sqlite3_bind_null", Kind: classify.RC},
-		{Pattern: "sqlite3_bind_parameter_count", Kind: classify.Value},
 		{Pattern: "sqlite3_bind_parameter_index", Kind: classify.Value},
 		{Pattern: "sqlite3_bind_zeroblob", Kind: classify.RC},
 		{Pattern: "sqlite3_bind_zeroblob64", Kind: classify.RC},
@@ -203,8 +259,9 @@ var classifySpec = classify.Spec{
 		{Pattern: "sqlite3_wal_autocheckpoint", Kind: classify.RC},
 	},
 	Annotations: map[string]classify.Annotation{
-		"sqlite3_activate_cerod":  {Skip: true, Reason: "SEE-only"},
-		"sqlite3_preupdate_count": {Skip: true, Reason: "only valid inside a preupdate callback (MR3c)"},
+		"sqlite3_bind_parameter_count": {Skip: true, Reason: "use Stmt.NumInput"},
+		"sqlite3_activate_cerod":       {Skip: true, Reason: "SEE-only"},
+		"sqlite3_preupdate_count":      {Skip: true, Reason: "only valid inside a preupdate callback (MR3c)"},
 
 		// Connection methods.
 		"sqlite3_extended_result_codes": {ParamNames: map[int]string{1: "on"}, BoolParams: []int{1}},
@@ -214,17 +271,17 @@ var classifySpec = classify.Spec{
 		"sqlite3_extended_errcode":      {Rename: "ExtendedErrCode"},
 		"sqlite3_errmsg":                {Rename: "ErrMsg", OwnedReturn: classify.Borrowed},
 		"sqlite3_get_autocommit":        {Rename: "Autocommit"},
-		"sqlite3_limit":                 {CheckedArgs: true, ParamNames: map[int]string{2: "newValue"}, Doc: "It returns the previous limit; a negative newValue leaves the limit unchanged."},
+		"sqlite3_limit":                 {Enum: map[int][]string{1: limitOps}, CheckedArgs: true, ParamNames: map[int]string{2: "newValue"}, Doc: "It returns the previous limit; a negative newValue leaves the limit unchanged."},
 		"sqlite3_db_name":               {ParamNames: map[int]string{1: "index"}, OwnedReturn: classify.Borrowed},
 		// The filename is a const char* typedef owned by the connection.
 		"sqlite3_db_filename":    {OwnedReturn: classify.Borrowed, ParamNames: map[int]string{1: "schema"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}}},
 		"sqlite3_db_readonly":    {Rename: "DBReadOnly", ParamNames: map[int]string{1: "schema"}, Doc: "It returns -1 for an unknown schema, 0 for read-write, or 1 for read-only.", Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}}},
 		"sqlite3_txn_state":      {Nullable: []int{1}, ParamNames: map[int]string{1: "schema"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}}},
-		"sqlite3_load_extension": {Nullable: []int{2}, ParamNames: map[int]string{1: "path", 2: "entryPoint"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}, 3: {Kind: classify.ErrmsgOut}}},
+		"sqlite3_load_extension": {UnrecordedErrors: true, Nullable: []int{2}, ParamNames: map[int]string{1: "path", 2: "entryPoint"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}, 3: {Kind: classify.ErrmsgOut}}},
 
 		"sqlite3_blob_open":          {ParamNames: map[int]string{1: "schema", 2: "table", 3: "column", 4: "rowID", 5: "writable"}, BoolParams: []int{5}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}, 3: {Kind: classify.StrIn}, 6: {Kind: classify.OutHandle}}},
-		"sqlite3_db_status":          {UnrecordedErrors: true, ParamNames: map[int]string{2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}, Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
-		"sqlite3_db_status64":        {UnrecordedErrors: true, ParamNames: map[int]string{1: "op", 2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}, Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
+		"sqlite3_db_status":          {Enum: map[int][]string{1: dbstatusOps}, UnrecordedErrors: true, ParamNames: map[int]string{2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}, Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
+		"sqlite3_db_status64":        {Enum: map[int][]string{1: dbstatusOps}, UnrecordedErrors: true, ParamNames: map[int]string{1: "op", 2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}, Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
 		"sqlite3_wal_autocheckpoint": {Rename: "WALAutoCheckpoint", ParamNames: map[int]string{1: "pages"}},
 
 		"sqlite3_db_cacheflush": {Rename: "DBCacheFlush", UnrecordedErrors: true},
@@ -233,7 +290,7 @@ var classifySpec = classify.Spec{
 		"sqlite3_expanded_sql":          {OwnedReturn: classify.Free},
 		"sqlite3_stmt_readonly":         {Rename: "ReadOnly"},
 		"sqlite3_stmt_isexplain":        {Rename: "IsExplain", Doc: "It returns 0 for ordinary statements, 1 for EXPLAIN, or 2 for EXPLAIN QUERY PLAN."},
-		"sqlite3_stmt_status":           {ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
+		"sqlite3_stmt_status":           {Enum: map[int][]string{1: stmtstatusOps}, ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
 		"sqlite3_stmt_scanstatus_reset": {Rename: "ScanStatusReset"},
 		"sqlite3_bind_blob":             {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},
 		"sqlite3_bind_blob64":           {ParamNames: map[int]string{1: "index", 2: "data"}, Params: map[int]classify.ParamClaim{2: {Kind: classify.BytesIn, Length: 3, Transient: true}}},
@@ -262,13 +319,13 @@ var classifySpec = classify.Spec{
 		"sqlite3_memory_highwater":   {Rename: "MemoryHighWater", ParamNames: map[int]string{0: "reset"}, BoolParams: []int{0}},
 		"sqlite3_soft_heap_limit64":  {ParamNames: map[int]string{0: "bytes"}},
 		"sqlite3_hard_heap_limit64":  {ParamNames: map[int]string{0: "bytes"}},
-		"sqlite3_status":             {UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}, Params: map[int]classify.ParamClaim{1: {Kind: classify.OutScalar}, 2: {Kind: classify.OutScalar}}},
-		"sqlite3_status64":           {UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}, Params: map[int]classify.ParamClaim{1: {Kind: classify.OutScalar}, 2: {Kind: classify.OutScalar}}},
+		"sqlite3_status":             {Enum: map[int][]string{0: statusOps}, UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}, Params: map[int]classify.ParamClaim{1: {Kind: classify.OutScalar}, 2: {Kind: classify.OutScalar}}},
+		"sqlite3_status64":           {Enum: map[int][]string{0: statusOps}, UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}, Params: map[int]classify.ParamClaim{1: {Kind: classify.OutScalar}, 2: {Kind: classify.OutScalar}}},
 
 		// Blob and backup methods.
 		"sqlite3_blob_reopen":      {ParamNames: map[int]string{1: "rowID"}},
-		"sqlite3_blob_read":        {ParamNames: map[int]string{1: "buf", 3: "offset"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesOut, Length: 2}}},
-		"sqlite3_blob_write":       {ParamNames: map[int]string{1: "data", 3: "offset"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2}}},
+		"sqlite3_blob_read":        {Doc: "It transfers the entire buffer at offset; it does not implement io.ReaderAt or io.WriterAt.", ParamNames: map[int]string{1: "buf", 3: "offset"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesOut, Length: 2}}},
+		"sqlite3_blob_write":       {Doc: "It transfers the entire buffer at offset; it does not implement io.ReaderAt or io.WriterAt.", ParamNames: map[int]string{1: "data", 3: "offset"}, Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2}}},
 		"sqlite3_backup_pagecount": {Rename: "PageCount"},
 		"sqlite3_backup_step":      {DoneCodes: []string{"SQLITE_DONE"}, UnrecordedErrors: true, ParamNames: map[int]string{1: "pages"}, Doc: "It returns done when the copy is complete; retry later on ErrBusy or ErrLocked."},
 
@@ -414,7 +471,7 @@ var wrappers = emit.Wrappers{
 		{GoType: "Conn", Var: "db", Path: "sqlite/conn_gen.go"},
 		{GoType: "Stmt", Var: "s", Path: "sqlite/stmt_gen.go"},
 		// Blobs report errors on, and must not outlive, their connection.
-		{GoType: "Blob", Var: "b", Path: "sqlite/blob_gen.go", Construct: "&Blob{ptr: %[1]s, db: %[2]s}", Dtor: "Sqlite3BlobClose"},
+		{GoType: "Blob", Var: "b", Path: "sqlite/blob_gen.go", Construct: "&Blob{ptr: %[1]s, db: %[2]s}", Dtor: "Sqlite3BlobClose", RequireDtor: true},
 		{GoType: "Backup", Var: "bk", Path: "sqlite/backup_gen.go"},
 	},
 	PublicTypes: map[string]string{

@@ -3,6 +3,7 @@
 package sqlite_test
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,9 +57,11 @@ func TestLoadExtensionErrmsg(t *testing.T) {
 	db, err := sqlite.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	if err := db.EnableLoadExtensionAPI(true); err != nil {
+	err = db.EnableLoadExtensionAPI(true)
+	if errors.Is(err, sqlite.ErrNotAvailable) {
 		t.Skipf("extension loading unavailable: %v", err)
 	}
+	require.NoError(t, err)
 	_, err = db.Exec("SELECT load_extension('x')")
 	require.ErrorContains(t, err, "not authorized")
 	err = db.LoadExtension(filepath.Join(t.TempDir(), "missing.so"), "")

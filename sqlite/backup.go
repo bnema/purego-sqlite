@@ -10,12 +10,12 @@ import (
 // A Backup must not be copied. Close it before closing either Conn.
 type Backup struct {
 	noCopy noCopy
-	dst    *Conn // reports errors for every sqlite3_backup_* call
+	dst    *Conn // reports initialization and finish errors
 	src    *Conn
 	ptr    unsafe.Pointer // sqlite3_backup* handle
 }
 
-var errBackupClosed = &Error{Code: SQLITE_MISUSE, Msg: "backup is closed"}
+func errBackupClosed() error { return &Error{Code: SQLITE_MISUSE, Msg: "backup is closed"} }
 
 // Backup starts copying database srcName of src into database dstName of
 // the receiver, for example "main" to "main". Copy pages with Step, then Close.
@@ -26,6 +26,12 @@ func (dst *Conn) Backup(dstName string, src *Conn, srcName string) (*Backup, err
 	}
 	srcPtr, err := src.handle()
 	if err != nil {
+		return nil, err
+	}
+	if err := checkCString("destination schema", dstName); err != nil {
+		return nil, err
+	}
+	if err := checkCString("source schema", srcName); err != nil {
 		return nil, err
 	}
 	ptr := capi.Sqlite3BackupInit(dstPtr, dstName, srcPtr, srcName)
@@ -39,14 +45,9 @@ func (dst *Conn) Backup(dstName string, src *Conn, srcName string) (*Backup, err
 // handle returns the open sqlite3_backup* handle while both connections are open.
 func (bk *Backup) handle() (unsafe.Pointer, error) {
 	if bk == nil || bk.ptr == nil || bk.dst == nil || bk.dst.ptr == nil || bk.src == nil || bk.src.ptr == nil {
-		return nil, errBackupClosed
+		return nil, errBackupClosed()
 	}
 	return bk.ptr, nil
-}
-
-// lastError creates an Error from the last SQLite error on the destination.
-func (bk *Backup) lastError(rc int32) error {
-	return bk.dst.lastError(rc)
 }
 
 // Close releases the backup and reports an error from an earlier Step, if
