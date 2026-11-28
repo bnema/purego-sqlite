@@ -68,22 +68,9 @@ var scalarCallback = newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback1](call
 // the function for this name and arity. An arity of -1 accepts any number of
 // arguments. The context and arguments must not be used after fn returns.
 func (db *Conn) CreateFunction(name string, nArg int, flags FunctionFlag, fn func(ctx *Context, args []*Value)) error {
-	ptr, err := db.handle()
+	ptr, n, err := db.functionRegistration(name, nArg, flags)
 	if err != nil {
 		return err
-	}
-	if err := checkCString("function name", name); err != nil {
-		return err
-	}
-	n, ok := int32Arg(nArg)
-	if !ok || n < -1 {
-		return argRangeError("nArg")
-	}
-	if flags & ^(SQLITE_DETERMINISTIC|SQLITE_DIRECTONLY|SQLITE_INNOCUOUS|SQLITE_SUBTYPE) != 0 {
-		return argRangeError("flags")
-	}
-	if capi.Sqlite3CreateFunctionV2 == nil {
-		return notAvailable("sqlite3_create_function_v2")
 	}
 	var id, call, destroy uintptr
 	if fn != nil {
@@ -103,6 +90,27 @@ func (db *Conn) CreateFunction(name string, nArg int, flags FunctionFlag, fn fun
 	return nil
 }
 
+func (db *Conn) functionRegistration(name string, nArg int, flags FunctionFlag) (unsafe.Pointer, int32, error) {
+	ptr, err := db.handle()
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := checkCString("function name", name); err != nil {
+		return nil, 0, err
+	}
+	n, ok := int32Arg(nArg)
+	if !ok || n < -1 {
+		return nil, 0, argRangeError("nArg")
+	}
+	if flags & ^(SQLITE_DETERMINISTIC|SQLITE_DIRECTONLY|SQLITE_INNOCUOUS|SQLITE_SUBTYPE) != 0 {
+		return nil, 0, argRangeError("flags")
+	}
+	if capi.Sqlite3CreateFunctionV2 == nil {
+		return nil, 0, notAvailable("sqlite3_create_function_v2")
+	}
+	return ptr, n, nil
+}
+
 func callScalar(ptr unsafe.Pointer, argc int32, argv uintptr) {
 	entry, ok := scalarFunctions.get(capi.Sqlite3UserData(ptr))
 	if !ok {
@@ -119,6 +127,11 @@ func callScalar(ptr unsafe.Pointer, argc int32, argv uintptr) {
 	}()
 	defer capturePanic(entry.owner, "scalar function")
 	ctx := &Context{ptr: ptr, scope: scope}
+	entry.call(ctx, callbackArgs(scope, argc, argv))
+	completed = true
+}
+
+func callbackArgs(scope *callbackScope, argc int32, argv uintptr) []*Value {
 	// argv is a C-owned array of sqlite3_value pointers, passed as a machine word.
 	raw := unsafe.Slice(*(**unsafe.Pointer)(unsafe.Pointer(&argv)), argc)
 	vals := make([]Value, len(raw))
@@ -127,8 +140,7 @@ func callScalar(ptr unsafe.Pointer, argc int32, argv uintptr) {
 		vals[i] = Value{ptr: p, scope: scope}
 		args[i] = &vals[i]
 	}
-	entry.call(ctx, args)
-	completed = true
+	return args
 }
 
 func setFunctionCallbackError(ptr unsafe.Pointer, msg string) {
