@@ -21,7 +21,7 @@ func TestGeneratedStringWrappers(t *testing.T) {
 
 	require.True(t, strings.HasSuffix(db.DBFilename("main"), "strings.db"), db.DBFilename("main"))
 	require.Equal(t, "main", db.DBName(0))
-	require.Zero(t, db.DBReadonly("main"))
+	require.Zero(t, db.DBReadOnly("main"))
 	require.Equal(t, sqlite.SQLITE_TXN_NONE, db.TxnState(""))
 	require.Equal(t, sqlite.SQLITE_TXN_NONE, db.TxnState("main"))
 	require.Equal(t, -1, db.TxnState("missing"))
@@ -35,7 +35,7 @@ func TestGeneratedStringWrappers(t *testing.T) {
 	require.Zero(t, stmt.BindParameterIndex(":missing"))
 	require.Equal(t, "id", stmt.ColumnName(0))
 	require.Equal(t, "name", stmt.ColumnName(1))
-	require.Equal(t, "VARCHAR(20)", stmt.ColumnDecltype(1))
+	require.Equal(t, "VARCHAR(20)", stmt.ColumnDeclType(1))
 	require.Equal(t, "SELECT id, name FROM t WHERE id = :id AND name = ?2", stmt.SQL())
 
 	require.NoError(t, stmt.BindInt64(1, 7))
@@ -44,15 +44,15 @@ func TestGeneratedStringWrappers(t *testing.T) {
 
 	require.True(t, sqlite.Complete("SELECT 1;"))
 	require.False(t, sqlite.Complete("SELECT 'unterminated"))
-	require.NotEmpty(t, sqlite.Libversion())
-	require.Equal(t, "database is locked", sqlite.Errstr(sqlite.SQLITE_BUSY))
+	require.NotEmpty(t, sqlite.LibVersion())
+	require.Equal(t, "database is locked", sqlite.ErrString(sqlite.SQLITE_BUSY))
 }
 
 func TestLoadExtensionErrmsg(t *testing.T) {
 	db, err := sqlite.Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	if err := db.EnableLoadExtension(1); err != nil {
+	if err := db.EnableLoadExtension(true); err != nil {
 		t.Skipf("extension loading unavailable: %v", err)
 	}
 	err = db.LoadExtension(filepath.Join(t.TempDir(), "missing.so"), "")
@@ -71,14 +71,14 @@ func TestOpenFlagsReadOnly(t *testing.T) {
 	ro, err := sqlite.OpenFlags(path, sqlite.SQLITE_OPEN_READONLY, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, ro.Close()) })
-	require.Equal(t, 1, ro.DBReadonly("main"))
+	require.Equal(t, 1, ro.DBReadOnly("main"))
 	_, err = ro.Exec("INSERT INTO t VALUES (2)")
 	require.ErrorIs(t, err, sqlite.ErrReadonly)
 
 	uri, err := sqlite.Open("file:" + path + "?mode=ro")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, uri.Close()) })
-	require.Equal(t, 1, uri.DBReadonly("main"))
+	require.Equal(t, 1, uri.DBReadOnly("main"))
 	_, err = uri.Exec("INSERT INTO t VALUES (2)")
 	require.ErrorIs(t, err, sqlite.ErrReadonly)
 

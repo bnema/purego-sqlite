@@ -69,6 +69,82 @@ defer rows.Close()
 // Iterate with rows.Next and rows.Scan, then check rows.Err.
 ```
 
+#### Errors and handle lifetime
+
+Use `errors.Is` with SQLite sentinels. `sqlite.ErrConstraint` matches any
+constraint failure; `sqlite.ErrConstraintUnique` matches only the extended
+UNIQUE code. Use `errors.As` to inspect `*sqlite.Error` for the message and codes.
+
+When an optional symbol is absent, generated wrappers with an `error` result
+return an error matching `sqlite.ErrNotAvailable`. Wrappers without an `error`
+result panic with that error. Package functions without an `error` result also
+panic if the SQLite library fails to load or initialize its bindings.
+
+On closed receivers, generated wrappers return `ErrMisuse` when they return an
+error, and otherwise return zero values or do nothing. Direct statement and
+connection execution methods also return `ErrMisuse` on closed receivers.
+Close rows and statements before their connection, and close blobs and backups
+before their connections. Do not use a connection or its handles concurrently;
+`Conn.Interrupt` is the exception and may run from another goroutine.
+
+#### Bind and step a statement
+
+Bind indices start at 1; column indices start at 0. `Step` returns `true` when a
+row is ready and `false, nil` when the statement is done. `Reset` prepares the
+statement for reuse without changing its bindings; `ClearBindings` sets them all
+to NULL. `Exec` and `Query` bind their own arguments instead.
+
+```go
+stmt, err := conn.Prepare("SELECT ?")
+if err != nil {
+    return err
+}
+defer stmt.Close()
+if err := stmt.BindInt64(1, 5); err != nil {
+    return err
+}
+if row, err := stmt.Step(); err != nil {
+    return err
+} else if row {
+    fmt.Println(stmt.ColumnInt64(0)) // 5
+}
+```
+
+#### Incremental blob I/O
+
+Given `files(id INTEGER PRIMARY KEY, data BLOB)` with a four-byte `zeroblob(4)`
+at row 1, open the blob for writing and write at byte offset 0. Blob reads and
+writes do not resize it.
+
+```go
+blob, err := conn.BlobOpen("main", "files", "data", 1, true)
+if err != nil {
+    return err
+}
+writeErr := blob.Write([]byte("data"), 0)
+return errors.Join(writeErr, blob.Close())
+```
+
+#### Online backup
+
+With separate open connections `src` and `dst`, copy all pages using `Step(-1)`.
+Use a positive page count for batches and retry later on `ErrBusy` or
+`ErrLocked`. Do not use the destination for other operations until the backup
+closes.
+
+```go
+backup, err := dst.Backup("main", src, "main")
+if err != nil {
+    return err
+}
+for {
+    done, err := backup.Step(-1)
+    if err != nil || done {
+        return errors.Join(err, backup.Close())
+    }
+}
+```
+
 ### Testing with mocks
 
 Accept `sqliteiface.DB` when you need a mockable database dependency. Pass

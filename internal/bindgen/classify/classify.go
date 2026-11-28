@@ -77,6 +77,9 @@ type Marshal struct {
 
 // Binding is the classification of one C function.
 type Binding struct {
+	ParamNames       map[int]string
+	BoolParams       []int
+	Doc              string
 	UnrecordedErrors bool
 	CheckedArgs      bool
 	Func             cmodel.Function
@@ -192,6 +195,7 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 		}
 		b.DoneCodes = ann.DoneCodes
 	}
+	b.ParamNames, b.BoolParams, b.Doc = ann.ParamNames, ann.BoolParams, ann.Doc
 	b.UnrecordedErrors = ann.UnrecordedErrors
 	b.CheckedArgs = ann.CheckedArgs
 	if ret.Kind != 0 {

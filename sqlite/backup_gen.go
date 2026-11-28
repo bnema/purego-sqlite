@@ -11,8 +11,8 @@ import (
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// Step calls sqlite3_backup_step.
-func (bk *Backup) Step(nPage int) (done bool, err error) {
+// Step calls sqlite3_backup_step. It returns done when the copy is complete; retry later on ErrBusy or ErrLocked.
+func (bk *Backup) Step(pages int) (done bool, err error) {
 	cHandle, cErr := bk.handle()
 	if cErr != nil {
 		return false, cErr
@@ -20,9 +20,9 @@ func (bk *Backup) Step(nPage int) (done bool, err error) {
 	if capi.Sqlite3BackupStep == nil {
 		return false, notAvailable("sqlite3_backup_step")
 	}
-	cArg1, cOK := int32Arg(nPage)
+	cArg1, cOK := int32Arg(pages)
 	if !cOK {
-		return false, argRangeError("nPage")
+		return false, argRangeError("pages")
 	}
 	cRC := capi.Sqlite3BackupStep(cHandle, cArg1)
 	switch cRC {
@@ -47,8 +47,8 @@ func (bk *Backup) Remaining() int {
 	return int(cRet)
 }
 
-// Pagecount calls sqlite3_backup_pagecount.
-func (bk *Backup) Pagecount() int {
+// PageCount calls sqlite3_backup_pagecount.
+func (bk *Backup) PageCount() int {
 	cHandle, cErr := bk.handle()
 	if cErr != nil {
 		return 0

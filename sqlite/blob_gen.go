@@ -14,7 +14,7 @@ import (
 )
 
 // Reopen calls sqlite3_blob_reopen.
-func (b *Blob) Reopen(arg1 int64) error {
+func (b *Blob) Reopen(rowID int64) error {
 	cHandle, cErr := b.handle()
 	if cErr != nil {
 		return cErr
@@ -22,7 +22,7 @@ func (b *Blob) Reopen(arg1 int64) error {
 	if capi.Sqlite3BlobReopen == nil {
 		return notAvailable("sqlite3_blob_reopen")
 	}
-	cRC := capi.Sqlite3BlobReopen(cHandle, arg1)
+	cRC := capi.Sqlite3BlobReopen(cHandle, rowID)
 	if cRC != capi.SQLITE_OK {
 		return b.lastError(cRC)
 	}
@@ -43,7 +43,7 @@ func (b *Blob) Bytes() int {
 }
 
 // Read calls sqlite3_blob_read.
-func (b *Blob) Read(z []byte, iOffset int) error {
+func (b *Blob) Read(buf []byte, offset int) error {
 	cHandle, cErr := b.handle()
 	if cErr != nil {
 		return cErr
@@ -51,25 +51,25 @@ func (b *Blob) Read(z []byte, iOffset int) error {
 	if capi.Sqlite3BlobRead == nil {
 		return notAvailable("sqlite3_blob_read")
 	}
-	cArg1 := bytesPtr(z)
-	cArg2, cOK := int32Arg(len(z))
+	cArg1 := bytesPtr(buf)
+	cArg2, cOK := int32Arg(len(buf))
 	if !cOK {
 		return bufferTooBig()
 	}
-	cArg3, cOK := int32Arg(iOffset)
+	cArg3, cOK := int32Arg(offset)
 	if !cOK {
-		return argRangeError("iOffset")
+		return argRangeError("offset")
 	}
 	cRC := capi.Sqlite3BlobRead(cHandle, cArg1, cArg2, cArg3)
-	runtime.KeepAlive(z)
+	runtime.KeepAlive(buf)
 	if cRC != capi.SQLITE_OK {
 		return b.lastError(cRC)
 	}
 	return nil
 }
 
-// Write calls sqlite3_blob_write. A nil z passes NULL; an empty non-nil z passes an empty buffer.
-func (b *Blob) Write(z []byte, iOffset int) error {
+// Write calls sqlite3_blob_write. A nil data passes NULL; an empty non-nil data passes an empty buffer.
+func (b *Blob) Write(data []byte, offset int) error {
 	cHandle, cErr := b.handle()
 	if cErr != nil {
 		return cErr
@@ -77,17 +77,17 @@ func (b *Blob) Write(z []byte, iOffset int) error {
 	if capi.Sqlite3BlobWrite == nil {
 		return notAvailable("sqlite3_blob_write")
 	}
-	cArg1 := bytesPtr(z)
-	cArg2, cOK := int32Arg(len(z))
+	cArg1 := bytesPtr(data)
+	cArg2, cOK := int32Arg(len(data))
 	if !cOK {
 		return bufferTooBig()
 	}
-	cArg3, cOK := int32Arg(iOffset)
+	cArg3, cOK := int32Arg(offset)
 	if !cOK {
-		return argRangeError("iOffset")
+		return argRangeError("offset")
 	}
 	cRC := capi.Sqlite3BlobWrite(cHandle, cArg1, cArg2, cArg3)
-	runtime.KeepAlive(z)
+	runtime.KeepAlive(data)
 	if cRC != capi.SQLITE_OK {
 		return b.lastError(cRC)
 	}

@@ -11,8 +11,8 @@ import (
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// Libversion calls sqlite3_libversion.
-func Libversion() string {
+// LibVersion calls sqlite3_libversion.
+func LibVersion() string {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
@@ -23,8 +23,8 @@ func Libversion() string {
 	return cRet
 }
 
-// Sourceid calls sqlite3_sourceid.
-func Sourceid() string {
+// SourceID calls sqlite3_sourceid.
+func SourceID() string {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
@@ -35,8 +35,8 @@ func Sourceid() string {
 	return cRet
 }
 
-// LibversionNumber calls sqlite3_libversion_number.
-func LibversionNumber() int {
+// LibVersionNumber calls sqlite3_libversion_number.
+func LibVersionNumber() int {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
@@ -47,27 +47,27 @@ func LibversionNumber() int {
 	return int(cRet)
 }
 
-// CompileoptionUsed calls sqlite3_compileoption_used.
-func CompileoptionUsed(zOptName string) bool {
+// CompileOptionUsed calls sqlite3_compileoption_used.
+func CompileOptionUsed(option string) bool {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3CompileoptionUsed == nil {
 		panic(notAvailable("sqlite3_compileoption_used"))
 	}
-	cRet := capi.Sqlite3CompileoptionUsed(zOptName)
+	cRet := capi.Sqlite3CompileoptionUsed(option)
 	return cRet != 0
 }
 
-// CompileoptionGet calls sqlite3_compileoption_get.
-func CompileoptionGet(n int) string {
+// CompileOptionGet calls sqlite3_compileoption_get.
+func CompileOptionGet(index int) string {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3CompileoptionGet == nil {
 		panic(notAvailable("sqlite3_compileoption_get"))
 	}
-	cArg0 := clampInt32(n)
+	cArg0 := clampInt32(index)
 	cRet := capi.Sqlite3CompileoptionGet(cArg0)
 	return cRet
 }
@@ -114,7 +114,7 @@ func Complete(sql string) bool {
 	return cRet != 0
 }
 
-// Incomplete calls sqlite3_incomplete.
+// Incomplete calls sqlite3_incomplete. It reports zero for complete SQL, SQLITE_EMPTY for whitespace or comments alone, or a nonzero value describing what is needed to complete the input.
 func Incomplete(sql string) int64 {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
@@ -138,64 +138,56 @@ func MemoryUsed() int64 {
 	return cRet
 }
 
-// MemoryHighwater calls sqlite3_memory_highwater.
-func MemoryHighwater(resetFlag int) int64 {
+// MemoryHighWater calls sqlite3_memory_highwater.
+func MemoryHighWater(reset bool) int64 {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3MemoryHighwater == nil {
 		panic(notAvailable("sqlite3_memory_highwater"))
 	}
-	cArg0 := clampInt32(resetFlag)
+	var cArg0 int32
+	if reset {
+		cArg0 = 1
+	}
 	cRet := capi.Sqlite3MemoryHighwater(cArg0)
 	return cRet
 }
 
-// Errstr calls sqlite3_errstr.
-func Errstr(arg0 int) string {
+// ErrString calls sqlite3_errstr.
+func ErrString(code int) string {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3Errstr == nil {
 		panic(notAvailable("sqlite3_errstr"))
 	}
-	cArg0 := clampInt32(arg0)
+	cArg0 := clampInt32(code)
 	cRet := capi.Sqlite3Errstr(cArg0)
 	return cRet
 }
 
-// ActivateCerod calls sqlite3_activate_cerod.
-func ActivateCerod(zPassPhrase string) {
-	if cErr := loadLibrary(); cErr != nil {
-		panic(cErr)
-	}
-	if capi.Sqlite3ActivateCerod == nil {
-		panic(notAvailable("sqlite3_activate_cerod"))
-	}
-	capi.Sqlite3ActivateCerod(zPassPhrase)
-}
-
 // SoftHeapLimit64 calls sqlite3_soft_heap_limit64.
-func SoftHeapLimit64(n int64) int64 {
+func SoftHeapLimit64(bytes int64) int64 {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3SoftHeapLimit64 == nil {
 		panic(notAvailable("sqlite3_soft_heap_limit64"))
 	}
-	cRet := capi.Sqlite3SoftHeapLimit64(n)
+	cRet := capi.Sqlite3SoftHeapLimit64(bytes)
 	return cRet
 }
 
 // HardHeapLimit64 calls sqlite3_hard_heap_limit64.
-func HardHeapLimit64(n int64) int64 {
+func HardHeapLimit64(bytes int64) int64 {
 	if cErr := loadLibrary(); cErr != nil {
 		panic(cErr)
 	}
 	if capi.Sqlite3HardHeapLimit64 == nil {
 		panic(notAvailable("sqlite3_hard_heap_limit64"))
 	}
-	cRet := capi.Sqlite3HardHeapLimit64(n)
+	cRet := capi.Sqlite3HardHeapLimit64(bytes)
 	return cRet
 }
 
@@ -223,7 +215,7 @@ func KeywordCount() int {
 }
 
 // Status calls sqlite3_status.
-func Status(op int, resetFlag int) (current int, highwater int, err error) {
+func Status(op int, reset bool) (current int, highwater int, err error) {
 	if cErr := loadLibrary(); cErr != nil {
 		return 0, 0, cErr
 	}
@@ -234,9 +226,9 @@ func Status(op int, resetFlag int) (current int, highwater int, err error) {
 	if !cOK {
 		return 0, 0, argRangeError("op")
 	}
-	cArg3, cOK := int32Arg(resetFlag)
-	if !cOK {
-		return 0, 0, argRangeError("resetFlag")
+	var cArg3 int32
+	if reset {
+		cArg3 = 1
 	}
 	var cArg1 int32
 	var cArg2 int32
@@ -248,7 +240,7 @@ func Status(op int, resetFlag int) (current int, highwater int, err error) {
 }
 
 // Status64 calls sqlite3_status64.
-func Status64(op int, resetFlag int) (current int64, highwater int64, err error) {
+func Status64(op int, reset bool) (current int64, highwater int64, err error) {
 	if cErr := loadLibrary(); cErr != nil {
 		return 0, 0, cErr
 	}
@@ -259,9 +251,9 @@ func Status64(op int, resetFlag int) (current int64, highwater int64, err error)
 	if !cOK {
 		return 0, 0, argRangeError("op")
 	}
-	cArg3, cOK := int32Arg(resetFlag)
-	if !cOK {
-		return 0, 0, argRangeError("resetFlag")
+	var cArg3 int32
+	if reset {
+		cArg3 = 1
 	}
 	var cArg1 int64
 	var cArg2 int64

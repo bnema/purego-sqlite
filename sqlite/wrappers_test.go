@@ -64,7 +64,7 @@ func TestWrapperConversions(t *testing.T) {
 	err := db.BusyTimeout(math.MaxInt32 + 1)
 	require.ErrorIs(t, err, ErrRange)
 	assert.EqualError(t, err, "sqlite3: argument ms out of range (25)")
-	assert.True(t, db.GetAutocommit())
+	assert.True(t, db.Autocommit())
 
 	s := &Stmt{db: db, ptr: db.ptr}
 	assert.Equal(t, 7, s.ColumnInt(math.MaxInt64))

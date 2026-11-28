@@ -10,7 +10,7 @@ import (
 func TestValidate(t *testing.T) {
 	cstr := cmodel.Type{Kind: cmodel.TypePointer, Elem: &cmodel.Type{Kind: cmodel.TypeScalar, Name: "char", Const: true}}
 	functions := []cmodel.Function{
-		{CName: "foo_open", Params: []cmodel.Param{{Type: cstr}}, Deprecated: true},
+		{CName: "foo_open", Params: []cmodel.Param{{Type: cstr}, {Type: cstr}}, Deprecated: true},
 		{CName: "foo_size", Params: []cmodel.Param{{Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}}}},
 	}
 	for _, tc := range []struct {
@@ -20,7 +20,12 @@ func TestValidate(t *testing.T) {
 	}{
 		{"valid", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{0}}}, IntReturns: []IntReturnRule{{"foo_*", RC}}, Skips: []SkipRule{{Deprecated: true, Reason: "deprecated"}}}, ""},
 		{"unknown symbol", Spec{Annotations: map[string]Annotation{"foo_missing": {}}}, "unknown function"},
-		{"unknown index", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{1}}}}, "unknown parameter"},
+		{"unknown index", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{2}}}}, "unknown parameter"},
+		{"unknown name index", Spec{Annotations: map[string]Annotation{"foo_open": {ParamNames: map[int]string{2: "name"}}}}, "unknown parameter"},
+		{"invalid name", Spec{Annotations: map[string]Annotation{"foo_open": {ParamNames: map[int]string{0: "type"}}}}, "invalid Go parameter name"},
+		{"duplicate names", Spec{Annotations: map[string]Annotation{"foo_open": {ParamNames: map[int]string{0: "name", 1: "name"}}}}, "duplicate Go parameter name"},
+		{"non-int boolean", Spec{Annotations: map[string]Annotation{"foo_open": {BoolParams: []int{0}}}}, "not int"},
+		{"duplicate boolean index", Spec{Annotations: map[string]Annotation{"foo_size": {BoolParams: []int{0, 0}}}}, "repeats boolean parameter"},
 		{"unmatched return rule", Spec{IntReturns: []IntReturnRule{{"foo_missing*", RC}}}, "matches no function"},
 		{"unmatched skip rule", Spec{Skips: []SkipRule{{Variadic: true, Reason: "variadic"}}}, "matches no function"},
 		{"bad glob", Spec{IntReturns: []IntReturnRule{{"[", RC}}}, "invalid pattern"},

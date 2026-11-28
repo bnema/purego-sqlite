@@ -3,7 +3,10 @@ package classify
 
 import (
 	"fmt"
+	"go/token"
+	"maps"
 	"path"
+	"slices"
 	"sort"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -55,8 +58,11 @@ const (
 // const char* parameters where NULL is meaningful; it applies even to
 // hand-written functions, whose raw bindings must be able to pass NULL.
 type Annotation struct {
-	UnrecordedErrors bool // result codes are not recorded on the error source
-	CheckedArgs      bool // reject arguments that do not fit the ABI, even for value results
+	ParamNames       map[int]string // Go parameter and out-result names by C parameter index
+	BoolParams       []int          // C int parameters exposed as Go bool
+	Doc              string         // extra public wrapper documentation
+	UnrecordedErrors bool           // result codes are not recorded on the error source
+	CheckedArgs      bool           // reject arguments that do not fit the ABI, even for value results
 	Return           IntReturnKind
 	DoneCodes        []string // result-code constants meaning success with completion, e.g. FOO_DONE
 	Nullable         []int
@@ -103,6 +109,33 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 		fn, ok := byName[name]
 		if !ok {
 			return fmt.Errorf("annotation refers to unknown function %q", name)
+		}
+		seen := make(map[string]bool)
+		for _, index := range slices.Sorted(maps.Keys(annotation.ParamNames)) {
+			if index < 0 || index >= len(fn.Params) {
+				return fmt.Errorf("annotation for %s refers to unknown parameter %d", name, index)
+			}
+			param := annotation.ParamNames[index]
+			if !token.IsIdentifier(param) || param == "_" {
+				return fmt.Errorf("annotation for %s has invalid Go parameter name %q", name, param)
+			}
+			if seen[param] {
+				return fmt.Errorf("annotation for %s has duplicate Go parameter name %q", name, param)
+			}
+			seen[param] = true
+		}
+		bools := make(map[int]bool)
+		for _, index := range annotation.BoolParams {
+			if index < 0 || index >= len(fn.Params) {
+				return fmt.Errorf("annotation for %s refers to unknown parameter %d", name, index)
+			}
+			if t := fn.Params[index].Type; t.Kind != cmodel.TypeScalar || t.Name != "int" {
+				return fmt.Errorf("annotation for %s marks parameter %d boolean, but it is not int", name, index)
+			}
+			if bools[index] {
+				return fmt.Errorf("annotation for %s repeats boolean parameter %d", name, index)
+			}
+			bools[index] = true
 		}
 		for _, index := range annotation.Nullable {
 			if index < 0 || index >= len(fn.Params) {

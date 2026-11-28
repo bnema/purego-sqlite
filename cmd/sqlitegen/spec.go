@@ -43,6 +43,9 @@ var resultGroups = map[string]string{
 }
 
 func defineCategory(name string) string {
+	if name == "SQLITE_RESULT_SUBTYPE" {
+		return "Subtype"
+	}
 	if name == "SQLITE3_TEXT" {
 		return "Text"
 	}
@@ -199,11 +202,81 @@ var classifySpec = classify.Spec{
 		{Pattern: "sqlite3_shutdown", Kind: classify.RC},
 	},
 	Annotations: map[string]classify.Annotation{
-		"sqlite3_expanded_sql":   {OwnedReturn: classify.Free},
-		"sqlite3_txn_state":      {Nullable: []int{1}}, // NULL selects every schema
-		"sqlite3_load_extension": {Nullable: []int{2}}, // NULL selects the default entry point
-		// sqlite3_filename is a const char* typedef owned by the connection.
-		"sqlite3_db_filename": {OwnedReturn: classify.Borrowed},
+		"sqlite3_activate_cerod":  {Skip: true, Reason: "SEE-only"},
+		"sqlite3_preupdate_count": {Skip: true, Reason: "only valid inside a preupdate callback (MR3c)"},
+
+		// Connection methods.
+		"sqlite3_extended_result_codes": {ParamNames: map[int]string{1: "on"}, BoolParams: []int{1}},
+		"sqlite3_last_insert_rowid":     {Rename: "LastInsertRowID"},
+		"sqlite3_set_last_insert_rowid": {Rename: "SetLastInsertRowID", ParamNames: map[int]string{1: "rowID"}},
+		"sqlite3_errcode":               {Rename: "ErrCode"},
+		"sqlite3_extended_errcode":      {Rename: "ExtendedErrCode"},
+		"sqlite3_errmsg":                {Rename: "ErrMsg"},
+		"sqlite3_get_autocommit":        {Rename: "Autocommit"},
+		"sqlite3_limit":                 {CheckedArgs: true, ParamNames: map[int]string{2: "newValue"}, Doc: "It returns the previous limit; a negative newValue leaves the limit unchanged."},
+		"sqlite3_db_name":               {ParamNames: map[int]string{1: "index"}},
+		// The filename is a const char* typedef owned by the connection.
+		"sqlite3_db_filename":           {OwnedReturn: classify.Borrowed, ParamNames: map[int]string{1: "schema"}},
+		"sqlite3_db_readonly":           {Rename: "DBReadOnly", ParamNames: map[int]string{1: "schema"}, Doc: "It returns -1 for an unknown schema, 0 for read-write, or 1 for read-only."},
+		"sqlite3_txn_state":             {Nullable: []int{1}, ParamNames: map[int]string{1: "schema"}},
+		"sqlite3_load_extension":        {Nullable: []int{2}, ParamNames: map[int]string{1: "path", 2: "entryPoint"}},
+		"sqlite3_enable_load_extension": {ParamNames: map[int]string{1: "on"}, BoolParams: []int{1}, Doc: "Enable this only for trusted SQL, because it also enables the SQL load_extension function."},
+		"sqlite3_blob_open":             {ParamNames: map[int]string{1: "schema", 2: "table", 3: "column", 4: "rowID", 5: "writable"}, BoolParams: []int{5}},
+		"sqlite3_db_status":             {UnrecordedErrors: true, ParamNames: map[int]string{2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}},
+		"sqlite3_db_status64":           {UnrecordedErrors: true, ParamNames: map[int]string{1: "op", 2: "current", 3: "highwater", 4: "reset"}, BoolParams: []int{4}},
+		"sqlite3_wal_autocheckpoint":    {Rename: "WALAutoCheckpoint", ParamNames: map[int]string{1: "pages"}},
+		"sqlite3_wal_checkpoint":        {ParamNames: map[int]string{1: "schema"}, Doc: "An empty schema checkpoints all attached databases."},
+		"sqlite3_wal_checkpoint_v2":     {ParamNames: map[int]string{1: "schema", 2: "mode", 3: "logFrames", 4: "checkpointed"}, Doc: "An empty schema checkpoints all attached databases and leaves the frame counts undefined."},
+		"sqlite3_db_cacheflush":         {Rename: "DBCacheFlush", UnrecordedErrors: true},
+
+		// Statement methods.
+		"sqlite3_expanded_sql":          {OwnedReturn: classify.Free},
+		"sqlite3_stmt_readonly":         {Rename: "ReadOnly"},
+		"sqlite3_stmt_isexplain":        {Rename: "IsExplain", Doc: "It returns 0 for ordinary statements, 1 for EXPLAIN, or 2 for EXPLAIN QUERY PLAN."},
+		"sqlite3_stmt_status":           {ParamNames: map[int]string{2: "reset"}, BoolParams: []int{2}},
+		"sqlite3_stmt_scanstatus_reset": {Rename: "ScanStatusReset"},
+		"sqlite3_bind_blob":             {ParamNames: map[int]string{1: "index", 2: "data"}},
+		"sqlite3_bind_blob64":           {ParamNames: map[int]string{1: "index", 2: "data"}},
+		"sqlite3_bind_double":           {ParamNames: map[int]string{1: "index", 2: "value"}},
+		"sqlite3_bind_int":              {ParamNames: map[int]string{1: "index", 2: "value"}},
+		"sqlite3_bind_int64":            {ParamNames: map[int]string{1: "index", 2: "value"}},
+		"sqlite3_bind_null":             {ParamNames: map[int]string{1: "index"}},
+		"sqlite3_bind_zeroblob":         {Rename: "BindZeroBlob", ParamNames: map[int]string{1: "index", 2: "size"}},
+		"sqlite3_bind_zeroblob64":       {Rename: "BindZeroBlob64", ParamNames: map[int]string{1: "index", 2: "size"}},
+		"sqlite3_bind_parameter_name":   {ParamNames: map[int]string{1: "index"}},
+		"sqlite3_bind_parameter_index":  {ParamNames: map[int]string{1: "name"}},
+		"sqlite3_column_name":           {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_database_name":  {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_table_name":     {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_origin_name":    {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_decltype":       {Rename: "ColumnDeclType", ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_double":         {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_int":            {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_int64":          {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_bytes":          {ParamNames: map[int]string{1: "col"}},
+		"sqlite3_column_type":           {ParamNames: map[int]string{1: "col"}},
+
+		// Package functions.
+		"sqlite3_libversion":         {Rename: "LibVersion"},
+		"sqlite3_libversion_number":  {Rename: "LibVersionNumber"},
+		"sqlite3_sourceid":           {Rename: "SourceID"},
+		"sqlite3_compileoption_used": {Rename: "CompileOptionUsed", ParamNames: map[int]string{0: "option"}},
+		"sqlite3_compileoption_get":  {Rename: "CompileOptionGet", ParamNames: map[int]string{0: "index"}},
+		"sqlite3_incomplete":         {Doc: "It reports zero for complete SQL, SQLITE_EMPTY for whitespace or comments alone, or a nonzero value describing what is needed to complete the input."},
+		"sqlite3_errstr":             {Rename: "ErrString", ParamNames: map[int]string{0: "code"}},
+		"sqlite3_memory_highwater":   {Rename: "MemoryHighWater", ParamNames: map[int]string{0: "reset"}, BoolParams: []int{0}},
+		"sqlite3_soft_heap_limit64":  {ParamNames: map[int]string{0: "bytes"}},
+		"sqlite3_hard_heap_limit64":  {ParamNames: map[int]string{0: "bytes"}},
+		"sqlite3_status":             {UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}},
+		"sqlite3_status64":           {UnrecordedErrors: true, ParamNames: map[int]string{1: "current", 2: "highwater", 3: "reset"}, BoolParams: []int{3}},
+
+		// Blob and backup methods.
+		"sqlite3_blob_reopen":      {ParamNames: map[int]string{1: "rowID"}},
+		"sqlite3_blob_read":        {ParamNames: map[int]string{1: "buf", 3: "offset"}},
+		"sqlite3_blob_write":       {ParamNames: map[int]string{1: "data", 3: "offset"}},
+		"sqlite3_backup_pagecount": {Rename: "PageCount"},
+		"sqlite3_backup_step":      {DoneCodes: []string{"SQLITE_DONE"}, UnrecordedErrors: true, ParamNames: map[int]string{1: "pages"}, Doc: "It returns done when the copy is complete; retry later on ErrBusy or ErrLocked."},
+
 		// Step returns SQLITE_ROW or SQLITE_DONE on success.
 		"sqlite3_step": {HandWritten: true},
 		// Implemented by the hand-written Conn, Stmt and Rows API.
@@ -225,14 +298,6 @@ var classifySpec = classify.Spec{
 		"sqlite3_blob_close":    {HandWritten: true},
 		"sqlite3_backup_init":   {HandWritten: true},
 		"sqlite3_backup_finish": {HandWritten: true},
-		// Step returns SQLITE_DONE once every page is copied.
-		"sqlite3_backup_step":   {DoneCodes: []string{"SQLITE_DONE"}, UnrecordedErrors: true},
-		"sqlite3_db_status":     {UnrecordedErrors: true},
-		"sqlite3_db_status64":   {UnrecordedErrors: true},
-		"sqlite3_status":        {UnrecordedErrors: true},
-		"sqlite3_status64":      {UnrecordedErrors: true},
-		"sqlite3_db_cacheflush": {UnrecordedErrors: true},
-		"sqlite3_limit":         {CheckedArgs: true},
 	},
 	Skips: []classify.SkipRule{
 		{Pattern: "*16*", Reason: "utf16"},
@@ -250,13 +315,21 @@ var reexport = emit.Reexport{
 	SourceImportPath: "bnema.dev/purego-sqlite/internal/capi",
 	ConstsPath:       "sqlite/consts_gen.go",
 	ErrorsPath:       "sqlite/errors_gen.go",
+	ConstCategories: []string{
+		// Primary and extended result codes.
+		"Result", "Abort", "Auth", "Busy", "Cantopen", "Constraint", "Corrupt", "Error",
+		"Ioerr", "Locked", "Notice", "Ok", "Readonly", "Warning",
+		// Column types (including BLOB), open/prepare flags, and wrapper operations.
+		"Blob", "Float", "Integer", "Null", "Text", "Open", "Prepare", "Limit",
+		"Status", "Dbstatus", "Stmtstatus", "Checkpoint", "Txn",
+	},
 	Errors: emit.ErrorSentinels{
 		Category:   "Result",
 		TrimPrefix: "SQLITE_",
 		NamePrefix: "Err",
 		TypeName:   "Error",
-		// Success codes and the SQLITE_RESULT_SUBTYPE function flag.
-		Exclude: []string{"SQLITE_OK", "SQLITE_ROW", "SQLITE_DONE", "SQLITE_RESULT_SUBTYPE"},
+		// Success codes.
+		Exclude: []string{"SQLITE_OK", "SQLITE_ROW", "SQLITE_DONE"},
 		// sqlite3_errstr text for each primary code; the integration tests
 		// compare them with the loaded library.
 		Messages: map[string]string{

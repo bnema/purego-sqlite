@@ -111,3 +111,24 @@ func TestGenerateReexportsRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestReexportCategoryAllowlist(t *testing.T) {
+	cfg, rx := reexportFixture()
+	h := cparse.Parse([]byte(reexportHeader), cparse.Config{DefineNamePattern: `FOO_\w+`})
+	rx.ConstCategories = []string{"Result", "BUSY"}
+	root := t.TempDir()
+	if err := GenerateReexports(root, h.Header, cfg, rx, nil); err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.ReadFile(filepath.Join(root, rx.ConstsPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "FOO_OPEN_READONLY") || !strings.Contains(string(out), "FOO_BUSY_SNAPSHOT") {
+		t.Fatalf("unexpected public constants:\n%s", out)
+	}
+	rx.ConstCategories = []string{"Result"}
+	if err := GenerateReexports(root, h.Header, cfg, rx, nil); err == nil || !strings.Contains(err.Error(), "FOO_BUSY_SNAPSHOT") {
+		t.Fatalf("expected missing sentinel constant error, got %v", err)
+	}
+}

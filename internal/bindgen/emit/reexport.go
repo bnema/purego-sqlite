@@ -16,12 +16,13 @@ import (
 
 // Reexport configures constants and error sentinels generated into a
 // hand-written public package. Constants are grouped by Config.DefineCategory
-// and filtered by Config.Defines, exactly as in the raw bindings.
+// and filtered by Config.Defines and the public category allowlist.
 type Reexport struct {
 	PackageName      string
-	SourceImportPath string // package declaring the raw constants
-	ConstsPath       string // output path relative to the output root
-	ErrorsPath       string // output path relative to the output root
+	SourceImportPath string   // package declaring the raw constants
+	ConstsPath       string   // output path relative to the output root
+	ErrorsPath       string   // output path relative to the output root
+	ConstCategories  []string // nil re-exports all categories
 	Reserved         map[string]bool
 	Errors           ErrorSentinels
 }
@@ -76,14 +77,19 @@ func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport,
 		SourceImportPath: rx.SourceImportPath, SourcePackage: source, TypeName: rx.Errors.TypeName,
 	}
 	var defines []cmodel.Define
+	exported := make(map[string]bool)
 	for _, g := range groupDefines(hdr.Defines, cfg, func(string, ...any) {}) {
+		defines = append(defines, g.Defines...)
+		if rx.ConstCategories != nil && !slices.Contains(rx.ConstCategories, g.Name) {
+			continue
+		}
 		group := reexportGroup{Name: g.Name}
 		for _, d := range g.Defines {
 			if rx.Reserved[d.CName] {
 				return fmt.Errorf("constant %s collides with hand-written code in package %s", d.CName, rx.PackageName)
 			}
 			group.Names = append(group.Names, d.CName)
-			defines = append(defines, d)
+			exported[d.CName] = true
 		}
 		data.Groups = append(data.Groups, group)
 	}
@@ -91,8 +97,13 @@ func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport,
 	if err != nil {
 		return err
 	}
+	for _, s := range sentinels {
+		if !exported[s.Primary] || !exported[s.CName] {
+			return fmt.Errorf("constant categories must include result code %s used by %s", s.CName, s.GoName)
+		}
+	}
 	data.Sentinels = sentinels
-	logf("reexported constants: %d, error sentinels: %d", len(defines), len(sentinels))
+	logf("reexported constants: %d, error sentinels: %d", len(exported), len(sentinels))
 
 	for _, file := range []File{{"consts.tmpl", rx.ConstsPath}, {"errors.tmpl", rx.ErrorsPath}} {
 		out, err := emitTemplate(file.Template, data)

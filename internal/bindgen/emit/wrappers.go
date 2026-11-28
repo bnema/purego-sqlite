@@ -3,7 +3,9 @@ package emit
 import (
 	"fmt"
 	"go/token"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -70,6 +72,7 @@ type wrapperConv struct {
 	Local, Name, Expr string
 	Checked           bool
 	Buffer            bool
+	Bool              bool
 }
 
 type wrapperOut struct {
@@ -283,6 +286,9 @@ func countMethods(files map[string]*wrapperFile) int {
 func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
 	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, IsError: b.CheckedArgs}
+	if b.Doc != "" {
+		m.Notes = append(m.Notes, b.Doc)
+	}
 	if b.Receiver != nil {
 		if m.Recv = receivers[b.Receiver.GoType]; m.Recv == nil {
 			return m, "pending-receiver:" + b.Receiver.GoType, nil
@@ -342,12 +348,17 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 	conversion := func(public, rawType string) string {
 		return fmt.Sprintf("pending-conversion:%s->%s", public, rawType)
 	}
+	named := map[int]bool{}
 	paramName := func(i int) (string, error) {
 		name := raw.Params[i].GoName // synthetic for unnamed and keyword parameters
 		if c := fn.Params[i].CName; c != "" {
 			if camel := naming.LowerCamel(c); token.IsIdentifier(camel) && !goKeywords[camel] {
 				name = camel
 			}
+		}
+		if override, ok := b.ParamNames[i]; ok {
+			name = override
+			named[i] = true
 		}
 		if reserved[name] {
 			return "", fmt.Errorf("%s: parameter %s collides with a generated local", fn.CName, name)
@@ -415,7 +426,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			m.Locals = append(m.Locals, wrapperParam{Name: local, Type: elem})
 			// Drop the C pointer prefix: pCurrent -> current, pnLog -> nLog.
 			out := wrapperOut{Name: name, Type: typ, Local: local, Expr: local}
-			if rest, ok := strings.CutPrefix(name, "p"); ok && rest != "" && (unicode.IsUpper(rune(rest[0])) || strings.HasPrefix(rest, "n") && len(rest) > 1 && unicode.IsUpper(rune(rest[1]))) {
+			if rest, ok := strings.CutPrefix(name, "p"); !named[i] && ok && rest != "" && (unicode.IsUpper(rune(rest[0])) || strings.HasPrefix(rest, "n") && len(rest) > 1 && unicode.IsUpper(rune(rest[1]))) {
 				if short := naming.LowerFirst(rest); token.IsIdentifier(short) && !goKeywords[short] && !reserved[short] {
 					out.Name = short
 				}
@@ -474,6 +485,15 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			}
 			continue
 		}
+		if slices.Contains(b.BoolParams, i) {
+			if marshal.Kind != classify.Scalar || p.GoType != "int32" {
+				return m, "", fmt.Errorf("%s: boolean parameter %d does not lower to int32", fn.CName, i)
+			}
+			m.Params = append(m.Params, wrapperParam{Name: name, Type: "bool"})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Bool: true})
+			args[i] = local
+			continue
+		}
 		typ, ok := public(fn.Params[i].Type)
 		if !ok {
 			return m, "pending-type:" + cmodel.Spelling(fn.Params[i].Type), nil
@@ -491,6 +511,16 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			args[i] = local
 		default:
 			return m, conversion(typ, p.GoType), nil
+		}
+	}
+	for _, i := range slices.Sorted(maps.Keys(b.ParamNames)) {
+		if !named[i] {
+			return m, "", fmt.Errorf("%s: annotated parameter name for index %d is unused", fn.CName, i)
+		}
+	}
+	for _, i := range b.BoolParams {
+		if marshals[i].Kind != classify.Scalar || claimed[i] {
+			return m, "", fmt.Errorf("%s: annotated boolean parameter %d is unused", fn.CName, i)
 		}
 	}
 	m.Call = fmt.Sprintf("%s.%s(%s)", capi, m.CVar, strings.Join(args, ", "))

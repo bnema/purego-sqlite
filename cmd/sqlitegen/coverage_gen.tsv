@@ -1,13 +1,13 @@
-# safe=88 raw=219 skipped=60 total=367 wrapped=88
+# safe=86 raw=219 skipped=62 total=367 wrapped=86
 c_name	status	go_symbol	wrapper	reason
-sqlite3_activate_cerod	safe	ActivateCerod	yes	
+sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_aggregate_count	skipped			deprecated
 sqlite3_auto_extension	raw			callback
 sqlite3_autovacuum_pages	raw			callback
 sqlite3_backup_finish	skipped			hand-written
 sqlite3_backup_init	skipped			hand-written
-sqlite3_backup_pagecount	safe	Backup.Pagecount	yes	
+sqlite3_backup_pagecount	safe	Backup.PageCount	yes	
 sqlite3_backup_remaining	safe	Backup.Remaining	yes	
 sqlite3_backup_step	safe	Backup.Step	yes	
 sqlite3_bind_blob	safe	Stmt.BindBlob	yes	
@@ -24,8 +24,8 @@ sqlite3_bind_text	raw			callback
 sqlite3_bind_text16	skipped			utf16
 sqlite3_bind_text64	raw			callback
 sqlite3_bind_value	raw			unclaimed-param:2:const sqlite3_value*
-sqlite3_bind_zeroblob	safe	Stmt.BindZeroblob	yes	
-sqlite3_bind_zeroblob64	safe	Stmt.BindZeroblob64	yes	
+sqlite3_bind_zeroblob	safe	Stmt.BindZeroBlob	yes	
+sqlite3_bind_zeroblob64	safe	Stmt.BindZeroBlob64	yes	
 sqlite3_blob_bytes	safe	Blob.Bytes	yes	
 sqlite3_blob_close	skipped			hand-written
 sqlite3_blob_open	safe	Conn.BlobOpen	yes	
@@ -50,7 +50,7 @@ sqlite3_column_bytes16	skipped			utf16
 sqlite3_column_count	safe	Stmt.ColumnCount	yes	
 sqlite3_column_database_name	safe	Stmt.ColumnDatabaseName	yes	
 sqlite3_column_database_name16	skipped			utf16
-sqlite3_column_decltype	safe	Stmt.ColumnDecltype	yes	
+sqlite3_column_decltype	safe	Stmt.ColumnDeclType	yes	
 sqlite3_column_decltype16	skipped			utf16
 sqlite3_column_double	safe	Stmt.ColumnDouble	yes	
 sqlite3_column_int	safe	Stmt.ColumnInt	yes	
@@ -66,8 +66,8 @@ sqlite3_column_text16	skipped			utf16
 sqlite3_column_type	safe	Stmt.ColumnType	yes	
 sqlite3_column_value	raw			unclaimed-return:sqlite3_value*
 sqlite3_commit_hook	raw			callback
-sqlite3_compileoption_get	safe	CompileoptionGet	yes	
-sqlite3_compileoption_used	safe	CompileoptionUsed	yes	
+sqlite3_compileoption_get	safe	CompileOptionGet	yes	
+sqlite3_compileoption_used	safe	CompileOptionUsed	yes	
 sqlite3_complete	safe	Complete	yes	
 sqlite3_complete16	skipped			utf16
 sqlite3_config	skipped			variadic
@@ -84,13 +84,13 @@ sqlite3_create_module_v2	raw			unclaimed-param:2:const sqlite3_module*
 sqlite3_create_window_function	raw			unclaimed-param:4:void*
 sqlite3_data_count	safe	Stmt.DataCount	yes	
 sqlite3_database_file_object	raw			unclaimed-return:sqlite3_file*
-sqlite3_db_cacheflush	safe	Conn.DBCacheflush	yes	
+sqlite3_db_cacheflush	safe	Conn.DBCacheFlush	yes	
 sqlite3_db_config	skipped			variadic
 sqlite3_db_filename	safe	Conn.DBFilename	yes	
 sqlite3_db_handle	skipped			hand-written
 sqlite3_db_mutex	raw			unclaimed-return:sqlite3_mutex*
 sqlite3_db_name	safe	Conn.DBName	yes	
-sqlite3_db_readonly	safe	Conn.DBReadonly	yes	
+sqlite3_db_readonly	safe	Conn.DBReadOnly	yes	
 sqlite3_db_release_memory	safe	Conn.DBReleaseMemory	yes	
 sqlite3_db_status	safe	Conn.DBStatus	yes	
 sqlite3_db_status64	safe	Conn.DBStatus64	yes	
@@ -99,15 +99,15 @@ sqlite3_deserialize	raw			unclaimed-param:2:unsigned char*
 sqlite3_drop_modules	raw			unclaimed-param:1:const char**
 sqlite3_enable_load_extension	safe	Conn.EnableLoadExtension	yes	
 sqlite3_enable_shared_cache	raw			ambiguous-int-return
-sqlite3_errcode	safe	Conn.Errcode	yes	
-sqlite3_errmsg	safe	Conn.Errmsg	yes	
+sqlite3_errcode	safe	Conn.ErrCode	yes	
+sqlite3_errmsg	safe	Conn.ErrMsg	yes	
 sqlite3_errmsg16	skipped			utf16
 sqlite3_error_offset	safe	Conn.ErrorOffset	yes	
-sqlite3_errstr	safe	Errstr	yes	
+sqlite3_errstr	safe	ErrString	yes	
 sqlite3_exec	skipped			hand-written
 sqlite3_expanded_sql	safe	Stmt.ExpandedSQL	yes	
 sqlite3_expired	skipped			deprecated
-sqlite3_extended_errcode	safe	Conn.ExtendedErrcode	yes	
+sqlite3_extended_errcode	safe	Conn.ExtendedErrCode	yes	
 sqlite3_extended_result_codes	safe	Conn.ExtendedResultCodes	yes	
 sqlite3_file_control	raw			unclaimed-param:3:void*
 sqlite3_filename_database	raw			unclaimed-param:0:sqlite3_filename
@@ -117,7 +117,7 @@ sqlite3_finalize	skipped			hand-written
 sqlite3_free	raw			unclaimed-param:0:void*
 sqlite3_free_filename	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_free_table	raw			unclaimed-param:0:char**
-sqlite3_get_autocommit	safe	Conn.GetAutocommit	yes	
+sqlite3_get_autocommit	safe	Conn.Autocommit	yes	
 sqlite3_get_auxdata	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_get_clientdata	raw			unclaimed-return:void*
 sqlite3_get_table	raw			unclaimed-param:2:char***
@@ -130,16 +130,16 @@ sqlite3_is_interrupted	safe	Conn.IsInterrupted	yes
 sqlite3_keyword_check	raw			ambiguous-int-return
 sqlite3_keyword_count	safe	KeywordCount	yes	
 sqlite3_keyword_name	raw			unclaimed-param:1:const char**
-sqlite3_last_insert_rowid	safe	Conn.LastInsertRowid	yes	
-sqlite3_libversion	safe	Libversion	yes	
-sqlite3_libversion_number	safe	LibversionNumber	yes	
+sqlite3_last_insert_rowid	safe	Conn.LastInsertRowID	yes	
+sqlite3_libversion	safe	LibVersion	yes	
+sqlite3_libversion_number	safe	LibVersionNumber	yes	
 sqlite3_limit	safe	Conn.Limit	yes	
 sqlite3_load_extension	safe	Conn.LoadExtension	yes	
 sqlite3_log	skipped			variadic
 sqlite3_malloc	raw			unclaimed-return:void*
 sqlite3_malloc64	raw			unclaimed-return:void*
 sqlite3_memory_alarm	skipped			deprecated
-sqlite3_memory_highwater	safe	MemoryHighwater	yes	
+sqlite3_memory_highwater	safe	MemoryHighWater	yes	
 sqlite3_memory_used	safe	MemoryUsed	yes	
 sqlite3_mprintf	skipped			variadic
 sqlite3_msize	raw			unclaimed-param:0:void*
@@ -165,7 +165,7 @@ sqlite3_prepare16_v3	skipped			utf16
 sqlite3_prepare_v2	skipped			hand-written
 sqlite3_prepare_v3	skipped			hand-written
 sqlite3_preupdate_blobwrite	raw			ambiguous-int-return
-sqlite3_preupdate_count	safe	Conn.PreupdateCount	yes	
+sqlite3_preupdate_count	skipped			only valid inside a preupdate callback (MR3c)
 sqlite3_preupdate_depth	raw			ambiguous-int-return
 sqlite3_preupdate_hook	raw			callback
 sqlite3_preupdate_new	raw			unclaimed-param:2:sqlite3_value**
@@ -208,7 +208,7 @@ sqlite3_set_authorizer	raw			callback
 sqlite3_set_auxdata	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_set_clientdata	raw			unclaimed-param:2:void*
 sqlite3_set_errmsg	raw			ambiguous-int-return
-sqlite3_set_last_insert_rowid	safe	Conn.SetLastInsertRowid	yes	
+sqlite3_set_last_insert_rowid	safe	Conn.SetLastInsertRowID	yes	
 sqlite3_setlk_timeout	raw			ambiguous-int-return
 sqlite3_shutdown	safe	Shutdown	yes	
 sqlite3_sleep	raw			ambiguous-int-return
@@ -220,17 +220,17 @@ sqlite3_snapshot_recover	raw			ambiguous-int-return
 sqlite3_snprintf	skipped			variadic
 sqlite3_soft_heap_limit	skipped			deprecated
 sqlite3_soft_heap_limit64	safe	SoftHeapLimit64	yes	
-sqlite3_sourceid	safe	Sourceid	yes	
+sqlite3_sourceid	safe	SourceID	yes	
 sqlite3_sql	safe	Stmt.SQL	yes	
 sqlite3_status	safe	Status	yes	
 sqlite3_status64	safe	Status64	yes	
 sqlite3_step	skipped			hand-written
 sqlite3_stmt_busy	safe	Stmt.Busy	yes	
 sqlite3_stmt_explain	raw			ambiguous-int-return
-sqlite3_stmt_isexplain	safe	Stmt.Isexplain	yes	
-sqlite3_stmt_readonly	safe	Stmt.Readonly	yes	
+sqlite3_stmt_isexplain	safe	Stmt.IsExplain	yes	
+sqlite3_stmt_readonly	safe	Stmt.ReadOnly	yes	
 sqlite3_stmt_scanstatus	raw			unclaimed-param:3:void*
-sqlite3_stmt_scanstatus_reset	safe	Stmt.ScanstatusReset	yes	
+sqlite3_stmt_scanstatus_reset	safe	Stmt.ScanStatusReset	yes	
 sqlite3_stmt_scanstatus_v2	raw			unclaimed-param:4:void*
 sqlite3_stmt_status	safe	Stmt.Status	yes	
 sqlite3_str_append	raw			unclaimed-param:0:sqlite3_str*
@@ -301,7 +301,7 @@ sqlite3_vtab_in_next	raw			unclaimed-param:0:sqlite3_value*
 sqlite3_vtab_nochange	raw			unclaimed-param:0:sqlite3_context*
 sqlite3_vtab_on_conflict	raw			ambiguous-int-return
 sqlite3_vtab_rhs_value	raw			unclaimed-param:0:sqlite3_index_info*
-sqlite3_wal_autocheckpoint	safe	Conn.WALAutocheckpoint	yes	
+sqlite3_wal_autocheckpoint	safe	Conn.WALAutoCheckpoint	yes	
 sqlite3_wal_checkpoint	safe	Conn.WALCheckpoint	yes	
 sqlite3_wal_checkpoint_v2	safe	Conn.WALCheckpointV2	yes	
 sqlite3_wal_hook	raw			callback
