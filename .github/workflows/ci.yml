@@ -1,0 +1,61 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if pacman -Syu --noconfirm && pacman -S --noconfirm git go sqlite gcc; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
+      - uses: actions/checkout@v7.0.1
+      - name: Allow git commands in container checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Set up pinned Go toolchain
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Cache Go modules
+        uses: actions/cache@v6
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-mod-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-mod-
+      - name: Vet
+        env:
+          CGO_ENABLED: "0"
+        run: go vet ./...
+      - name: Build
+        env:
+          CGO_ENABLED: "0"
+        run: go build ./...
+      - name: Unit tests
+        env:
+          CGO_ENABLED: "0"
+        run: go test -count=1 ./...
+      - name: Integration tests with race detector
+        run: go test -count=1 -race -tags integration ./...
+      - name: Generated files are up to date
+        run: |
+          go generate ./...
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
