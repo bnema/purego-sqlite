@@ -45,7 +45,9 @@ FOO_API int foo_item_size(foo_item*);
 			{Pattern: "foo_version", Kind: classify.Value},
 			{Pattern: "foo_item_size", Kind: classify.Value},
 			{Pattern: "foo_find", Kind: classify.Value},
-			{Pattern: "foo_*", Kind: classify.RC},
+			{Pattern: "foo_timeout", Kind: classify.RC},
+			{Pattern: "foo_init", Kind: classify.RC},
+			{Pattern: "foo_load", Kind: classify.RC},
 		},
 		Annotations: map[string]classify.Annotation{
 			"foo_find": {Nullable: []int{2}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}}},
@@ -67,7 +69,7 @@ FOO_API int foo_item_size(foo_item*);
 		GeneratorName:  "foogen",
 		CTypes:         map[string]string{"int": "int32", "long long": "int64", "const char*": "string"},
 		ReturnTypes:    map[string]string{"char*": "*byte"},
-		ParamOverrides: map[string]map[int]string{"foo_find": {2: "*byte"}},
+		ParamOverrides: map[string]map[int]ParamOverride{"foo_find": {2: {From: "const char*", To: "*byte"}}},
 	}
 	w := Wrappers{
 		PackageName: "foo", CAPIImportPath: "example.org/foo/internal/foocapi",
@@ -158,7 +160,7 @@ FOO_API int foo_item_step(foo_item*, int n);
 			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}},
 			{CType: "foo_item", GoType: "Item", StripPrefixes: []string{"foo_item_"}},
 		},
-		IntReturns: []classify.IntReturnRule{{Pattern: "foo_*", Kind: classify.RC}},
+		IntReturns: []classify.IntReturnRule{{Pattern: "foo_get", Kind: classify.RC}, {Pattern: "foo_item_close", Kind: classify.RC}, {Pattern: "foo_item_open", Kind: classify.RC}, {Pattern: "foo_item_step", Kind: classify.RC}, {Pattern: "foo_put", Kind: classify.RC}, {Pattern: "foo_put64", Kind: classify.RC}, {Pattern: "foo_stat", Kind: classify.RC}},
 		Annotations: map[string]classify.Annotation{
 			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}},
 			"foo_put":       {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2, Transient: true}}},
@@ -211,6 +213,7 @@ FOO_API int foo_item_step(foo_item*, int n);
 		"return 0, 0, cErr",
 		"var cArg2 int32\n\tvar cArg3 int64\n\tcRC := foocapi.FooStat(cHandle, cArg1, &cArg2, &cArg3)",
 		"return 0, 0, db.lastError(cRC)\n\t}\n\treturn int(cArg2), cArg3, nil",
+		"if foocapi.FooItemClose == nil {\n\t\treturn nil, notAvailable(\"foo_item_close\")\n\t}\n\tvar cArg2 unsafe.Pointer",
 		"func (db *DB) ItemOpen(name string) (*Item, error) {",
 		"var cArg2 unsafe.Pointer\n\tcRC := foocapi.FooItemOpen(cHandle, name, unsafe.Pointer(&cArg2))",
 		"if cArg2 != nil && foocapi.FooItemClose != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, cErr",
@@ -289,6 +292,17 @@ func TestWrapperShadowingTypeChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = plan.RenderWrappers(Outputs{}, bindings, Wrappers{CAPIImportPath: "example.org/raw", FuncsPath: "foo.go"}, nil); err == nil || !strings.Contains(err.Error(), "no lowered raw symbol") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestReservedReceiverVariable(t *testing.T) {
+	plan, err := PlanRaw(&cmodel.Header{}, Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = plan.RenderWrappers(Outputs{}, nil, Wrappers{CAPIImportPath: "example.org/capi", Receivers: []WrapperReceiver{{GoType: "DB", Var: "capi"}}}, nil)
+	if err == nil || !strings.Contains(err.Error(), "reserved receiver variable") {
 		t.Fatalf("got %v", err)
 	}
 }

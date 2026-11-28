@@ -84,14 +84,11 @@ func run(header, srcRoot, outDir string) error {
 		return err
 	}
 	for _, d := range hdr.Unsupported {
-		name := fmt.Sprintf("<header:%d>", d.Line)
-		if found := declarationName.FindString(d.Text); found != "" {
-			name = found
+		name := d.CName
+		if name == "" {
+			name = d.Text
 		}
 		bindings = append(bindings, classify.Binding{Func: cmodel.Function{CName: name}, Status: classify.Unsupported, Reason: fmt.Sprintf("header:%d: %s: %s", d.Line, d.Reason, d.Text)})
-	}
-	if err := outputs.Add(wrappedSymbols, classify.WrappedSymbols(bindings, pending)); err != nil {
-		return err
 	}
 	if err := outputs.Add(coverageReport, classify.Report(bindings, pending)); err != nil {
 		return err
@@ -130,8 +127,8 @@ func classifyHeader(hdr *cmodel.Header, srcRoot string, partial bool) ([]classif
 // nullableOverrides lowers every Nullable string parameter of the
 // classification spec to *byte in the raw bindings, so the spec remains the
 // single source of truth for NULL-able parameters.
-func nullableOverrides(base map[string]map[int]string, spec classify.Spec) (map[string]map[int]string, error) {
-	out := make(map[string]map[int]string, len(base))
+func nullableOverrides(base map[string]map[int]emit.ParamOverride, spec classify.Spec) (map[string]map[int]emit.ParamOverride, error) {
+	out := make(map[string]map[int]emit.ParamOverride, len(base))
 	for name, params := range base {
 		out[name] = maps.Clone(params)
 	}
@@ -140,12 +137,12 @@ func nullableOverrides(base map[string]map[int]string, spec classify.Spec) (map[
 		indices := nullable[name]
 		for _, i := range indices {
 			if prev, ok := out[name][i]; ok {
-				return nil, fmt.Errorf("%s parameter %d: nullable annotation conflicts with parameter override %q", name, i, prev)
+				return nil, fmt.Errorf("%s parameter %d: nullable annotation conflicts with parameter override %v", name, i, prev)
 			}
 			if out[name] == nil {
-				out[name] = make(map[int]string)
+				out[name] = make(map[int]emit.ParamOverride)
 			}
-			out[name][i] = "*byte"
+			out[name][i] = emit.ParamOverride{From: "const char*", To: "*byte"}
 		}
 	}
 	return out, nil

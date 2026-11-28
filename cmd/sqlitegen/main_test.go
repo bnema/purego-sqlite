@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -13,6 +14,7 @@ import (
 	"testing"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/classify"
+	"bnema.dev/purego-sqlite/internal/bindgen/emit"
 )
 
 func TestGeneratedFiles(t *testing.T) {
@@ -57,10 +59,22 @@ func TestGeneratedFiles(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{coverageReport, wrappedSymbols} {
-		if !generated[path] {
-			t.Errorf("%s was not emitted by the generator", path)
-		}
+	if !generated[coverageReport] {
+		t.Fatalf("missing %s", coverageReport)
+	}
+	if generated[wrappedSymbols] {
+		t.Fatalf("generator rewrote %s", wrappedSymbols)
+	}
+	report, err := os.ReadFile(filepath.Join(out, coverageReport))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inventory, err := os.ReadFile(filepath.Join(root, wrappedSymbols))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := checkWrappedInventory(string(report), string(inventory)); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -78,14 +92,10 @@ func TestCoverageRatchet(t *testing.T) {
 		t.Fatalf("malformed coverage report header: %q", lines[:min(2, len(lines))])
 	}
 	unclassified := 0
-	var wrapped []string
 	for _, line := range lines[2:] {
 		fields := strings.Split(line, "\t")
 		if len(fields) != 5 {
 			t.Fatalf("malformed coverage row %q", line)
-		}
-		if fields[3] == "yes" {
-			wrapped = append(wrapped, fields[0])
 		}
 		if fields[1] == "unsupported" || classify.Unclassified(fields[4]) {
 			unclassified++
@@ -94,12 +104,36 @@ func TestCoverageRatchet(t *testing.T) {
 	if unclassified != maxUnclassified {
 		t.Errorf("%d unresolved declarations, want exactly %d; lower the ratchet for an improvement", unclassified, maxUnclassified)
 	}
-	inventory, err := os.ReadFile(filepath.Join("..", "..", wrappedSymbols))
-	if err != nil {
-		t.Fatal(err)
+}
+
+func checkWrappedInventory(report, expected string) error {
+	var wrapped []string
+	pending := 0
+	for _, line := range strings.Split(strings.TrimSuffix(report, "\n"), "\n")[2:] {
+		fields := strings.Split(line, "\t")
+		if len(fields) != 5 {
+			return fmt.Errorf("malformed coverage row %q", line)
+		}
+		switch fields[3] {
+		case "yes":
+			wrapped = append(wrapped, fields[0])
+		case "no":
+			pending++
+		}
 	}
-	if string(inventory) != strings.Join(wrapped, "\n")+"\n" {
-		t.Errorf("%s disagrees with the wrapped coverage rows", wrappedSymbols)
+	if pending != 0 {
+		return fmt.Errorf("%d pending wrappers; want zero", pending)
+	}
+	if strings.Join(wrapped, "\n") != strings.TrimSuffix(expected, "\n") {
+		return fmt.Errorf("wrapped symbols differ from %s", wrappedSymbols)
+	}
+	return nil
+}
+
+func TestWrappedSymbolDisappearing(t *testing.T) {
+	report := "# coverage\nc_name\tstatus\tgo_symbol\twrapper\treason\nfoo\tskipped\t\t\tpolicy\n"
+	if err := checkWrappedInventory(report, "foo\n"); err == nil {
+		t.Fatal("missing wrapper was accepted")
 	}
 }
 
@@ -148,18 +182,18 @@ SQLITE_API int sqlite3_unknown(int, ...);
 
 func TestNullableOverrides(t *testing.T) {
 	spec := classify.Spec{Annotations: map[string]classify.Annotation{"sqlite3_txn_state": {Nullable: []int{1}}}}
-	base := map[string]map[int]string{"sqlite3_vsnprintf": {1: "*byte"}}
+	base := map[string]map[int]emit.ParamOverride{"sqlite3_vsnprintf": {1: {From: "char*", To: "*byte"}}}
 	got, err := nullableOverrides(base, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["sqlite3_txn_state"][1] != "*byte" || got["sqlite3_vsnprintf"][1] != "*byte" {
+	if got["sqlite3_txn_state"][1].To != "*byte" || got["sqlite3_vsnprintf"][1].To != "*byte" {
 		t.Fatalf("overrides: %v", got)
 	}
 	if _, ok := base["sqlite3_txn_state"]; ok {
 		t.Fatal("base overrides were modified")
 	}
-	base["sqlite3_txn_state"] = map[int]string{1: "uintptr"}
+	base["sqlite3_txn_state"] = map[int]emit.ParamOverride{1: {From: "const char*", To: "uintptr"}}
 	if _, err := nullableOverrides(base, spec); err == nil || !strings.Contains(err.Error(), "conflicts") {
 		t.Fatalf("got %v, want conflict", err)
 	}
@@ -171,6 +205,8 @@ func TestInvalidPartialHeaderDoesNotWrite(t *testing.T) {
 	for _, tc := range []struct{ decl, want string }{
 		{"SQLITE_API int sqlite3_vsnprintf(int,int,const char*, int);", "incompatible parameter override"},
 		{"SQLITE_API int sqlite3_txn_state(sqlite3*,int);", "nullable"},
+		{"SQLITE_API double sqlite3_changes(sqlite3*);", "integer return policy"},
+		{"#define SQLITE_OK 0\n#define SQLITE_DONE 2147483648\nSQLITE_API int sqlite3_backup_step(sqlite3_backup*,int);", "done constant"},
 		{"#define SQLITE_OK 0\n#define SQLITE_DONE 0\nSQLITE_API int sqlite3_backup_step(sqlite3_backup*,int);", "done constant"},
 	} {
 		if err := os.WriteFile(header, []byte(tc.decl), 0600); err != nil {

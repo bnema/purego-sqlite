@@ -32,7 +32,7 @@ func Report(bindings []Binding, pending map[string]string) string {
 				wrapper, reason = "no", why
 			}
 		}
-		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\t%s\n", b.Func.CName, b.Status, symbol, wrapper, tsvField(reason))
+		fmt.Fprintf(&sb, "%s\t%s\t%s\t%s\t%s\n", tsvField(b.Func.CName), b.Status, symbol, wrapper, tsvField(reason))
 	}
 	return sb.String()
 }
@@ -45,19 +45,4 @@ func tsvField(s string) string {
 // rather than a deliberate policy such as a skip or a callback.
 func Unclassified(reason string) bool {
 	return strings.HasPrefix(reason, "ambiguous-") || strings.HasPrefix(reason, "unclaimed")
-}
-
-// WrappedSymbols lists C names actually emitted as public wrappers.
-func WrappedSymbols(bindings []Binding, pending map[string]string) string {
-	var names []string
-	for _, b := range bindings {
-		if _, pending := pending[b.Func.CName]; b.Status == Safe && !pending {
-			names = append(names, b.Func.CName)
-		}
-	}
-	sort.Strings(names)
-	if len(names) == 0 {
-		return ""
-	}
-	return strings.Join(names, "\n") + "\n"
 }

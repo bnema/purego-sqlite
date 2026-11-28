@@ -2,6 +2,8 @@ package cmodel
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -21,7 +23,8 @@ func SelectTypedefs(input []Typedef, choices map[string]string) (Typedefs, error
 		}
 		selected[td.Name] = td
 	}
-	for name, choice := range choices {
+	for _, name := range slices.Sorted(maps.Keys(choices)) {
+		choice := choices[name]
 		// Specs can also operate on partial headers that omit the typedef entirely.
 		for _, td := range input {
 			if td.Name == name && selected[name].Name == "" {

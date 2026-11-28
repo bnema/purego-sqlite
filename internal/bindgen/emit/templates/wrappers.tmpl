@@ -57,7 +57,7 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
 	}
 {{- end}}
-{{- if and .Ctor .Ctor.CDtor}}
+{{- if .Ctor}}
  if {{$.CAPI}}.{{.Ctor.Dtor}} == nil {
   return {{.ZeroReturn (printf "%s(%q)" $.Helpers.NotAvailable .Ctor.CDtor)}}
  }

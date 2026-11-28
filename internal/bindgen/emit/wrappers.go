@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -38,9 +39,9 @@ type WrapperReceiver struct {
 	// %[1]s, the new raw handle, and %[2]s, the receiver of the constructing
 	// method (empty without one). Constructors returning this handle are
 	// emitted only when Construct is set.
-	Construct   string
-	Dtor        string // raw function variable releasing a handle after a failed constructor
-	RequireDtor bool   // require cleanup symbol before constructing
+	Construct string
+	Dtor      string // raw function variable releasing a handle after a failed constructor
+
 }
 
 // WrapperHelpers names hand-written helpers called by generated code.
@@ -248,6 +249,9 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 	receivers := map[string]*WrapperReceiver{}
 	for i := range w.Receivers {
 		r := &w.Receivers[i]
+		if !token.IsIdentifier(r.Var) || r.Var == "_" || reservedWrapperNames(capi, w.Helpers)[r.Var] || strings.HasPrefix(r.Var, "cArg") {
+			return nil, fmt.Errorf("%s: invalid or reserved receiver variable %q", r.GoType, r.Var)
+		}
 		receivers[r.GoType] = r
 		files[r.GoType] = newFile()
 		paths = append(paths, r.Path)
@@ -277,7 +281,7 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 				seen[v.ExactString()] = true
 			}
 		}
-		if err := p.validateDoneCodes(b, w.SuccessCode); err != nil {
+		if err := p.validateDoneCodes(b, w.SuccessCode, raw.ReturnGoType); err != nil {
 			return nil, err
 		}
 		m, reason, err := lowerWrapper(b, raw, defs, w, receivers, capi)
@@ -292,9 +296,7 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 			found := false
 			for _, f := range p.functions {
 				if f.GoName == m.Ctor.Dtor && len(f.Params) == 1 && f.Params[0].GoType == "unsafe.Pointer" && f.Params[0].CType == m.Ctor.CType && (f.ReturnGoType == "int32" || f.ReturnGoType == "") {
-					if m.Recv != nil && receivers[m.Ctor.Type].RequireDtor {
-						m.Ctor.CDtor = f.CName
-					}
+					m.Ctor.CDtor = f.CName
 					found = true
 					break
 				}
@@ -331,23 +333,62 @@ func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w
 	return pending, nil
 }
 
-func (p *RawPlan) validateDoneCodes(b classify.Binding, success string) error {
+func (p *RawPlan) validateDoneCodes(b classify.Binding, success, goType string) error {
 	if len(b.Results) == 0 || b.Results[len(b.Results)-1].Kind != classify.ResultCode {
 		return nil
 	}
 	value := p.constants[success]
-	if value == nil || value.Kind() != constant.Int {
+	if !fitsResultCode(value, goType) {
 		return fmt.Errorf("%s: invalid success constant %s", b.Func.CName, success)
 	}
 	seen := map[string]bool{value.ExactString(): true}
 	for _, code := range b.DoneCodes {
 		v := p.constants[code]
-		if v == nil || v.Kind() != constant.Int || seen[v.ExactString()] {
+		if !fitsResultCode(v, goType) || seen[v.ExactString()] {
 			return fmt.Errorf("%s: invalid or duplicate done constant %s", b.Func.CName, code)
 		}
 		seen[v.ExactString()] = true
 	}
 	return nil
+}
+
+func fitsResultCode(v constant.Value, typ string) bool {
+	if v == nil || v.Kind() != constant.Int {
+		return false
+	}
+	switch typ {
+	case "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64":
+		if bits, ok := strings.CutPrefix(typ, "uint"); ok {
+			n, _ := strconv.Atoi(bits)
+			_, err := strconv.ParseUint(v.ExactString(), 10, n)
+			return err == nil
+		}
+		n, _ := strconv.Atoi(strings.TrimPrefix(typ, "int"))
+		_, err := strconv.ParseInt(v.ExactString(), 10, n)
+		return err == nil
+	case "int", "uint", "uintptr": // portable across both 32- and 64-bit targets
+		if typ == "int" {
+			return fitsResultCode(v, "int32")
+		}
+		return fitsResultCode(v, "uint32")
+	default:
+		return false
+	}
+}
+
+func reservedWrapperNames(capi string, helpers WrapperHelpers) map[string]bool {
+	reserved := map[string]bool{capi: true, "runtime": true, "unsafe": true}
+	for _, name := range types.Universe.Names() {
+		reserved[name] = true
+	}
+	h := helpers
+	for _, name := range []string{h.StaticError, h.Load, h.NotAvailable, h.Int32, h.Clamp, h.RangeError, h.BufferError, h.Nullable, h.PtrString, h.AddrString, h.OwnedString, h.Errmsg, h.Transient, h.BytesPtr, h.Uint64} {
+		reserved[name] = true
+	}
+	for _, l := range wrapperLocals {
+		reserved[l] = true
+	}
+	return reserved
 }
 
 func countMethods(files map[string]*wrapperFile) int {
@@ -406,17 +447,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs,
 		v, ok := w.PublicTypes[cmodel.Spelling(r)]
 		return v, ok, nil
 	}
-	reserved := map[string]bool{capi: true, "runtime": true, "unsafe": true}
-	for _, name := range types.Universe.Names() {
-		reserved[name] = true
-	}
-	h := w.Helpers
-	for _, name := range []string{h.StaticError, h.Load, h.NotAvailable, h.Int32, h.Clamp, h.RangeError, h.BufferError, h.Nullable, h.PtrString, h.AddrString, h.OwnedString, h.Errmsg, h.Transient, h.BytesPtr, h.Uint64} {
-		reserved[name] = true
-	}
-	for _, l := range wrapperLocals {
-		reserved[l] = true
-	}
+	reserved := reservedWrapperNames(capi, w.Helpers)
 	if m.Recv != nil {
 		reserved[m.Recv.Var] = true
 	}

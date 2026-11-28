@@ -124,6 +124,19 @@ func Classify(functions []cmodel.Function, defs cmodel.Typedefs, spec Spec) ([]B
 	bindings := make([]Binding, 0, len(functions))
 	symbols := make(map[string]string)
 	for _, fn := range functions {
+		ann := spec.Annotations[fn.CName]
+		for _, rule := range spec.IntReturns {
+			if matched, _ := path.Match(rule.Pattern, fn.CName); matched {
+				if err := c.validateIntReturn(fn); err != nil {
+					return nil, err
+				}
+			}
+		}
+		if ann.Return != 0 || len(ann.DoneCodes) > 0 || ann.UnrecordedErrors {
+			if err := c.validateIntReturn(fn); err != nil {
+				return nil, err
+			}
+		}
 		if err := c.validateClaims(fn, spec.Annotations[fn.CName]); err != nil {
 			return nil, err
 		}
@@ -419,4 +432,15 @@ func (c classifier) goName(cname string, recv *Handle, ann Annotation) string {
 		}
 	}
 	return naming.Pascal(cname, c.spec.Initialisms)
+}
+
+func (c classifier) validateIntReturn(fn cmodel.Function) error {
+	r, err := c.defs.Resolve(fn.ReturnType)
+	if err != nil {
+		return fmt.Errorf("%s: resolve integer return policy: %w", fn.CName, err)
+	}
+	if r.Kind != cmodel.TypeScalar || r.Name != "int" {
+		return fmt.Errorf("%s: integer return policy requires C int, got %s", fn.CName, cmodel.Spelling(r))
+	}
+	return nil
 }

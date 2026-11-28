@@ -24,10 +24,10 @@ func TestGenerateSafety(t *testing.T) {
 		{"unmapped", "FOO_API mystery foo_bad(void);", `foo_bad return: unmapped by-value type "mystery"`, nil},
 		{"unmapped param", "FOO_API void foo_bad(mystery value);", `foo_bad parameter 0: unmapped by-value type "mystery"`, nil},
 		{"unknown override", "FOO_API void foo_ok(void);", "unknown function foo_bad", func(c *Config, _ *cparse.Config) {
-			c.ParamOverrides = map[string]map[int]string{"foo_bad": {0: "*byte"}}
+			c.ParamOverrides = map[string]map[int]ParamOverride{"foo_bad": {0: {From: "char*", To: "*byte"}}}
 		}},
 		{"bad index", "FOO_API void foo_ok(void);", "index 0 out of range", func(c *Config, _ *cparse.Config) {
-			c.ParamOverrides = map[string]map[int]string{"foo_ok": {0: "*byte"}}
+			c.ParamOverrides = map[string]map[int]ParamOverride{"foo_ok": {0: {From: "char*", To: "*byte"}}}
 		}},
 		{"bad path", "FOO_API void foo_ok(void);", "non-local output path", func(c *Config, _ *cparse.Config) { c.Files = append(c.Files, File{"functions.tmpl", "../escape.go"}) }},
 		{"bad function name", "FOO_API void foo_ok(void);", "invalid Go function name", func(p *Config, _ *cparse.Config) { p.NameTransform = func(string) string { return "not-valid" } }},
@@ -92,7 +92,7 @@ func TestGeneratedSignaturesTypeCheck(t *testing.T) {
 	cfg, pc := safetyConfig()
 	cfg.TypedefChoice = map[string]string{"foo_cb": "funcptr"}
 	cfg.ReturnTypes = map[string]string{"char*": "*byte"}
-	cfg.ParamOverrides = map[string]map[int]string{"foo_write": {0: "*byte"}}
+	cfg.ParamOverrides = map[string]map[int]ParamOverride{"foo_write": {0: {From: "char*", To: "*byte"}}}
 	h := cparse.Parse([]byte(`
 typedef char *foo_buf;
 typedef foo_buf foo_alias;

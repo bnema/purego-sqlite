@@ -80,7 +80,7 @@ const (
 
 var emitConfig = emit.Config{
 	MaxSyscallArgs: 15, // purego Linux ppc64le marshals only a1 through a15
-	ParamOverrides: map[string]map[int]string{"sqlite3_vsnprintf": {1: "*byte"}},
+	ParamOverrides: map[string]map[int]emit.ParamOverride{"sqlite3_vsnprintf": {1: {From: "char*", To: "*byte"}}},
 	CTypes: map[string]string{
 		"void":                 "",
 		"int":                  "int32",
@@ -136,8 +136,6 @@ var emitConfig = emit.Config{
 // coverageReport is the classification report path relative to the output root.
 const coverageReport = "cmd/sqlitegen/coverage_gen.tsv"
 const wrappedSymbols = "cmd/sqlitegen/wrapped_symbols.txt"
-
-var declarationName = regexp.MustCompile(parseConfig.FunctionNamePattern)
 
 // targetDir holds the hand-written public API checked for name collisions.
 const targetDir = "sqlite"
@@ -471,7 +469,7 @@ var wrappers = emit.Wrappers{
 		{GoType: "Conn", Var: "db", Path: "sqlite/conn_gen.go"},
 		{GoType: "Stmt", Var: "s", Path: "sqlite/stmt_gen.go"},
 		// Blobs report errors on, and must not outlive, their connection.
-		{GoType: "Blob", Var: "b", Path: "sqlite/blob_gen.go", Construct: "&Blob{ptr: %[1]s, db: %[2]s}", Dtor: "Sqlite3BlobClose", RequireDtor: true},
+		{GoType: "Blob", Var: "b", Path: "sqlite/blob_gen.go", Construct: "&Blob{ptr: %[1]s, db: %[2]s}", Dtor: "Sqlite3BlobClose"},
 		{GoType: "Backup", Var: "bk", Path: "sqlite/backup_gen.go"},
 	},
 	PublicTypes: map[string]string{

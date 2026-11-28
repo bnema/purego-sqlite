@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"go/parser"
 	"go/token"
 	"maps"
 	"slices"
@@ -78,7 +79,7 @@ func lowerABI(fn cmodel.Function, defs cmodel.Typedefs, cfg Config) (loweredFunc
 			}
 		}
 		if v, ok := cfg.ParamOverrides[fn.CName][i]; ok {
-			dst.GoType = v
+			dst.GoType = v.To
 			continue
 		}
 		dst.GoType, err = lower(p.Type, p.CType, false)
@@ -120,17 +121,14 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 			if i < 0 || ok && i >= len(fn.Params) {
 				return fmt.Errorf("%s: parameter override index %d out of range", name, i)
 			}
-			if strings.TrimSpace(typ) == "" {
-				return fmt.Errorf("%s: empty Go type for parameter %d", name, i)
+			if strings.TrimSpace(typ.From) == "" {
+				return fmt.Errorf("%s: empty C type for parameter %d", name, i)
 			}
-			if typ != "*byte" {
-				return fmt.Errorf("%s: incompatible parameter override %d to %s", name, i, typ)
+			if _, err := parser.ParseExpr(typ.To); err != nil {
+				return fmt.Errorf("%s: invalid Go type for parameter %d: %w", name, i, err)
 			}
-			if !ok {
-				continue
-			}
-			if t := cmodel.Spelling(fn.Params[i].Type); t != "char*" && t != "const char*" {
-				return fmt.Errorf("%s: incompatible parameter override %d: %s to %s", name, i, t, typ)
+			if ok && cmodel.Spelling(fn.Params[i].Type) != typ.From {
+				return fmt.Errorf("%s: incompatible parameter override %d: expected %s, got %s", name, i, typ.From, cmodel.Spelling(fn.Params[i].Type))
 			}
 		}
 		if !ok {

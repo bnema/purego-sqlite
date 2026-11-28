@@ -29,6 +29,7 @@ type parser struct {
 
 // Diagnostic describes unsupported syntax at a physical header line.
 type Diagnostic struct {
+	CName  string // best candidate identified by the parser, if any
 	Line   int
 	Text   string
 	Reason string
@@ -81,7 +82,7 @@ func Parse(data []byte, cfg Config) *Result {
 		f, err := p.parseFunction(decl)
 		if err != nil {
 			if cfg.APIMacro != "" || f.CName != "" {
-				result.Unsupported = append(result.Unsupported, Diagnostic{line.line, line.text, err.Error()})
+				result.Unsupported = append(result.Unsupported, Diagnostic{CName: f.CName, Line: line.line, Text: line.text, Reason: err.Error()})
 			}
 		} else if f.CName != "" {
 			result.Functions = append(result.Functions, f)
@@ -107,7 +108,16 @@ func (p parser) parseFunction(line string) (cmodel.Function, error) {
 	prefix, args, ok := strings.Cut(line, "(")
 	if !ok {
 		if strings.HasSuffix(line, ";") {
-			return cmodel.Function{}, fmt.Errorf("exported variable (unsupported)")
+			decl := strings.TrimSuffix(line, ";")
+			if prefix, _, ok := strings.Cut(decl, "["); ok {
+				decl = prefix
+			}
+			tokens := declaratorToken.FindAllString(decl, -1)
+			var candidate cmodel.Function
+			if len(tokens) > 1 && p.functionName.MatchString(tokens[len(tokens)-1]) {
+				candidate.CName = tokens[len(tokens)-1]
+			}
+			return candidate, fmt.Errorf("exported variable (unsupported)")
 		}
 		return cmodel.Function{}, fmt.Errorf("expected function declaration")
 	}
