@@ -52,8 +52,10 @@ func ownedString(p *byte) string {
 // Error, the message replaces its generic connection message.
 func withErrmsg(err error, msg *byte) error {
 	text := ownedString(msg)
-	if e, ok := err.(*Error); ok && text != "" {
-		e.Msg = text
+	if e, ok := err.(*Error); ok && e != nil && text != "" {
+		copy := *e
+		copy.Msg = text
+		return &copy
 	}
 	return err
 }

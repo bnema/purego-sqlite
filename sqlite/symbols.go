@@ -6,7 +6,7 @@ import (
 	"bnema.dev/purego-sqlite/internal/capi"
 )
 
-// validateRequiredSymbols checks the bindings used by Conn, Stmt, and Rows.
+// validateRequiredSymbols checks the required bindings used by the hand-written API.
 // Other SQLite entry points are optional and may be absent at runtime.
 func validateRequiredSymbols() error {
 	for _, symbol := range []struct {
@@ -14,6 +14,9 @@ func validateRequiredSymbols() error {
 		missing bool
 	}{
 		{"sqlite3_open_v2", capi.Sqlite3OpenV2 == nil},
+		{"sqlite3_backup_finish", capi.Sqlite3BackupFinish == nil},
+		{"sqlite3_backup_init", capi.Sqlite3BackupInit == nil},
+		{"sqlite3_blob_close", capi.Sqlite3BlobClose == nil},
 		{"sqlite3_bind_blob", capi.Sqlite3BindBlob == nil},
 		{"sqlite3_bind_double", capi.Sqlite3BindDouble == nil},
 		{"sqlite3_bind_int64", capi.Sqlite3BindInt64 == nil},

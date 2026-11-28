@@ -226,7 +226,13 @@ var classifySpec = classify.Spec{
 		"sqlite3_backup_init":   {HandWritten: true},
 		"sqlite3_backup_finish": {HandWritten: true},
 		// Step returns SQLITE_DONE once every page is copied.
-		"sqlite3_backup_step": {DoneCodes: []string{"SQLITE_DONE"}},
+		"sqlite3_backup_step":   {DoneCodes: []string{"SQLITE_DONE"}, UnrecordedErrors: true},
+		"sqlite3_db_status":     {UnrecordedErrors: true},
+		"sqlite3_db_status64":   {UnrecordedErrors: true},
+		"sqlite3_status":        {UnrecordedErrors: true},
+		"sqlite3_status64":      {UnrecordedErrors: true},
+		"sqlite3_db_cacheflush": {UnrecordedErrors: true},
+		"sqlite3_limit":         {CheckedArgs: true},
 	},
 	Skips: []classify.SkipRule{
 		{Pattern: "*16*", Reason: "utf16"},
@@ -320,6 +326,7 @@ var wrappers = emit.Wrappers{
 		Int32:        "int32Arg",
 		Clamp:        "clampInt32",
 		RangeError:   "argRangeError",
+		BufferError:  "bufferTooBig",
 		Nullable:     "nullableCString",
 		PtrString:    "goString",
 		AddrString:   "goStringAddr",

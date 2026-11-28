@@ -80,3 +80,7 @@ func bytesPtr(b []byte) unsafe.Pointer {
 func argRangeError(name string) error {
 	return &Error{Code: SQLITE_RANGE, Msg: "argument " + name + " out of range"}
 }
+
+func bufferTooBig() error {
+	return &Error{Code: SQLITE_TOOBIG, Msg: "buffer length exceeds the maximum of 2147483647 bytes"}
+}

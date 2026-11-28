@@ -107,7 +107,7 @@ func (s *Stmt) BindBlob(arg1 int, arg2 []byte) error {
 	cArg2 := bytesPtr(arg2)
 	cArg3, cOK := int32Arg(len(arg2))
 	if !cOK {
-		return argRangeError("arg2")
+		return bufferTooBig()
 	}
 	cRC := capi.Sqlite3BindBlob(cHandle, cArg1, cArg2, cArg3, transientDestructor)
 	runtime.KeepAlive(arg2)

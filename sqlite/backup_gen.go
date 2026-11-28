@@ -31,7 +31,7 @@ func (bk *Backup) Step(nPage int) (done bool, err error) {
 	case capi.SQLITE_DONE:
 		return true, nil
 	}
-	return false, bk.lastError(cRC)
+	return false, staticError(cRC)
 }
 
 // Remaining calls sqlite3_backup_remaining.

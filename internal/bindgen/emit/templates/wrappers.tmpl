@@ -40,12 +40,23 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .Checked}}
 	{{.Local}}, cOK := {{.Expr}}
 	if !cOK {
-		return {{$m.ZeroReturn (printf "%s(%q)" $.Helpers.RangeError .Name)}}
+		return {{if .Buffer}}{{$m.ZeroReturn (printf "%s()" $.Helpers.BufferError)}}{{else}}{{$m.ZeroReturn (printf "%s(%q)" $.Helpers.RangeError .Name)}}{{end}}
 	}
 {{- else}}
 	{{.Local}} := {{.Expr}}
 {{- end}}
 {{- end}}
+{{- if not .IsRC}}
+{{- if .Return}}
+ cRet := {{.Call}}
+{{- else}}
+ {{.Call}}
+{{- end}}
+{{- range .KeepAlive}}
+ runtime.KeepAlive({{.}})
+{{- end}}
+ return {{if .Return}}{{.Return}}, {{end}}nil
+{{- else}}
 {{- range .Locals}}
 	var {{.Name}} {{.Type}}
 {{- end}}
@@ -86,6 +97,7 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		return {{.ZeroReturn (printf "%s(cRC)" .ErrFunc)}}
 	}
 	return {{.OutReturn "" "nil"}}
+{{- end}}
 {{- end}}
 {{- else}}
 {{- if .Recv}}

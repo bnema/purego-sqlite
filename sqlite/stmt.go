@@ -22,6 +22,48 @@ type Stmt struct {
 
 var errStmtClosed = &Error{Code: SQLITE_MISUSE, Msg: "statement is closed"}
 
+// Step advances the statement using its current bindings. It returns true
+// when a row is available and false, nil when execution is complete.
+func (s *Stmt) Step() (row bool, err error) {
+	ptr, err := s.handle()
+	if err != nil {
+		return false, err
+	}
+	switch rc := capi.Sqlite3Step(ptr); rc {
+	case capi.SQLITE_ROW:
+		return true, nil
+	case capi.SQLITE_DONE:
+		return false, nil
+	default:
+		return false, s.lastError(rc)
+	}
+}
+
+// Reset resets the statement for reuse without clearing its bindings. It
+// reports any error from the previous execution.
+func (s *Stmt) Reset() error {
+	ptr, err := s.handle()
+	if err != nil {
+		return err
+	}
+	if rc := capi.Sqlite3Reset(ptr); rc != capi.SQLITE_OK {
+		return s.lastError(rc)
+	}
+	return nil
+}
+
+// ClearBindings sets all bind parameters to NULL.
+func (s *Stmt) ClearBindings() error {
+	ptr, err := s.handle()
+	if err != nil {
+		return err
+	}
+	if rc := capi.Sqlite3ClearBindings(ptr); rc != capi.SQLITE_OK {
+		return s.lastError(rc)
+	}
+	return nil
+}
+
 // Exec executes the prepared statement with the given arguments.
 func (s *Stmt) Exec(args ...any) (*Result, error) {
 	if err := s.bind(args); err != nil {
@@ -82,8 +124,8 @@ func (s *Stmt) Close() error {
 
 // bind binds arguments to the prepared statement. SQLite uses 1-based indices.
 func (s *Stmt) bind(args []any) error {
-	if s == nil || s.ptr == nil || s.db.ptr == nil {
-		return errStmtClosed
+	if _, err := s.handle(); err != nil {
+		return err
 	}
 	if len(args) != s.NumInput() {
 		return fmt.Errorf("sqlite3: expected %d arguments, got %d", s.NumInput(), len(args))
@@ -126,7 +168,7 @@ func (s *Stmt) bind(args []any) error {
 				rc = capi.Sqlite3BindZeroblob(s.ptr, idx, 0)
 			} else {
 				if len(v) > math.MaxInt32 {
-					return fmt.Errorf("blob too large (%d bytes)", len(v))
+					return bufferTooBig()
 				}
 				rc = capi.Sqlite3BindBlob(s.ptr, idx, unsafe.Pointer(&v[0]), int32(len(v)), transientDestructor)
 			}

@@ -14,10 +14,12 @@ import (
 )
 
 // Conn is an open SQLite database connection. A Conn must not be copied.
+// A Conn is not safe for concurrent use except for Interrupt.
 // Close all Rows and Stmt values before closing their Conn.
 type Conn struct {
-	noCopy noCopy
-	ptr    unsafe.Pointer // sqlite3* handle
+	noCopy      noCopy
+	interruptMu sync.Mutex     // protects the handle against Interrupt racing with Close
+	ptr         unsafe.Pointer // sqlite3* handle
 }
 
 // The first Open call loads SQLite and registers its symbols.
@@ -77,12 +79,16 @@ func OpenFlags(dsn string, flags int, vfs string) (*Conn, error) {
 
 // Prepare prepares a SQL statement for execution.
 func (db *Conn) Prepare(sql string) (*Stmt, error) {
+	ptr, err := db.handle()
+	if err != nil {
+		return nil, err
+	}
 	if len(sql) > math.MaxInt32 {
 		return nil, newError(nil, capi.SQLITE_TOOBIG)
 	}
 	var stmtPtr unsafe.Pointer
 	rc := capi.Sqlite3PrepareV2(
-		db.ptr,
+		ptr,
 		sql,
 		int32(len(sql)),
 		unsafe.Pointer(&stmtPtr),
@@ -104,9 +110,13 @@ func (db *Conn) Prepare(sql string) (*Stmt, error) {
 
 // Exec executes a SQL statement that does not return rows.
 func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
+	ptr, err := db.handle()
+	if err != nil {
+		return nil, err
+	}
 	if len(args) == 0 {
 		// Fast path: use sqlite3_exec for argument-free statements.
-		rc := capi.Sqlite3Exec(db.ptr, sql, 0, nil, nil)
+		rc := capi.Sqlite3Exec(ptr, sql, 0, nil, nil)
 		if rc != capi.SQLITE_OK {
 			return nil, db.lastError(rc)
 		}
@@ -150,6 +160,8 @@ func (db *Conn) Query(sql string, args ...any) (*Rows, error) {
 // Interrupt interrupts the currently executing SQLite operation. SQLite
 // permits this call from a different goroutine than the interrupted operation.
 func (db *Conn) Interrupt() {
+	db.interruptMu.Lock()
+	defer db.interruptMu.Unlock()
 	if db.ptr != nil {
 		capi.Sqlite3Interrupt(db.ptr)
 	}
@@ -157,6 +169,8 @@ func (db *Conn) Interrupt() {
 
 // Close closes the database connection.
 func (db *Conn) Close() error {
+	db.interruptMu.Lock()
+	defer db.interruptMu.Unlock()
 	if db.ptr == nil {
 		return nil
 	}

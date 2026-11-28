@@ -197,18 +197,24 @@ func (db *Conn) ErrorOffset() int {
 }
 
 // Limit calls sqlite3_limit.
-func (db *Conn) Limit(id int, newVal int) int {
+func (db *Conn) Limit(id int, newVal int) (int, error) {
 	cHandle, cErr := db.handle()
 	if cErr != nil {
-		return 0
+		return 0, cErr
 	}
 	if capi.Sqlite3Limit == nil {
-		panic(notAvailable("sqlite3_limit"))
+		return 0, notAvailable("sqlite3_limit")
 	}
-	cArg1 := clampInt32(id)
-	cArg2 := clampInt32(newVal)
+	cArg1, cOK := int32Arg(id)
+	if !cOK {
+		return 0, argRangeError("id")
+	}
+	cArg2, cOK := int32Arg(newVal)
+	if !cOK {
+		return 0, argRangeError("newVal")
+	}
 	cRet := capi.Sqlite3Limit(cHandle, cArg1, cArg2)
-	return int(cRet)
+	return int(cRet), nil
 }
 
 // GetAutocommit calls sqlite3_get_autocommit.
@@ -380,7 +386,7 @@ func (db *Conn) DBStatus(op int, resetFlg int) (cur int, hiwtr int, err error) {
 	var cArg3 int32
 	cRC := capi.Sqlite3DBStatus(cHandle, cArg1, &cArg2, &cArg3, cArg4)
 	if cRC != capi.SQLITE_OK {
-		return 0, 0, db.lastError(cRC)
+		return 0, 0, staticError(cRC)
 	}
 	return int(cArg2), int(cArg3), nil
 }
@@ -406,7 +412,7 @@ func (db *Conn) DBStatus64(arg1 int, arg4 int) (arg2 int64, arg3 int64, err erro
 	var cArg3 int64
 	cRC := capi.Sqlite3DBStatus64(cHandle, cArg1, &cArg2, &cArg3, cArg4)
 	if cRC != capi.SQLITE_OK {
-		return 0, 0, db.lastError(cRC)
+		return 0, 0, staticError(cRC)
 	}
 	return cArg2, cArg3, nil
 }
@@ -480,7 +486,7 @@ func (db *Conn) DBCacheflush() error {
 	}
 	cRC := capi.Sqlite3DBCacheflush(cHandle)
 	if cRC != capi.SQLITE_OK {
-		return db.lastError(cRC)
+		return staticError(cRC)
 	}
 	return nil
 }

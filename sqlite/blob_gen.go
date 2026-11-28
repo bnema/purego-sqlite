@@ -54,7 +54,7 @@ func (b *Blob) Read(z []byte, iOffset int) error {
 	cArg1 := bytesPtr(z)
 	cArg2, cOK := int32Arg(len(z))
 	if !cOK {
-		return argRangeError("z")
+		return bufferTooBig()
 	}
 	cArg3, cOK := int32Arg(iOffset)
 	if !cOK {
@@ -80,7 +80,7 @@ func (b *Blob) Write(z []byte, iOffset int) error {
 	cArg1 := bytesPtr(z)
 	cArg2, cOK := int32Arg(len(z))
 	if !cOK {
-		return argRangeError("z")
+		return bufferTooBig()
 	}
 	cArg3, cOK := int32Arg(iOffset)
 	if !cOK {

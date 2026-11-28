@@ -55,14 +55,16 @@ const (
 // const char* parameters where NULL is meaningful; it applies even to
 // hand-written functions, whose raw bindings must be able to pass NULL.
 type Annotation struct {
-	Return      IntReturnKind
-	DoneCodes   []string // result-code constants meaning success with completion, e.g. FOO_DONE
-	Nullable    []int
-	OwnedReturn ReturnOwnership
-	Rename      string
-	Skip        bool
-	Reason      string
-	HandWritten bool
+	UnrecordedErrors bool // result codes are not recorded on the error source
+	CheckedArgs      bool // reject arguments that do not fit the ABI, even for value results
+	Return           IntReturnKind
+	DoneCodes        []string // result-code constants meaning success with completion, e.g. FOO_DONE
+	Nullable         []int
+	OwnedReturn      ReturnOwnership
+	Rename           string
+	Skip             bool
+	Reason           string
+	HandWritten      bool
 }
 
 // SkipRule matches declarations by glob, flags, or both. Nonzero selectors

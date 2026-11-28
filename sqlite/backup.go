@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"runtime"
 	"unsafe"
 
 	"bnema.dev/purego-sqlite/internal/capi"
@@ -29,15 +28,11 @@ func (dst *Conn) Backup(dstName string, src *Conn, srcName string) (*Backup, err
 	if err != nil {
 		return nil, err
 	}
-	if capi.Sqlite3BackupInit == nil {
-		return nil, notAvailable("sqlite3_backup_init")
-	}
 	ptr := capi.Sqlite3BackupInit(dstPtr, dstName, srcPtr, srcName)
 	if ptr == nil {
 		// sqlite3_backup_init reports its failure on the destination.
-		return nil, dst.lastError(capi.Sqlite3Errcode(dstPtr))
+		return nil, dst.lastError(capi.Sqlite3ExtendedErrcode(dstPtr))
 	}
-	runtime.KeepAlive(src)
 	return &Backup{dst: dst, src: src, ptr: ptr}, nil
 }
 

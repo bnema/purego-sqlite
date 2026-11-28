@@ -113,6 +113,8 @@ func TestStatusOutParams(t *testing.T) {
 	cur64, _, err := db.DBStatus64(sqlite.SQLITE_DBSTATUS_CACHE_USED, 0)
 	require.NoError(t, err)
 	require.Positive(t, cur64)
+	_, err = db.Exec("SELECT * FROM missing_db_status_table")
+	require.ErrorContains(t, err, "missing_db_status_table")
 	_, _, err = db.DBStatus(-1, 0)
 	require.ErrorIs(t, err, sqlite.ErrError)
 	require.EqualError(t, err, "sqlite3: SQL logic error (1)", "an unrecorded failure uses the static message")

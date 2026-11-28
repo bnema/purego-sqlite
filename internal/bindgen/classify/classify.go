@@ -77,15 +77,17 @@ type Marshal struct {
 
 // Binding is the classification of one C function.
 type Binding struct {
-	Func      cmodel.Function
-	Status    Status
-	Reason    string
-	Receiver  *Handle
-	GoName    string    // method name on Receiver, or a package function name
-	Params    []Marshal // claimed parameter groups in C order, including out parameters
-	Results   []Marshal // out parameters in C order, then the return value unless void
-	ErrSource ErrSource // where error details come from when the return is a status code
-	DoneCodes []string  // result codes reported as success with completion
+	UnrecordedErrors bool
+	CheckedArgs      bool
+	Func             cmodel.Function
+	Status           Status
+	Reason           string
+	Receiver         *Handle
+	GoName           string    // method name on Receiver, or a package function name
+	Params           []Marshal // claimed parameter groups in C order, including out parameters
+	Results          []Marshal // out parameters in C order, then the return value unless void
+	ErrSource        ErrSource // where error details come from when the return is a status code
+	DoneCodes        []string  // result codes reported as success with completion
 }
 
 // Symbol returns the qualified Go symbol of a binding, such as "Conn.Close".
@@ -190,6 +192,8 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 		}
 		b.DoneCodes = ann.DoneCodes
 	}
+	b.UnrecordedErrors = ann.UnrecordedErrors
+	b.CheckedArgs = ann.CheckedArgs
 	if ret.Kind != 0 {
 		b.Results = append(b.Results, ret)
 	}

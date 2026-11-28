@@ -42,12 +42,13 @@ type WrapperReceiver struct {
 type WrapperHelpers struct {
 	Handle       string // method (h unsafe.Pointer, err error) on each receiver
 	LastError    string // method (rc int32) error on each receiver
-	StaticError  string // func (rc int32) error for bindings without a receiver
+	StaticError  string // func (rc int32) error independent of a receiver
 	Load         string // func() error loading the library
 	NotAvailable string // func(symbol string) error for absent optional symbols
 	Int32        string // func(int) (int32, bool) range-checked conversion for error results
 	Clamp        string // func(int) int32 saturating conversion for value results
 	RangeError   string // func(name string) error
+	BufferError  string // func() error for a buffer too large for the length argument
 	Nullable     string // func(string) *byte: nil for "", else a NUL-terminated copy
 	PtrString    string // func(*byte) string copying a borrowed C string; nil gives ""
 	AddrString   string // func(uintptr) string copying a borrowed C string; 0 gives ""
@@ -68,6 +69,7 @@ type wrapperParam struct{ Name, Type string }
 type wrapperConv struct {
 	Local, Name, Expr string
 	Checked           bool
+	Buffer            bool
 }
 
 type wrapperOut struct {
@@ -87,6 +89,7 @@ type wrapperMethod struct {
 	Outs                []wrapperOut
 	Result              string // public result type of the return value, empty for void or error
 	IsError             bool
+	IsRC                bool
 	Zero                string // value returned for a closed receiver
 	Return              string // expression of cRet returned for value results
 	ErrFunc             string // error builder for result codes
@@ -279,7 +282,7 @@ func countMethods(files map[string]*wrapperFile) int {
 
 func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
-	m := wrapperMethod{CName: fn.CName, GoName: b.GoName}
+	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, IsError: b.CheckedArgs}
 	if b.Receiver != nil {
 		if m.Recv = receivers[b.Receiver.GoType]; m.Recv == nil {
 			return m, "pending-receiver:" + b.Receiver.GoType, nil
@@ -312,6 +315,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		}
 	}
 	isRC := ret != nil && ret.Kind == classify.ResultCode
+	m.IsRC = isRC
 	raw, err := lowerABI(fn, defs, cfg)
 	if err != nil {
 		return m, "", err
@@ -356,7 +360,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		local := fmt.Sprintf("cArg%d", li)
 		switch raw.Params[li].GoType {
 		case "int32":
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true, Buffer: w.Helpers.BufferError != ""})
 		case "uint64":
 			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true})
 		default:
@@ -480,7 +484,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			args[i] = name
 		case typ == "int" && p.GoType == "int32":
 			conv := wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(%s)", w.Helpers.Clamp, name)}
-			if isRC {
+			if isRC || b.CheckedArgs {
 				conv.Expr, conv.Checked = fmt.Sprintf("%s(%s)", w.Helpers.Int32, name), true
 			}
 			m.Convs = append(m.Convs, conv)
@@ -505,7 +509,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 	case ret == nil:
 	case ret.Kind == classify.ResultCode:
 		m.IsError = true
-		if m.Recv != nil {
+		if m.Recv != nil && !b.UnrecordedErrors {
 			m.ErrFunc = m.Recv.Var + "." + w.Helpers.LastError
 		} else {
 			m.ErrFunc = w.Helpers.StaticError
