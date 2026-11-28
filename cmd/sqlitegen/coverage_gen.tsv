@@ -1,4 +1,4 @@
-# safe=93 raw=139 skipped=135 unsupported=3 total=370 wrapped=93
+# safe=92 raw=139 skipped=136 unsupported=3 total=370 wrapped=92
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	skipped			aggregate state is managed in Go
@@ -33,7 +33,7 @@ sqlite3_blob_read	safe	Blob.Read	yes
 sqlite3_blob_reopen	safe	Blob.Reopen	yes	
 sqlite3_blob_write	safe	Blob.Write	yes	
 sqlite3_busy_handler	raw			callback
-sqlite3_busy_timeout	safe	Conn.BusyTimeout	yes	
+sqlite3_busy_timeout	skipped			hand-written
 sqlite3_cancel_auto_extension	skipped			process-global callbacks deferred
 sqlite3_carray_bind	skipped			array payload ownership deferred
 sqlite3_carray_bind_v2	skipped			array payload ownership deferred

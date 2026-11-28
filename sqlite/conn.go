@@ -203,7 +203,8 @@ func (db *Conn) Interrupt() {
 	}
 }
 
-// Close closes the database connection.
+// Close closes the database connection. Callbacks must not call Close or
+// Interrupt on this Conn during Close: both methods take the close mutex.
 func (db *Conn) Close() error {
 	db.interruptMu.Lock()
 	defer db.interruptMu.Unlock()
@@ -213,6 +214,9 @@ func (db *Conn) Close() error {
 	rc := capi.Sqlite3CloseV2(db.ptr)
 	if rc != capi.SQLITE_OK {
 		return db.lastError(rc)
+	}
+	for kind := range db.ownedHooks {
+		db.releaseHook(kind)
 	}
 	db.ptr = nil
 	// Statements must be closed first. Drop any instances SQLite did not finalize.

@@ -288,6 +288,7 @@ var classifySpec = classify.Spec{
 		{Pattern: "sqlite3_wal_autocheckpoint", Kind: classify.RC},
 	},
 	Annotations: map[string]classify.Annotation{
+		"sqlite3_busy_timeout":         {HandWritten: true},
 		"sqlite3_value_type":           {Return: classify.Value},
 		"sqlite3_value_numeric_type":   {Return: classify.Value},
 		"sqlite3_value_bytes":          {Return: classify.Value},

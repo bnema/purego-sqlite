@@ -124,26 +124,6 @@ func (db *Conn) IsInterrupted() bool {
 	return cRet != 0
 }
 
-// BusyTimeout calls sqlite3_busy_timeout.
-func (db *Conn) BusyTimeout(ms int) error {
-	cHandle, cErr := db.handle()
-	if cErr != nil {
-		return cErr
-	}
-	if capi.Sqlite3BusyTimeout == nil {
-		return notAvailable("sqlite3_busy_timeout")
-	}
-	cArg1, cOK := int32Arg(ms)
-	if !cOK {
-		return argRangeError("ms")
-	}
-	cRC := capi.Sqlite3BusyTimeout(cHandle, cArg1)
-	if cRC != capi.SQLITE_OK {
-		return db.lastError(cRC)
-	}
-	return nil
-}
-
 // ErrCode calls sqlite3_errcode.
 func (db *Conn) ErrCode() int {
 	cHandle, cErr := db.handle()
