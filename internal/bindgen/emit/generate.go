@@ -2,8 +2,13 @@ package emit
 
 import (
 	"fmt"
+	"go/constant"
+	"go/token"
+	"go/types"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -38,7 +43,7 @@ type File struct {
 	Path     string
 }
 
-type loweredParam struct{ GoName, GoType string }
+type loweredParam struct{ GoName, GoType, CType string }
 type loweredFunction struct {
 	CName, GoName, ReturnGoType string
 	IsVariadic                  bool
@@ -61,25 +66,70 @@ type variadicFuncData struct {
 	Arities []variadicAritySlot
 }
 
-// Generate renders the configured files for a parsed header without changing it.
+// Outputs collects rendered files without creating or modifying destinations.
+type Outputs map[string]string
+
+func (o Outputs) Add(path, text string) error {
+	if !filepath.IsLocal(path) {
+		return fmt.Errorf("non-local output path %q", path)
+	}
+	path = filepath.Clean(path)
+	if _, exists := o[path]; exists {
+		return fmt.Errorf("duplicate output path %q", path)
+	}
+	o[path] = text
+	return nil
+}
+func (o Outputs) Write(root string, logf func(string, ...any)) error {
+	if logf == nil {
+		logf = func(string, ...any) {}
+	}
+	for _, p := range slices.Sorted(maps.Keys(o)) {
+		if err := writeFile(root, p, o[p], logf); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RawPlan is the single lowered inventory shared by all renderers.
+type RawPlan struct {
+	data      templateData
+	defs      cmodel.Typedefs
+	functions map[string]loweredFunction
+	constants map[string]constant.Value
+}
+
 func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...any)) error {
+	plan, err := PlanRaw(hdr, cfg, logf)
+	if err != nil {
+		return err
+	}
+	outputs := Outputs{}
+	if err := plan.Render(outputs); err != nil {
+		return err
+	}
+	return outputs.Write(root, logf)
+}
+
+func PlanRaw(hdr *cmodel.Header, cfg Config, logf func(string, ...any)) (*RawPlan, error) {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
 	for _, file := range cfg.Files {
 		if !filepath.IsLocal(file.Path) {
-			return fmt.Errorf("non-local output path %q", file.Path)
+			return nil, fmt.Errorf("non-local output path %q", file.Path)
 		}
 	}
 	if err := validateOverrides(hdr, cfg, logf); err != nil {
-		return err
+		return nil, err
 	}
 	// Separate regular functions from variadic functions with supported arities.
 	var regular []loweredFunction
 	var variadic []variadicFuncData
 	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, fn := range hdr.Functions {
 		ovr := cmodel.LookupOverride(cfg.Overrides, fn.CName)
@@ -92,11 +142,11 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 		}
 		lowered, err := lowerABI(fn, defs, cfg)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if fn.IsVariadic {
 			if err := validateVariadic(fn, lowered, defs); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		if !fn.IsVariadic {
@@ -114,9 +164,65 @@ func Generate(root string, hdr *cmodel.Header, cfg Config, logf func(string, ...
 	enumGroups := groupDefines(hdr.Defines, cfg, logf)
 	logf("enum groups: %d", len(enumGroups))
 
-	data := templateData{Config: cfg, Functions: regular, VariadicFunctions: variadic, Groups: enumGroups}
-	for _, file := range cfg.Files {
-		if err := emitFile(root, file.Path, file.Template, data, logf); err != nil {
+	plan := &RawPlan{data: templateData{Config: cfg, Functions: regular, VariadicFunctions: variadic, Groups: enumGroups}, defs: defs, functions: map[string]loweredFunction{}, constants: map[string]constant.Value{}}
+	names := map[string]bool{"Register": true, "tryRegisterLibFunc": true}
+	reserve := func(name string) error {
+		if names[name] {
+			return fmt.Errorf("raw package: duplicate name %s", name)
+		}
+		names[name] = true
+		return nil
+	}
+	for _, f := range regular {
+		if err := reserve(f.GoName); err != nil {
+			return nil, err
+		}
+		plan.functions[f.CName] = f
+	}
+	for _, f := range variadic {
+		if err := reserve(f.GoName + "Addr"); err != nil {
+			return nil, err
+		}
+		for _, a := range f.Arities {
+			if err := reserve(fmt.Sprintf("%s%d", f.GoName, a.Arity)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// Evaluate the already lowered constants in their original declaration order.
+	allowed := map[string]cmodel.Define{}
+	for _, g := range enumGroups {
+		for _, d := range g.Defines {
+			allowed[d.CName] = d
+		}
+	}
+	pkg := types.NewPackage("constants", "constants")
+	for _, original := range hdr.Defines {
+		d, ok := allowed[original.CName]
+		if !ok {
+			continue
+		}
+		delete(allowed, d.CName)
+		if err := reserve(d.CName); err != nil {
+			return nil, err
+		}
+		tv, err := types.Eval(token.NewFileSet(), pkg, token.NoPos, d.Value)
+		if err != nil {
+			return nil, fmt.Errorf("constant %s: %w", d.CName, err)
+		}
+		pkg.Scope().Insert(types.NewConst(token.NoPos, pkg, d.CName, tv.Type, tv.Value))
+		plan.constants[d.CName] = tv.Value
+	}
+	return plan, nil
+}
+
+func (p *RawPlan) Render(outputs Outputs) error {
+	for _, file := range p.data.Files {
+		text, err := emitTemplate(file.Template, p.data)
+		if err != nil {
+			return fmt.Errorf("emit %s: %w", file.Path, err)
+		}
+		if err := outputs.Add(file.Path, text); err != nil {
 			return err
 		}
 	}
@@ -155,15 +261,6 @@ func groupDefines(defines []cmodel.Define, cfg Config, logf func(string, ...any)
 		result = append(result, enumGroup{Name: c, Defines: groupMap[c]})
 	}
 	return result
-}
-
-// emitFile renders a template with data and writes the result to outPath.
-func emitFile(root, relPath, tmplName string, data templateData, logf func(string, ...any)) error {
-	out, err := emitTemplate(tmplName, data)
-	if err != nil {
-		return fmt.Errorf("emit %s: %w", relPath, err)
-	}
-	return writeFile(root, relPath, out, logf)
 }
 
 func writeFile(root, relPath, out string, logf func(string, ...any)) error {

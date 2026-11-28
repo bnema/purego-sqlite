@@ -1,6 +1,11 @@
 package emit
 
 import (
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,8 +31,9 @@ FOO_API const char *foo_name(foo*);
 FOO_API int foo_find(foo*, const char *key, const char *schema);
 FOO_API char *foo_dump(foo*);
 FOO_API int foo_load(foo*, const char *path, char **errmsg);
+#define FOO_OK 0
 FOO_API int foo_item_size(foo_item*);
-`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`})
+`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, DefineNamePattern: `FOO_\w+`})
 	spec := classify.Spec{
 		Handles: []classify.Handle{
 			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
@@ -138,13 +144,15 @@ typedef struct foo foo;
 typedef struct foo_item foo_item;
 typedef unsigned long long foo_u64;
 FOO_API int foo_put(foo*, const void *data, int n, void(*)(void*));
+#define FOO_OK 0
+#define FOO_DONE 101
 FOO_API int foo_put64(foo*, const void *data, foo_u64 n, void(*)(void*));
 FOO_API int foo_get(foo*, void *buf, int n, int offset);
 FOO_API int foo_stat(foo*, int op, int *pCur, long long *pHigh);
 FOO_API int foo_item_open(foo*, const char *name, foo_item **ppItem);
 FOO_API int foo_item_close(foo_item*);
 FOO_API int foo_item_step(foo_item*, int n);
-`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`})
+`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`, DefineNamePattern: `FOO_\w+`})
 	spec := classify.Spec{
 		Handles: []classify.Handle{
 			{CType: "foo", GoType: "DB", StripPrefixes: []string{"foo_"}, ErrSource: classify.Self},
@@ -205,7 +213,7 @@ FOO_API int foo_item_step(foo_item*, int n);
 		"return 0, 0, db.lastError(cRC)\n\t}\n\treturn int(cArg2), cArg3, nil",
 		"func (db *DB) ItemOpen(name string) (*Item, error) {",
 		"var cArg2 unsafe.Pointer\n\tcRC := foocapi.FooItemOpen(cHandle, name, unsafe.Pointer(&cArg2))",
-		"if cArg2 != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, cErr",
+		"if cArg2 != nil && foocapi.FooItemClose != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, cErr",
 		"return newItem(cArg2, db), nil",
 	} {
 		if !strings.Contains(string(db), want) {
@@ -222,5 +230,65 @@ FOO_API int foo_item_step(foo_item*, int n);
 	}
 	if !isValidGo(string(db)) || !isValidGo(string(item)) {
 		t.Error("generated wrappers are not gofmt-clean Go")
+	}
+}
+
+type fixtureImporter struct {
+	types.Importer
+	raw *types.Package
+}
+
+func (i fixtureImporter) Import(path string) (*types.Package, error) {
+	if path == i.raw.Path() {
+		return i.raw, nil
+	}
+	return i.Importer.Import(path)
+}
+
+func TestWrapperShadowingTypeChecks(t *testing.T) {
+	cfg, pc := safetyConfig()
+	pc.DefineNamePattern = `FOO_\w+`
+	h := cparse.Parse([]byte("#define FOO_OK 0\nFOO_API int foo_put(const void *len,int n);"), pc)
+	bindings, err := classify.Classify(h.Functions, nil, classify.Spec{Annotations: map[string]classify.Annotation{"foo_put": {Return: classify.RC, Params: map[int]classify.ParamClaim{0: {Kind: classify.BytesIn, Length: 1}}}}, StripPrefixes: []string{"foo_"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := PlanRaw(h.Header, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := Outputs{}
+	pending, err := plan.RenderWrappers(out, bindings, Wrappers{PackageName: "foo", CAPIImportPath: "example.org/raw", FuncsPath: "foo.go", SuccessCode: "FOO_OK", Helpers: WrapperHelpers{Load: "load", StaticError: "staticError", NotAvailable: "notAvailable", BytesPtr: "bytesPtr", Int32: "toInt32", RangeError: "rangeError"}}, nil)
+	if err != nil || len(pending) > 0 {
+		t.Fatalf("%v: %v", err, pending)
+	}
+	if !strings.Contains(out["foo.go"], "Put(len1 []byte)") {
+		t.Fatal(out["foo.go"])
+	}
+	fs := token.NewFileSet()
+	parse := func(src string) *ast.File {
+		f, err := parser.ParseFile(fs, "fixture.go", src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	check := types.Config{Importer: importer.Default()}
+	raw, err := check.Check("example.org/raw", fs, []*ast.File{parse(`package raw; import "unsafe"; const FOO_OK=0; var FooPut func(unsafe.Pointer,int32) int32`)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check.Importer = fixtureImporter{check.Importer, raw}
+	_, err = check.Check("example.org/foo", fs, []*ast.File{parse(out["foo.go"]), parse(`package foo; import "unsafe"; func load() error{return nil}; func staticError(int32)error{return nil}; func notAvailable(string)error{return nil};func bytesPtr([]byte)unsafe.Pointer{return nil};func toInt32(int)(int32,bool){return 0,true};func rangeError(string)error{return nil}`)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Overrides = []cmodel.Override{{Name: "foo_put", Skip: true}}
+	plan, err = PlanRaw(h.Header, cfg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = plan.RenderWrappers(Outputs{}, bindings, Wrappers{CAPIImportPath: "example.org/raw", FuncsPath: "foo.go"}, nil); err == nil || !strings.Contains(err.Error(), "no lowered raw symbol") {
+		t.Fatalf("got %v", err)
 	}
 }

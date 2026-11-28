@@ -337,7 +337,7 @@ func (db *Conn) BlobOpen(schema string, table string, column string, rowID int64
 	cRC := capi.Sqlite3BlobOpen(cHandle, schema, table, column, rowID, cArg5, unsafe.Pointer(&cArg6))
 	if cRC != capi.SQLITE_OK {
 		cErr := db.lastError(cRC)
-		if cArg6 != nil {
+		if cArg6 != nil && capi.Sqlite3BlobClose != nil {
 			capi.Sqlite3BlobClose(cArg6)
 		}
 		return nil, cErr

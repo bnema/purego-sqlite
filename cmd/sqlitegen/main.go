@@ -9,6 +9,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/classify"
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -49,38 +50,45 @@ func run(header, srcRoot, outDir string) error {
 
 	cfg := emitConfig
 	cfg.AllowMissingOverrides = !bytes.Equal(data, defaultHeader)
-	var err error
-	if cfg.ParamOverrides, err = nullableOverrides(cfg.ParamOverrides, classifySpec); err != nil {
-		return err
-	}
-	if err := emit.Generate(outDir, hdr.Header, cfg, log.Printf); err != nil {
-		return err
-	}
-	rx := reexport
-	declared, err := classify.HandWrittenMethods(filepath.Join(srcRoot, filepath.Dir(filepath.FromSlash(rx.ConstsPath))))
-	if err != nil {
-		return err
-	}
-	rx.Reserved = declared[""]
-	if err := emit.GenerateReexports(outDir, hdr.Header, cfg, rx, log.Printf); err != nil {
-		return err
-	}
 	bindings, err := classifyHeader(hdr.Header, srcRoot, cfg.AllowMissingOverrides)
 	if err != nil {
 		return err
 	}
-	pending, err := emit.GenerateWrappers(outDir, hdr.Header, cfg, bindings, wrappers, log.Printf)
+	if cfg.ParamOverrides, err = nullableOverrides(cfg.ParamOverrides, classifySpec); err != nil {
+		return err
+	}
+	plan, err := emit.PlanRaw(hdr.Header, cfg, log.Printf)
 	if err != nil {
 		return err
 	}
-	report := filepath.Join(outDir, filepath.FromSlash(coverageReport))
-	if err := os.MkdirAll(filepath.Dir(report), 0o755); err != nil {
+	outputs := emit.Outputs{}
+	pending, err := plan.RenderWrappers(outputs, bindings, wrappers, log.Printf)
+	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(report, []byte(classify.Report(bindings, pending)), 0o644); err != nil {
-		return fmt.Errorf("write coverage report: %w", err)
+	rx := reexport
+	declared, err := classify.HandWrittenMethods(filepath.Join(srcRoot, targetDir))
+	if err != nil {
+		return err
 	}
-	log.Printf("wrote %s", coverageReport)
+	rx.Reserved = declared[""]
+	for _, b := range bindings {
+		if b.Status == classify.Safe && b.Receiver == nil && pending[b.Func.CName] == "" {
+			rx.Reserved[b.GoName] = true
+		}
+	}
+	if err := plan.RenderReexports(outputs, rx, log.Printf); err != nil {
+		return err
+	}
+	if err := plan.Render(outputs); err != nil {
+		return err
+	}
+	if err := outputs.Add(coverageReport, classify.Report(bindings, pending)); err != nil {
+		return err
+	}
+	if err := outputs.Write(outDir, log.Printf); err != nil {
+		return err
+	}
 	log.Println("done")
 	return nil
 }
@@ -89,11 +97,8 @@ func run(header, srcRoot, outDir string) error {
 // errors for the vendored header and warnings for partial headers.
 func classifyHeader(hdr *cmodel.Header, srcRoot string, partial bool) ([]classify.Binding, error) {
 	spec := classifySpec
-	if err := spec.Validate(hdr.Functions); err != nil {
-		if !partial {
-			return nil, fmt.Errorf("classification spec: %w", err)
-		}
-		log.Printf("warning: classification spec: %v", err)
+	if err := spec.ValidatePartial(hdr.Functions, partial); err != nil {
+		return nil, fmt.Errorf("classification spec: %w", err)
 	}
 	spec.TargetDir = filepath.Join(srcRoot, spec.TargetDir)
 	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, emitConfig.TypedefChoice)
@@ -120,7 +125,9 @@ func nullableOverrides(base map[string]map[int]string, spec classify.Spec) (map[
 	for name, params := range base {
 		out[name] = maps.Clone(params)
 	}
-	for name, indices := range spec.NullableParams() {
+	nullable := spec.NullableParams()
+	for _, name := range slices.Sorted(maps.Keys(nullable)) {
+		indices := nullable[name]
 		for _, i := range indices {
 			if prev, ok := out[name][i]; ok {
 				return nil, fmt.Errorf("%s parameter %d: nullable annotation conflicts with parameter override %q", name, i, prev)

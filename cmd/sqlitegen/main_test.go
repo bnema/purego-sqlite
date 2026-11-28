@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -101,6 +105,23 @@ SQLITE_API int sqlite3_unknown(int, ...);
 	if err := run(header, filepath.Join("..", ".."), out); err != nil {
 		t.Fatal(err)
 	}
+	fset := token.NewFileSet()
+	var files []*ast.File
+	paths, err := filepath.Glob(filepath.Join(out, "sqlite", "*_gen.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		f, err := parser.ParseFile(fset, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f)
+	}
+	if _, err := new(types.Config).Check("public", fset, files, nil); err != nil {
+		t.Fatal(err)
+	}
+
 	for _, name := range []string{"variadic_gen.go", "register_gen.go"} {
 		data, err := os.ReadFile(filepath.Join(out, "internal/capi", name))
 		if err != nil {
@@ -131,5 +152,26 @@ func TestNullableOverrides(t *testing.T) {
 	base["sqlite3_txn_state"] = map[int]string{1: "uintptr"}
 	if _, err := nullableOverrides(base, spec); err == nil || !strings.Contains(err.Error(), "conflicts") {
 		t.Fatalf("got %v, want conflict", err)
+	}
+}
+
+func TestInvalidPartialHeaderDoesNotWrite(t *testing.T) {
+	dir := t.TempDir()
+	header := filepath.Join(dir, "test.h")
+	for _, tc := range []struct{ decl, want string }{
+		{"SQLITE_API int sqlite3_vsnprintf(int,int,const char*, int);", "incompatible parameter override"},
+		{"SQLITE_API int sqlite3_txn_state(sqlite3*,int);", "nullable"},
+		{"#define SQLITE_OK 0\n#define SQLITE_DONE 0\nSQLITE_API int sqlite3_backup_step(sqlite3_backup*,int);", "done constant"},
+	} {
+		if err := os.WriteFile(header, []byte(tc.decl), 0600); err != nil {
+			t.Fatal(err)
+		}
+		out := filepath.Join(dir, "output")
+		if err := run(header, filepath.Join("..", ".."), out); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("want %q, got %v", tc.want, err)
+		}
+		if _, err := os.Stat(out); !os.IsNotExist(err) {
+			t.Fatalf("invalid header modified output: %v", err)
+		}
 	}
 }

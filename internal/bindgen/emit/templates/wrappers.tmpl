@@ -81,7 +81,7 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .Ctor}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
 		cErr := {{.ErrFunc}}(cRC)
-		if {{.Ctor.Local}} != nil {
+		if {{.Ctor.Local}} != nil && {{$.CAPI}}.{{.Ctor.Dtor}} != nil {
 			{{$.CAPI}}.{{.Ctor.Dtor}}({{.Ctor.Local}})
 		}
 		return nil, cErr

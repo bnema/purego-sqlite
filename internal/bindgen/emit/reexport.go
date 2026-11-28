@@ -60,6 +60,18 @@ var extendedCode = regexp.MustCompile(`^\(\s*([A-Za-z_]\w*)\s*\|\s*\(\s*([0-9]+)
 // GenerateReexports renders the constant and error files of a Reexport.
 // Names that collide with Reserved identifiers are errors.
 func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport, logf func(string, ...any)) error {
+	outputs := Outputs{}
+	if err := renderReexports(outputs, groupDefines(hdr.Defines, cfg, func(string, ...any) {}), cfg, rx, logf); err != nil {
+		return err
+	}
+	return outputs.Write(root, logf)
+}
+
+func (p *RawPlan) RenderReexports(outputs Outputs, rx Reexport, logf func(string, ...any)) error {
+	return renderReexports(outputs, p.data.Groups, p.data.Config, rx, logf)
+}
+
+func renderReexports(outputs Outputs, groups []enumGroup, cfg Config, rx Reexport, logf func(string, ...any)) error {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
@@ -78,7 +90,7 @@ func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport,
 	}
 	var defines []cmodel.Define
 	exported := make(map[string]bool)
-	for _, g := range groupDefines(hdr.Defines, cfg, func(string, ...any) {}) {
+	for _, g := range groups {
 		defines = append(defines, g.Defines...)
 		if rx.ConstCategories != nil && !slices.Contains(rx.ConstCategories, g.Name) {
 			continue
@@ -98,6 +110,9 @@ func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport,
 		return err
 	}
 	for _, s := range sentinels {
+		if exported[s.GoName] {
+			return fmt.Errorf("sentinel %s collides with a public constant", s.GoName)
+		}
 		if !exported[s.Primary] || !exported[s.CName] {
 			return fmt.Errorf("constant categories must include result code %s used by %s", s.CName, s.GoName)
 		}
@@ -110,7 +125,7 @@ func GenerateReexports(root string, hdr *cmodel.Header, cfg Config, rx Reexport,
 		if err != nil {
 			return fmt.Errorf("emit %s: %w", file.Path, err)
 		}
-		if err := writeFile(root, file.Path, out, logf); err != nil {
+		if err := outputs.Add(file.Path, out); err != nil {
 			return err
 		}
 	}

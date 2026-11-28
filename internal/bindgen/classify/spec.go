@@ -102,6 +102,11 @@ type Spec struct {
 // Validate rejects stale policy selectors against the complete parsed inventory,
 // before any function is skipped or excluded from lowering.
 func (s Spec) Validate(functions []cmodel.Function) error {
+	return s.ValidatePartial(functions, false)
+}
+
+// ValidatePartial permits absent selectors, but never incompatible declarations.
+func (s Spec) ValidatePartial(functions []cmodel.Function, partial bool) error {
 	byName := make(map[string]cmodel.Function, len(functions))
 	for _, fn := range functions {
 		byName[fn.CName] = fn
@@ -113,8 +118,22 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 	sort.Strings(names)
 	for _, name := range names {
 		annotation := s.Annotations[name]
+		if annotation.Return > Bool || annotation.OwnedReturn > Borrowed || annotation.Skip && annotation.HandWritten {
+			return fmt.Errorf("invalid annotation for %s", name)
+		}
+		for _, code := range annotation.DoneCodes {
+			if code == "" {
+				return fmt.Errorf("annotation for %s has an empty done code", name)
+			}
+		}
+		if annotation.Skip && annotation.Reason == "" {
+			return fmt.Errorf("skip annotation for %s requires a reason", name)
+		}
 		fn, ok := byName[name]
 		if !ok {
+			if partial {
+				continue
+			}
 			return fmt.Errorf("annotation refers to unknown function %q", name)
 		}
 		seen := make(map[string]bool)
@@ -152,20 +171,13 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 				return fmt.Errorf("annotation for %s marks parameter %d nullable, but it is not const char*", name, index)
 			}
 		}
-		for _, code := range annotation.DoneCodes {
-			if code == "" {
-				return fmt.Errorf("annotation for %s has an empty done code", name)
-			}
-		}
-		if annotation.Skip && annotation.Reason == "" {
-			return fmt.Errorf("skip annotation for %s requires a reason", name)
-		}
+
 	}
 	for _, rule := range s.IntReturns {
 		if rule.Kind < RC || rule.Kind > Bool {
 			return fmt.Errorf("invalid integer return kind for %q", rule.Pattern)
 		}
-		if err := validateMatch(functions, SkipRule{Pattern: rule.Pattern}); err != nil {
+		if err := validateMatch(functions, SkipRule{Pattern: rule.Pattern}, partial); err != nil {
 			return fmt.Errorf("integer return rule: %w", err)
 		}
 	}
@@ -173,14 +185,14 @@ func (s Spec) Validate(functions []cmodel.Function) error {
 		if rule.Reason == "" {
 			return fmt.Errorf("skip rule %q requires a reason", rule.Pattern)
 		}
-		if err := validateMatch(functions, rule); err != nil {
+		if err := validateMatch(functions, rule, partial); err != nil {
 			return fmt.Errorf("skip rule: %w", err)
 		}
 	}
 	return nil
 }
 
-func validateMatch(functions []cmodel.Function, rule SkipRule) error {
+func validateMatch(functions []cmodel.Function, rule SkipRule, partial bool) error {
 	if rule.Pattern == "" && !rule.Deprecated && !rule.Variadic {
 		return fmt.Errorf("missing selector")
 	}
@@ -191,6 +203,9 @@ func validateMatch(functions []cmodel.Function, rule SkipRule) error {
 		if rule.matches(fn) {
 			return nil
 		}
+	}
+	if partial {
+		return nil
 	}
 	return fmt.Errorf("selector %q (deprecated=%t, variadic=%t) matches no function", rule.Pattern, rule.Deprecated, rule.Variadic)
 }

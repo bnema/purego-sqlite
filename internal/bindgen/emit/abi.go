@@ -3,6 +3,8 @@ package emit
 import (
 	"fmt"
 	"go/token"
+	"maps"
+	"slices"
 	"strings"
 
 	"bnema.dev/purego-sqlite/internal/bindgen/cmodel"
@@ -67,6 +69,7 @@ func lowerABI(fn cmodel.Function, defs cmodel.Typedefs, cfg Config) (loweredFunc
 	}
 	for i, p := range fn.Params {
 		dst := &out.Params[i]
+		dst.CType = cmodel.Spelling(p.Type)
 		// Preserve synthetic names for inline callbacks in generated bindings.
 		if p.CName != "" && p.Type.Kind != cmodel.TypeFuncPtr {
 			dst.GoName = cfg.goName(p.CName)
@@ -104,35 +107,47 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 		logf("warning: %v", err)
 		return nil
 	}
-	counts := make(map[string]int)
+	functions := make(map[string]cmodel.Function)
 	for _, f := range hdr.Functions {
-		counts[f.CName] = len(f.Params)
+		functions[f.CName] = f
 	}
-	for name, overrides := range cfg.ParamOverrides {
-		count, ok := counts[name]
-		if !ok {
-			if err := missing("parameter", name); err != nil {
-				return err
-			}
-			continue
-		}
-		for i, typ := range overrides {
-			if i < 0 || i >= count {
+	for _, name := range slices.Sorted(maps.Keys(cfg.ParamOverrides)) {
+		overrides := cfg.ParamOverrides[name]
+		fn, ok := functions[name]
+
+		for _, i := range slices.Sorted(maps.Keys(overrides)) {
+			typ := overrides[i]
+			if i < 0 || ok && i >= len(fn.Params) {
 				return fmt.Errorf("%s: parameter override index %d out of range", name, i)
 			}
 			if strings.TrimSpace(typ) == "" {
 				return fmt.Errorf("%s: empty Go type for parameter %d", name, i)
 			}
+			if typ != "*byte" {
+				return fmt.Errorf("%s: incompatible parameter override %d to %s", name, i, typ)
+			}
+			if !ok {
+				continue
+			}
+			if t := cmodel.Spelling(fn.Params[i].Type); t != "char*" && t != "const char*" {
+				return fmt.Errorf("%s: incompatible parameter override %d: %s to %s", name, i, t, typ)
+			}
 		}
-	}
-	for _, o := range cfg.Overrides {
-		fixed, ok := counts[o.Name]
 		if !ok {
-			if err := missing("function", o.Name); err != nil {
+			if err := missing("parameter", name); err != nil {
 				return err
 			}
-			continue
 		}
+	}
+	seenOverrides := map[string]bool{}
+	for _, o := range cfg.Overrides {
+		if seenOverrides[o.Name] || o.Skip && len(o.Arities) > 0 {
+			return fmt.Errorf("%s: invalid or duplicate function override", o.Name)
+		}
+		seenOverrides[o.Name] = true
+		fn, ok := functions[o.Name]
+		fixed := len(fn.Params)
+
 		seen := make(map[int]bool)
 		for _, n := range o.Arities {
 			if n < 0 {
@@ -148,6 +163,14 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 				return fmt.Errorf("%s: variadic arity %d exceeds SyscallN limit %d", o.Name, n, maxSyscallArgs)
 			}
 			seen[n] = true
+		}
+		if !ok {
+			if err := missing("function", o.Name); err != nil {
+				return err
+			}
+		}
+		if ok && len(o.Arities) > 0 && !fn.IsVariadic {
+			return fmt.Errorf("%s: arity override requires variadic declaration", o.Name)
 		}
 	}
 	return nil

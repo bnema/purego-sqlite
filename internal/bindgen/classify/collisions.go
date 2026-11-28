@@ -44,6 +44,16 @@ func HandWrittenMethods(dir string) (map[string]map[string]bool, error) {
 					switch s := spec.(type) {
 					case *ast.TypeSpec:
 						add("", s.Name.Name)
+						if st, ok := s.Type.(*ast.StructType); ok {
+							for _, field := range st.Fields.List {
+								for _, id := range field.Names {
+									add(s.Name.Name, id.Name)
+								}
+								if len(field.Names) == 0 {
+									add(s.Name.Name, embeddedName(field.Type))
+								}
+							}
+						}
 					case *ast.ValueSpec:
 						for _, id := range s.Names {
 							add("", id.Name)
@@ -60,7 +70,10 @@ func receiverName(recv *ast.FieldList) string {
 	if recv == nil || len(recv.List) == 0 {
 		return ""
 	}
-	expr := recv.List[0].Type
+	return embeddedName(recv.List[0].Type)
+}
+
+func embeddedName(expr ast.Expr) string {
 	for {
 		switch e := expr.(type) {
 		case *ast.StarExpr:
@@ -73,6 +86,8 @@ func receiverName(recv *ast.FieldList) string {
 			expr = e.X
 		case *ast.Ident:
 			return e.Name
+		case *ast.SelectorExpr:
+			return e.Sel.Name
 		default:
 			return ""
 		}

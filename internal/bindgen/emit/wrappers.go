@@ -2,7 +2,9 @@ package emit
 
 import (
 	"fmt"
+	"go/constant"
 	"go/token"
+	"go/types"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -102,7 +104,7 @@ type wrapperMethod struct {
 
 // wrapperCtor returns a constructed handle from a T** out parameter.
 type wrapperCtor struct {
-	Local, Type, Construct, Dtor string
+	Local, Type, Construct, Dtor, CType string
 }
 
 // Signature returns the Go result list. Results are named only when out
@@ -203,16 +205,26 @@ type wrapperFile struct {
 // GenerateWrappers renders one file per receiver plus FuncsPath. It returns
 // the reason each safe binding was not emitted, keyed by C name.
 func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []classify.Binding, w Wrappers, logf func(string, ...any)) (map[string]string, error) {
+	plan, err := PlanRaw(hdr, cfg, logf)
+	if err != nil {
+		return nil, err
+	}
+	outputs := Outputs{}
+	pending, err := plan.RenderWrappers(outputs, bindings, w, logf)
+	if err != nil {
+		return nil, err
+	}
+	return pending, outputs.Write(root, logf)
+}
+
+func (p *RawPlan) RenderWrappers(outputs Outputs, bindings []classify.Binding, w Wrappers, logf func(string, ...any)) (map[string]string, error) {
+	cfg, defs := p.data.Config, p.defs
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
 	capi := w.CAPIImportPath[strings.LastIndex(w.CAPIImportPath, "/")+1:]
 	if !token.IsIdentifier(capi) {
 		return nil, fmt.Errorf("raw import path %q does not end in an identifier", w.CAPIImportPath)
-	}
-	defs, err := cmodel.SelectTypedefs(hdr.Typedefs, cfg.TypedefChoice)
-	if err != nil {
-		return nil, err
 	}
 	files := map[string]*wrapperFile{}
 	paths := []string{w.FuncsPath}
@@ -239,13 +251,32 @@ func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []cl
 		if b.Status != classify.Safe {
 			continue
 		}
-		m, reason, err := lowerWrapper(b, defs, cfg, w, receivers, capi)
+		raw, ok := p.functions[b.Func.CName]
+		if !ok {
+			return nil, fmt.Errorf("%s: public wrapper has no lowered raw symbol", b.Func.CName)
+		}
+		if err := p.validateDoneCodes(b, w.SuccessCode); err != nil {
+			return nil, err
+		}
+		m, reason, err := lowerWrapper(b, raw, defs, w, receivers, capi)
 		if err != nil {
 			return nil, err
 		}
 		if reason != "" {
 			pending[b.Func.CName] = reason
 			continue
+		}
+		if m.Ctor != nil {
+			found := false
+			for _, f := range p.functions {
+				if f.GoName == m.Ctor.Dtor && len(f.Params) == 1 && f.Params[0].GoType == "unsafe.Pointer" && f.Params[0].CType == m.Ctor.CType && (f.ReturnGoType == "int32" || f.ReturnGoType == "") {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, fmt.Errorf("%s: missing or incompatible cleanup symbol %s", b.Func.CName, m.Ctor.Dtor)
+			}
 		}
 		key := ""
 		if m.Recv != nil {
@@ -261,7 +292,7 @@ func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []cl
 		if err != nil {
 			return fmt.Errorf("emit %s: %w", path, err)
 		}
-		return writeFile(root, path, out, logf)
+		return outputs.Add(path, out)
 	}
 	if err := write("", w.FuncsPath); err != nil {
 		return nil, err
@@ -275,6 +306,25 @@ func GenerateWrappers(root string, hdr *cmodel.Header, cfg Config, bindings []cl
 	return pending, nil
 }
 
+func (p *RawPlan) validateDoneCodes(b classify.Binding, success string) error {
+	if len(b.Results) == 0 || b.Results[len(b.Results)-1].Kind != classify.ResultCode {
+		return nil
+	}
+	value := p.constants[success]
+	if value == nil || value.Kind() != constant.Int {
+		return fmt.Errorf("%s: invalid success constant %s", b.Func.CName, success)
+	}
+	seen := map[string]bool{value.ExactString(): true}
+	for _, code := range b.DoneCodes {
+		v := p.constants[code]
+		if v == nil || v.Kind() != constant.Int || seen[v.ExactString()] {
+			return fmt.Errorf("%s: invalid or duplicate done constant %s", b.Func.CName, code)
+		}
+		seen[v.ExactString()] = true
+	}
+	return nil
+}
+
 func countMethods(files map[string]*wrapperFile) int {
 	n := 0
 	for _, f := range files {
@@ -283,7 +333,7 @@ func countMethods(files map[string]*wrapperFile) int {
 	return n
 }
 
-func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
+func lowerWrapper(b classify.Binding, raw loweredFunction, defs cmodel.Typedefs, w Wrappers, receivers map[string]*WrapperReceiver, capi string) (wrapperMethod, string, error) {
 	fn := b.Func
 	m := wrapperMethod{CName: fn.CName, GoName: b.GoName, IsError: b.CheckedArgs}
 	if b.Doc != "" {
@@ -322,10 +372,6 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 	}
 	isRC := ret != nil && ret.Kind == classify.ResultCode
 	m.IsRC = isRC
-	raw, err := lowerABI(fn, defs, cfg)
-	if err != nil {
-		return m, "", err
-	}
 	m.CVar = raw.GoName
 	public := func(t cmodel.Type) (string, bool) {
 		r, err := defs.Resolve(t)
@@ -335,7 +381,14 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 		v, ok := w.PublicTypes[cmodel.Spelling(r)]
 		return v, ok
 	}
-	reserved := map[string]bool{}
+	reserved := map[string]bool{capi: true, "runtime": true, "unsafe": true}
+	for _, name := range types.Universe.Names() {
+		reserved[name] = true
+	}
+	h := w.Helpers
+	for _, name := range []string{h.StaticError, h.Load, h.NotAvailable, h.Int32, h.Clamp, h.RangeError, h.BufferError, h.Nullable, h.PtrString, h.AddrString, h.OwnedString, h.Errmsg, h.Transient, h.BytesPtr, h.Uint64} {
+		reserved[name] = true
+	}
 	for _, l := range wrapperLocals {
 		reserved[l] = true
 	}
@@ -360,8 +413,9 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			name = override
 			named[i] = true
 		}
-		if reserved[name] {
-			return "", fmt.Errorf("%s: parameter %s collides with a generated local", fn.CName, name)
+		base := name
+		for suffix := 1; reserved[name]; suffix++ {
+			name = fmt.Sprintf("%s%d", base, suffix)
 		}
 		reserved[name] = true
 		return name, nil
@@ -401,7 +455,7 @@ func lowerWrapper(b classify.Binding, defs cmodel.Typedefs, cfg Config, w Wrappe
 			if r == nil || r.Construct == "" || !isRC || m.Ctor != nil || p.GoType != "unsafe.Pointer" {
 				return m, "pending-marshal:outHandle", nil
 			}
-			m.Ctor = &wrapperCtor{Local: local, Type: r.GoType, Dtor: r.Dtor}
+			m.Ctor = &wrapperCtor{Local: local, Type: r.GoType, Dtor: r.Dtor, CType: marshal.Handle.CType + "*"}
 			recv := ""
 			if m.Recv != nil {
 				recv = m.Recv.Var
