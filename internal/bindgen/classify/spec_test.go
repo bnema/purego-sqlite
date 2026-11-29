@@ -12,13 +12,17 @@ func TestValidate(t *testing.T) {
 	functions := []cmodel.Function{
 		{CName: "foo_open", Params: []cmodel.Param{{Type: cstr}, {Type: cstr}}, Deprecated: true},
 		{CName: "foo_size", Params: []cmodel.Param{{Type: cmodel.Type{Kind: cmodel.TypeScalar, Name: "int"}}}},
+		{CName: "foo_old", Deprecated: true},
 	}
 	for _, tc := range []struct {
 		name string
 		spec Spec
 		want string
 	}{
-		{"valid", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{0}}}, IntReturns: []IntReturnRule{{"foo_*", RC}}, Skips: []SkipRule{{Deprecated: true, Reason: "deprecated"}}}, ""},
+		{"valid", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{0}}}, IntReturns: []IntReturnRule{{"foo_*", RC}}, Skips: []SkipRule{{Pattern: "foo_old", Reason: "old"}}}, ""},
+		{"skip discards annotation", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{0}}}, Skips: []SkipRule{{Deprecated: true, Reason: "deprecated"}}}, "discards the annotation for foo_open"},
+		{"shadowed skip rule", Spec{Skips: []SkipRule{{Pattern: "foo_*", Reason: "all"}, {Pattern: "foo_old", Reason: "old"}}}, `skip rule "foo_old" (deprecated=false, variadic=false) never decides`},
+		{"skip overridden by annotation", Spec{Annotations: map[string]Annotation{"foo_old": {HandWritten: true}}, Skips: []SkipRule{{Pattern: "foo_old", Reason: "old"}}}, "never decides"},
 		{"unknown symbol", Spec{Annotations: map[string]Annotation{"foo_missing": {}}}, "unknown function"},
 		{"unknown index", Spec{Annotations: map[string]Annotation{"foo_open": {Nullable: []int{2}}}}, "unknown parameter"},
 		{"unknown name index", Spec{Annotations: map[string]Annotation{"foo_open": {ParamNames: map[int]string{2: "name"}}}}, "unknown parameter"},

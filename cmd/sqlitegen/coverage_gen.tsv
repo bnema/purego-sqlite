@@ -139,7 +139,7 @@ sqlite3_load_extension	safe	Conn.LoadExtension	yes
 sqlite3_log	skipped			variadic
 sqlite3_malloc	raw			unclaimed-return:void*
 sqlite3_malloc64	raw			unclaimed-return:void*
-sqlite3_memory_alarm	skipped			process-global callbacks deferred
+sqlite3_memory_alarm	skipped			deprecated: use sqlite3_soft_heap_limit64
 sqlite3_memory_highwater	safe	MemoryHighWater	yes	
 sqlite3_memory_used	safe	MemoryUsed	yes	
 sqlite3_mprintf	skipped			variadic
@@ -171,7 +171,7 @@ sqlite3_preupdate_depth	raw			ambiguous-int-return
 sqlite3_preupdate_hook	skipped			connection callbacks deferred
 sqlite3_preupdate_new	raw			unclaimed-param:2:sqlite3_value**
 sqlite3_preupdate_old	raw			unclaimed-param:2:sqlite3_value**
-sqlite3_profile	skipped			trace and profiling callbacks deferred
+sqlite3_profile	skipped			deprecated: use sqlite3_trace_v2
 sqlite3_progress_handler	skipped			hand-written
 sqlite3_randomness	raw			unclaimed-param:1:void*
 sqlite3_realloc	raw			unclaimed-param:0:void*
@@ -259,8 +259,8 @@ sqlite3_thread_cleanup	skipped			deprecated
 sqlite3_threadsafe	raw			ambiguous-int-return
 sqlite3_total_changes	safe	Conn.TotalChanges	yes	
 sqlite3_total_changes64	safe	Conn.TotalChanges64	yes	
-sqlite3_trace	skipped			trace and profiling callbacks deferred
-sqlite3_trace_v2	skipped			trace and profiling callbacks deferred
+sqlite3_trace	skipped			deprecated: use sqlite3_trace_v2
+sqlite3_trace_v2	skipped			trace callbacks deferred
 sqlite3_transfer_bindings	skipped			deprecated
 sqlite3_txn_state	safe	Conn.TxnState	yes	
 sqlite3_unlock_notify	skipped			connection callbacks deferred

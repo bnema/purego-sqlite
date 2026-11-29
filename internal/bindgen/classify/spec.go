@@ -203,6 +203,37 @@ func (s Spec) ValidatePartial(functions []cmodel.Function, partial bool) error {
 			return fmt.Errorf("skip rule: %w", err)
 		}
 	}
+	if !partial {
+		return s.validateSkipWinners(functions)
+	}
+	return nil
+}
+
+// validateSkipWinners rejects skip rules that are first to match no function,
+// because an earlier rule or an annotation always decides first, and
+// annotations that a skip rule would silently discard.
+func (s Spec) validateSkipWinners(functions []cmodel.Function) error {
+	wins := make([]bool, len(s.Skips))
+	for _, fn := range functions {
+		ann, annotated := s.Annotations[fn.CName]
+		for i, rule := range s.Skips {
+			if !rule.matches(fn) {
+				continue
+			}
+			if annotated && !ann.Skip && !ann.HandWritten {
+				return fmt.Errorf("skip rule %q discards the annotation for %s", rule.Pattern, fn.CName)
+			}
+			if !annotated {
+				wins[i] = true
+			}
+			break
+		}
+	}
+	for i, rule := range s.Skips {
+		if !wins[i] {
+			return fmt.Errorf("skip rule %q (deprecated=%t, variadic=%t) never decides a function", rule.Pattern, rule.Deprecated, rule.Variadic)
+		}
+	}
 	return nil
 }
 
