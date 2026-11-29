@@ -167,12 +167,12 @@ FOO_API int foo_item_step(foo_item*, int n);
 		},
 		IntReturns: []classify.IntReturnRule{{Pattern: "foo_get", Kind: classify.RC}, {Pattern: "foo_item_close", Kind: classify.RC}, {Pattern: "foo_item_open", Kind: classify.RC}, {Pattern: "foo_item_step", Kind: classify.RC}, {Pattern: "foo_put", Kind: classify.RC}, {Pattern: "foo_put64", Kind: classify.RC}, {Pattern: "foo_stat", Kind: classify.RC}},
 		Annotations: map[string]classify.Annotation{
-			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}},
+			"foo_item_step": {DoneCodes: []string{"FOO_DONE"}, RunsCallbacks: true},
 			"foo_put":       {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2, Transient: true}}},
 			"foo_put64":     {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesIn, Length: 2, Transient: true}}},
-			"foo_get":       {Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesOut, Length: 2}}},
+			"foo_get":       {RunsCallbacks: true, Params: map[int]classify.ParamClaim{1: {Kind: classify.BytesOut, Length: 2}}},
 			"foo_stat":      {Params: map[int]classify.ParamClaim{2: {Kind: classify.OutScalar}, 3: {Kind: classify.OutScalar}}},
-			"foo_item_open": {Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.OutHandle}}},
+			"foo_item_open": {RunsCallbacks: true, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.OutHandle}}},
 		},
 	}
 	defs, err := cmodel.SelectTypedefs(h.Typedefs, nil)
@@ -196,7 +196,7 @@ FOO_API int foo_item_step(foo_item*, int n);
 		SuccessCode: "FOO_OK",
 		Helpers: WrapperHelpers{Handle: "handle", LastError: "lastError", StaticError: "staticError", Load: "load",
 			NotAvailable: "notAvailable", Int32: "toInt32", Clamp: "clamp", RangeError: "rangeError",
-			Transient: "transient", BytesPtr: "bytesPtr", Uint64: "toUint64"},
+			Transient: "transient", BytesPtr: "bytesPtr", Uint64: "toUint64", Callback: "withCB"},
 	}
 	root := t.TempDir()
 	pending, err := GenerateWrappers(root, h.Header, cfg, bindings, w, nil)
@@ -221,8 +221,10 @@ FOO_API int foo_item_step(foo_item*, int n);
 		"if foocapi.FooItemClose == nil {\n\t\treturn nil, notAvailable(\"foo_item_close\")\n\t}\n\tvar cArg2 unsafe.Pointer",
 		"func (db *DB) ItemOpen(name string) (*Item, error) {",
 		"var cArg2 unsafe.Pointer\n\tcRC := foocapi.FooItemOpen(cHandle, name, unsafe.Pointer(&cArg2))",
-		"if cArg2 != nil && foocapi.FooItemClose != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, cErr",
-		"return newItem(cArg2, db), nil",
+		// Callback errors wrap the native error after the destructor ran.
+		"cErr := db.lastError(cRC)\n\t\tif cArg2 != nil && foocapi.FooItemClose != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\treturn nil, db.withCB(cErr)",
+		"if cErr := db.withCB(nil); cErr != nil {\n\t\tif foocapi.FooItemClose != nil {\n\t\t\tfoocapi.FooItemClose(cArg2)\n\t\t}\n\t\t// The destructor can run callbacks too.\n\t\treturn nil, db.withCB(cErr)\n\t}\n\treturn newItem(cArg2, db), nil",
+		"if cRC != foocapi.FOO_OK {\n\t\treturn db.withCB(db.lastError(cRC))\n\t}\n\treturn db.withCB(nil)",
 	} {
 		if !strings.Contains(string(db), want) {
 			t.Errorf("db wrappers missing %q:\n%s", want, db)
@@ -230,7 +232,7 @@ FOO_API int foo_item_step(foo_item*, int n);
 	}
 	for _, want := range []string{
 		"func (it *Item) Step(n int) (done bool, err error) {",
-		"switch cRC {\n\tcase foocapi.FOO_OK:\n\t\treturn false, nil\n\tcase foocapi.FOO_DONE:\n\t\treturn true, nil\n\t}\n\treturn false, it.lastError(cRC)",
+		"switch cRC {\n\tcase foocapi.FOO_OK:\n\t\treturn false, it.withCB(nil)\n\tcase foocapi.FOO_DONE:\n\t\treturn true, it.withCB(nil)\n\t}\n\treturn false, it.withCB(it.lastError(cRC))",
 	} {
 		if !strings.Contains(string(item), want) {
 			t.Errorf("item wrappers missing %q:\n%s", want, item)

@@ -285,3 +285,29 @@ func TestCommitHookPanicOnBlobClose(t *testing.T) {
 	_, err = db.Prepare("SELECT 1")
 	require.NoError(t, err)
 }
+
+// Opening a blob on a locked database runs the busy handler.
+func TestBusyHandlerPanicOnBlobOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blob.db")
+	holder, err := Open(path)
+	require.NoError(t, err)
+	defer holder.Close()
+	_, err = holder.Exec("CREATE TABLE t(b); INSERT INTO t VALUES(zeroblob(4)); BEGIN EXCLUSIVE")
+	require.NoError(t, err)
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	cause := errors.New("busy panic")
+	require.NoError(t, db.BusyHandler(func(int) bool { panic(cause) }))
+	b, err := db.BlobOpen("main", "t", "b", 1, false)
+	require.Nil(t, b)
+	var p *CallbackPanicError
+	require.ErrorAs(t, err, &p)
+	require.ErrorIs(t, err, cause)
+	require.ErrorContains(t, err, "database is locked")
+	require.NoError(t, db.BusyHandler(nil))
+	_, err = holder.Exec("COMMIT")
+	require.NoError(t, err)
+	_, err = db.Prepare("SELECT 1")
+	require.NoError(t, err, "panic reported on a later call")
+}

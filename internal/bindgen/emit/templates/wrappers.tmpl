@@ -118,18 +118,20 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .IsRC}}
 {{- if .Ctor}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
-		cErr := {{.CallbackErr (printf "%s(cRC)" .ErrFunc)}}
+		// Read the error before the destructor, which can replace it.
+		cErr := {{.ErrFunc}}(cRC)
 		if {{.Ctor.Local}} != nil && {{$.CAPI}}.{{.Ctor.Dtor}} != nil {
 			{{$.CAPI}}.{{.Ctor.Dtor}}({{.Ctor.Local}})
 		}
-		return nil, cErr
+		return nil, {{.CallbackErr "cErr"}}
 	}
 {{- if .Callback}}
 	if cErr := {{.Callback}}(nil); cErr != nil {
 		if {{$.CAPI}}.{{.Ctor.Dtor}} != nil {
 			{{$.CAPI}}.{{.Ctor.Dtor}}({{.Ctor.Local}})
 		}
-		return nil, cErr
+		// The destructor can run callbacks too.
+		return nil, {{.Callback}}(cErr)
 	}
 {{- end}}
 	return {{.Ctor.Construct}}, nil

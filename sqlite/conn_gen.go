@@ -324,17 +324,19 @@ func (db *Conn) BlobOpen(schema string, table string, column string, rowID int64
 	var cArg6 unsafe.Pointer
 	cRC := capi.Sqlite3BlobOpen(cHandle, schema, table, column, rowID, cArg5, unsafe.Pointer(&cArg6))
 	if cRC != capi.SQLITE_OK {
-		cErr := db.withCallbackErr(db.lastError(cRC))
+		// Read the error before the destructor, which can replace it.
+		cErr := db.lastError(cRC)
 		if cArg6 != nil && capi.Sqlite3BlobClose != nil {
 			capi.Sqlite3BlobClose(cArg6)
 		}
-		return nil, cErr
+		return nil, db.withCallbackErr(cErr)
 	}
 	if cErr := db.withCallbackErr(nil); cErr != nil {
 		if capi.Sqlite3BlobClose != nil {
 			capi.Sqlite3BlobClose(cArg6)
 		}
-		return nil, cErr
+		// The destructor can run callbacks too.
+		return nil, db.withCallbackErr(cErr)
 	}
 	return &Blob{ptr: cArg6, db: db}, nil
 }

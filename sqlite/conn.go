@@ -168,10 +168,15 @@ func (db *Conn) Exec(sql string, args ...any) (*Result, error) {
 	result, execErr := stmt.Exec(args...)
 	closeErr := stmt.Close()
 	if execErr != nil {
-		// Finalize can repeat the error already returned by sqlite3_step.
-		return nil, db.withCallbackErr(execErr)
+		// Finalize can repeat the SQLite error already in execErr; keep only a
+		// callback panic it reports.
+		var p *CallbackPanicError
+		if errors.As(closeErr, &p) {
+			execErr = errors.Join(execErr, p)
+		}
+		return nil, execErr
 	}
-	return result, db.withCallbackErr(closeErr)
+	return result, closeErr
 }
 
 // Query executes a SQL statement that returns rows.
