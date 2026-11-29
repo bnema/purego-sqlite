@@ -54,8 +54,8 @@ const (
 	ErrmsgOut                             // explicit char** error message, freed by the wrapper
 	OwnedStrRet                           // char* return the wrapper must free
 	BorrowedStrRet                        // char* or const char* return owned by C
-	SizedStrRet
-	SizedBytesRet
+	SizedStrRet                           // unsigned char* return copied using an Annotation.CopyReturn byte count
+	SizedBytesRet                         // const void* return copied using an Annotation.CopyReturn byte count
 )
 
 var marshalNames = [...]string{"", "receiver", "scalar", "boolInt", "resultCode", "strIn", "strInNullable",
@@ -353,7 +353,8 @@ func (c classifier) claimParam(fn cmodel.Function, i int, ann Annotation) (Marsh
 
 func sizedReturnKind(t cmodel.Type) MarshalKind {
 	switch {
-	case isPointerTo(t, false, "char", true), isPointerTo(t, false, "unsigned char", true):
+	// const char* lowers to a Go string, which cannot carry an explicit length.
+	case isPointerTo(t, false, "unsigned char", true):
 		return SizedStrRet
 	case isPointerTo(t, false, "void", true):
 		return SizedBytesRet
