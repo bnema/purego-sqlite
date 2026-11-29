@@ -77,14 +77,16 @@ func TestFunctionRegistrationValidation(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	noop := func(*Context, []*Value) {}
+	before := scalarFunctions.len()
 	require.ErrorIs(t, db.CreateFunction("f", -2, 0, noop), ErrRange)
 	require.ErrorIs(t, db.CreateFunction("f", 0, 1<<30, noop), ErrRange)
 	require.ErrorIs(t, db.CreateFunction("f\x00g", 0, 0, noop), ErrMisuse)
 	require.ErrorIs(t, db.CreateCollation("c\x00d", nil), ErrMisuse)
-	require.Zero(t, scalarFunctions.len())
+	require.Equal(t, before, scalarFunctions.len())
 }
 
 func TestAuthorizerAndHandlerResults(t *testing.T) {
+	hooksBefore := hookRegistry.len()
 	db, err := Open(":memory:")
 	require.NoError(t, err)
 	defer db.Close()
@@ -124,5 +126,5 @@ func TestAuthorizerAndHandlerResults(t *testing.T) {
 	_, err = db.Exec("SELECT count(*) FROM t")
 	require.ErrorIs(t, err, ErrInterrupt)
 	require.NoError(t, db.ProgressHandler(0, nil))
-	require.Zero(t, hookRegistry.len())
+	require.Equal(t, hooksBefore, hookRegistry.len())
 }
