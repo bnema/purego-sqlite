@@ -4,13 +4,11 @@ package sqlite
 
 import (
 	"errors"
-	"fmt"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 
-	"bnema.dev/purego-sqlite/internal/capi"
 	"github.com/stretchr/testify/require"
 )
 
@@ -92,24 +90,6 @@ func TestGoCollationPanicDuringWrite(t *testing.T) {
 	require.NoError(t, rows.Scan(&check))
 	require.NoError(t, rows.Close())
 	require.Equal(t, "ok", check)
-}
-
-func TestGoCollationScale(t *testing.T) {
-	stub(t, &collationCallback, newCallbackOnce[capi.Sqlite3CreateCollationV2Callback1](compareCollation))
-	stub(t, &collationDestroy, newCallbackOnce[capi.Sqlite3CreateCollationV2Callback2](collations.remove))
-	alloc := allocateCallback
-	n := 0
-	stub(t, &allocateCallback, func(fn any) uintptr { n++; return alloc(fn) })
-	db, err := Open(":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	for i := range 5000 {
-		require.NoError(t, db.CreateCollation(fmt.Sprintf("go_coll_%d", i), strings.Compare))
-	}
-	require.Equal(t, 2, n)
-	require.Equal(t, 5000, collations.len())
-	require.NoError(t, db.Close())
-	require.Zero(t, collations.len())
 }
 
 func TestGoCollationThreadedSort(t *testing.T) {

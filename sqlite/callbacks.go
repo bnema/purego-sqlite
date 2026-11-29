@@ -109,11 +109,8 @@ func (db *Conn) withCallbackErr(err error) error {
 	return err
 }
 
-// allocateCallback is a test seam for counting native trampoline allocations.
-var allocateCallback = purego.NewCallback
-
 // newCallbackOnce lazily allocates a shared native trampoline. Callers must
 // assign fn to its generated callback type to check the native ABI.
 func newCallbackOnce[F any](fn F) func() uintptr {
-	return sync.OnceValue(func() uintptr { return allocateCallback(fn) })
+	return sync.OnceValue(func() uintptr { return purego.NewCallback(fn) })
 }

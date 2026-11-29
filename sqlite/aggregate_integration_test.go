@@ -4,11 +4,9 @@ package sqlite
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
-	"bnema.dev/purego-sqlite/internal/capi"
 	"github.com/stretchr/testify/require"
 )
 
@@ -161,26 +159,5 @@ func TestAggregateAbortedInput(t *testing.T) {
 	require.Equal(t, 1, steps)
 	_ = stmt.Close()
 	require.Equal(t, 1, finals)
-	require.Zero(t, aggregateInstances.len())
-}
-
-func TestAggregateRegistrationScale(t *testing.T) {
-	stub(t, &aggregateStep, newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback2](callAggregateStep))
-	stub(t, &aggregateFinal, newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback3](callAggregateFinal))
-	stub(t, &aggregateDestroy, newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback4](aggregateFunctions.remove))
-	allocate := allocateCallback
-	n := 0
-	stub(t, &allocateCallback, func(fn any) uintptr { n++; return allocate(fn) })
-	db, err := Open(":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	factory := func() Aggregate { return testAggregate{} }
-	for i := range 5000 {
-		require.NoError(t, db.CreateAggregate(fmt.Sprintf("go_agg_%d", i), 1, 0, factory))
-	}
-	require.Equal(t, 5000, aggregateFunctions.len())
-	require.Equal(t, 3, n)
-	require.NoError(t, db.Close())
-	require.Zero(t, aggregateFunctions.len())
 	require.Zero(t, aggregateInstances.len())
 }

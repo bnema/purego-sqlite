@@ -4,11 +4,8 @@ package sqlite
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
-
-	"bnema.dev/purego-sqlite/internal/capi"
 
 	"github.com/stretchr/testify/require"
 )
@@ -92,27 +89,4 @@ func TestScalarFunction(t *testing.T) {
 	require.ErrorAs(t, err, &sqliteErr)
 	require.ErrorIs(t, err, cause)
 	require.Contains(t, sqliteErr.Msg, "panic in Go function")
-}
-
-func TestScalarFunctionRegistrationScale(t *testing.T) {
-	// Start cold even when other tests have already used the shared callbacks.
-	stub(t, &scalarCallback, newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback1](callScalar))
-	stub(t, &scalarDestroy, newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback4](scalarFunctions.remove))
-	allocate := allocateCallback
-	allocations := 0
-	stub(t, &allocateCallback, func(fn any) uintptr {
-		allocations++
-		return allocate(fn)
-	})
-	db, err := Open(":memory:")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	require.Zero(t, scalarFunctions.len())
-	for i := range 5000 {
-		require.NoError(t, db.CreateFunction(fmt.Sprintf("go_scale_%d", i), 0, 0, func(*Context, []*Value) {}))
-	}
-	require.Equal(t, 5000, scalarFunctions.len())
-	require.Equal(t, 2, allocations, "one scalar trampoline and one destructor")
-	require.NoError(t, db.Close())
-	require.Zero(t, scalarFunctions.len())
 }

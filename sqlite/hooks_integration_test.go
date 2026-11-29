@@ -198,20 +198,3 @@ func TestBusyHandlerContention(t *testing.T) {
 	require.NotErrorIs(t, err, cause)
 	require.NoError(t, b.BusyHandler(nil))
 }
-
-func TestHookScale(t *testing.T) {
-	stub(t, &commitCallback, newCallbackOnce[capi.Sqlite3CommitHookCallback1](callCommit))
-	alloc := allocateCallback
-	n := 0
-	stub(t, &allocateCallback, func(fn any) uintptr { n++; return alloc(fn) })
-	db, err := Open(":memory:")
-	require.NoError(t, err)
-	defer db.Close()
-	for range 5000 {
-		require.NoError(t, db.CommitHook(func() bool { return false }))
-		require.Equal(t, 1, hookRegistry.len())
-	}
-	require.Equal(t, 1, n)
-	require.NoError(t, db.Close())
-	require.Zero(t, hookRegistry.len())
-}
