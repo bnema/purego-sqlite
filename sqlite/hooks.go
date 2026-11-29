@@ -80,7 +80,7 @@ func (db *Conn) BusyTimeout(ms int) error {
 	return nil
 }
 
-func hookInstaller(fn func(unsafe.Pointer, uintptr, uintptr) unsafe.Pointer) func(unsafe.Pointer, uintptr, uintptr) int32 {
+func hookInstaller(fn func(unsafe.Pointer, uintptr, uintptr) uintptr) func(unsafe.Pointer, uintptr, uintptr) int32 {
 	if fn == nil {
 		return nil
 	}

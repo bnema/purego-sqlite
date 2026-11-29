@@ -101,6 +101,18 @@ func lowerType(t cmodel.Type, raw string, result, callback bool, defs cmodel.Typ
 	return "", fmt.Errorf("unmapped by-value type %q", raw)
 }
 
+// callbackResultType reports whether a callback can return goType in an
+// integer register: nothing, an integer, a bool, or a pointer.
+func callbackResultType(goType string) bool {
+	switch goType {
+	case "", "bool", "uintptr", "unsafe.Pointer",
+		"int", "int8", "int16", "int32", "int64",
+		"uint", "uint8", "uint16", "uint32", "uint64":
+		return true
+	}
+	return strings.HasPrefix(goType, "*")
+}
+
 func lowerCallbacks(fn cmodel.Function, goName string, defs cmodel.Typedefs, cfg Config) ([]loweredFunction, error) {
 	var callbacks []loweredFunction
 	for i, p := range fn.Params {
@@ -120,6 +132,9 @@ func lowerCallbacks(fn cmodel.Function, goName string, defs cmodel.Typedefs, cfg
 		cb.ReturnGoType, err = lowerType(t.Sig.ReturnType, cmodel.Spelling(t.Sig.ReturnType), true, true, defs, cfg)
 		if err != nil {
 			return nil, fmt.Errorf("%s return: %w", cb.GoName, err)
+		}
+		if !callbackResultType(cb.ReturnGoType) {
+			return nil, fmt.Errorf("%s return: native callbacks cannot return %s", cb.GoName, cb.ReturnGoType)
 		}
 		for j, arg := range t.Sig.Params {
 			typ, err := lowerType(arg.Type, arg.CType, false, true, defs, cfg)

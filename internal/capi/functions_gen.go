@@ -296,10 +296,10 @@ var Sqlite3DBFilename func(dB unsafe.Pointer, zDbName string) uintptr
 var Sqlite3DBReadonly func(dB unsafe.Pointer, zDbName string) int32
 var Sqlite3TxnState func(arg0 unsafe.Pointer, zSchema *byte) int32
 var Sqlite3NextStmt func(pDb unsafe.Pointer, pStmt unsafe.Pointer) unsafe.Pointer
-var Sqlite3CommitHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) unsafe.Pointer
-var Sqlite3RollbackHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) unsafe.Pointer
+var Sqlite3CommitHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) uintptr
+var Sqlite3RollbackHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) uintptr
 var Sqlite3AutovacuumPages func(dB unsafe.Pointer, arg0 uintptr, arg1 unsafe.Pointer, arg2 uintptr) int32
-var Sqlite3UpdateHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) unsafe.Pointer
+var Sqlite3UpdateHook func(arg0 unsafe.Pointer, arg1 uintptr, arg2 uintptr) uintptr
 var Sqlite3EnableSharedCache func(arg0 int32) int32
 var Sqlite3ReleaseMemory func(arg0 int32) int32
 var Sqlite3DBReleaseMemory func(arg0 unsafe.Pointer) int32

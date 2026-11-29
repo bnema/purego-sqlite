@@ -18,13 +18,13 @@ func TestInFlightHookMutation(t *testing.T) {
 	stub(t, &commitCallback, func() uintptr { return 1 })
 	stub(t, &progressCallback, func() uintptr { return 2 })
 	var commit, progress uintptr
-	stub(t, &capi.Sqlite3CommitHook, func(_ unsafe.Pointer, cb, id uintptr) unsafe.Pointer {
+	stub(t, &capi.Sqlite3CommitHook, func(_ unsafe.Pointer, cb, id uintptr) uintptr {
 		if commit != 0 {
 			_, ok := hookRegistry.get(commit)
 			require.True(t, ok)
 		}
 		commit = id
-		return nil
+		return 0
 	})
 	stub(t, &capi.Sqlite3ProgressHandler, func(_ unsafe.Pointer, _ int32, cb, id uintptr) {
 		if progress != 0 {

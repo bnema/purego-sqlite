@@ -122,9 +122,15 @@ var emitConfig = emit.Config{
 		"ID": true, "URL": true, "SQL": true, "DB": true, "VFS": true,
 		"WAL": true, "API": true, "V2": true, "V3": true,
 	},
-	ReturnOverrides: map[string]emit.ReturnOverride{"sqlite3_user_data": {From: "void*", To: "uintptr"}},
-	ReturnTypes:     map[string]string{"char*": "*byte"},
-	DefineCategory:  defineCategory,
+	ReturnOverrides: map[string]emit.ReturnOverride{
+		// These return user data, which is a callback registry ID.
+		"sqlite3_user_data":     {From: "void*", To: "uintptr"},
+		"sqlite3_commit_hook":   {From: "void*", To: "uintptr"},
+		"sqlite3_rollback_hook": {From: "void*", To: "uintptr"},
+		"sqlite3_update_hook":   {From: "void*", To: "uintptr"},
+	},
+	ReturnTypes:    map[string]string{"char*": "*byte"},
+	DefineCategory: defineCategory,
 	TypedefChoice: map[string]string{
 		"sqlite_int64":      "long long int",
 		"sqlite_uint64":     "unsigned long long int",

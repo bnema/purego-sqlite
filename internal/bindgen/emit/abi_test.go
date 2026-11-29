@@ -119,6 +119,36 @@ type FooInstallCallback2 func(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 *in
 	}
 }
 
+// Callbacks return in an integer register; float and string results are rejected.
+func TestCallbackResultKinds(t *testing.T) {
+	cfg := Config{PackageName: "raw", GeneratorName: "test",
+		CTypes: map[string]string{"int": "int32", "double": "float64", "const char*": "string"},
+		Files:  []File{{Template: "functions.tmpl", Path: "functions.go"}},
+	}
+	for _, tc := range []struct{ result, wantErr string }{
+		{"void", ""},
+		{"int", ""},
+		{"void*", ""},
+		{"double", "cannot return float64"},
+		{"const char*", "cannot return string"},
+	} {
+		t.Run(tc.result, func(t *testing.T) {
+			src := "FOO_API void foo_set(" + tc.result + " (*cb)(void*));"
+			h := cparse.Parse([]byte(src), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`}).Header
+			_, err := PlanRaw(h, cfg, nil)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("got %v, want %q", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestReturnOverride(t *testing.T) {
 	h := cparse.Parse([]byte(`FOO_API void *foo_get(void); FOO_API void *foo_other(void);`), cparse.Config{APIMacro: "FOO_API", FunctionNamePattern: `foo_\w+`})
 	for _, tc := range []struct {
