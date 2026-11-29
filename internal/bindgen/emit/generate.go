@@ -53,6 +53,7 @@ type File struct {
 type loweredParam struct{ GoName, GoType, CType string }
 type loweredFunction struct {
 	CName, GoName, ReturnGoType string
+	Doc                         string // callback role, e.g. "parameter 6 (xStep) of foo_create"
 	IsVariadic                  bool
 	Params                      []loweredParam
 }

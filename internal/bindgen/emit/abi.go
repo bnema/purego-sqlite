@@ -2,6 +2,7 @@ package emit
 
 import (
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"maps"
@@ -113,6 +114,34 @@ func callbackResultType(goType string) bool {
 	return strings.HasPrefix(goType, "*")
 }
 
+// checkGoType accepts a Go type expression such as uintptr, *byte or
+// unsafe.Pointer, and rejects other expressions such as 1+2.
+func checkGoType(s string) error {
+	e, err := parser.ParseExpr(s)
+	if err != nil {
+		return err
+	}
+	for {
+		switch t := e.(type) {
+		case *ast.StarExpr:
+			e = t.X
+			continue
+		case *ast.Ident:
+			return nil
+		case *ast.SelectorExpr:
+			if _, ok := t.X.(*ast.Ident); ok {
+				return nil
+			}
+		case *ast.ArrayType:
+			if t.Len == nil {
+				e = t.Elt
+				continue
+			}
+		}
+		return fmt.Errorf("%q is not a type", s)
+	}
+}
+
 func lowerCallbacks(fn cmodel.Function, goName string, defs cmodel.Typedefs, cfg Config) ([]loweredFunction, error) {
 	var callbacks []loweredFunction
 	for i, p := range fn.Params {
@@ -126,6 +155,10 @@ func lowerCallbacks(fn cmodel.Function, goName string, defs cmodel.Typedefs, cfg
 		// Number only callback parameters, in declaration order. Keep a defined
 		// type for each role even when two roles have the same ABI shape.
 		cb := loweredFunction{GoName: fmt.Sprintf("%sCallback%d", goName, len(callbacks)+1)}
+		cb.Doc = fmt.Sprintf("parameter %d of %s", i, fn.CName)
+		if !p.Unnamed && p.CName != "" {
+			cb.Doc = fmt.Sprintf("parameter %d (%s) of %s", i, p.CName, fn.CName)
+		}
 		if t.Sig == nil || t.Sig.IsVariadic {
 			return nil, fmt.Errorf("%s parameter %d: missing or variadic callback signature", fn.CName, i)
 		}
@@ -174,7 +207,7 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 		if strings.TrimSpace(v.From) == "" {
 			return fmt.Errorf("%s: empty C type for return override", name)
 		}
-		if _, err := parser.ParseExpr(v.To); err != nil {
+		if err := checkGoType(v.To); err != nil {
 			return fmt.Errorf("%s: invalid Go type for return override: %w", name, err)
 		}
 		if fn, ok := functions[name]; ok {
@@ -197,7 +230,7 @@ func validateOverrides(hdr *cmodel.Header, cfg Config, logf func(string, ...any)
 			if strings.TrimSpace(typ.From) == "" {
 				return fmt.Errorf("%s: empty C type for parameter %d", name, i)
 			}
-			if _, err := parser.ParseExpr(typ.To); err != nil {
+			if err := checkGoType(typ.To); err != nil {
 				return fmt.Errorf("%s: invalid Go type for parameter %d: %w", name, i, err)
 			}
 			if ok && cmodel.Spelling(fn.Params[i].Type) != typ.From {

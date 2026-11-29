@@ -9,95 +9,275 @@ var _ unsafe.Pointer
 
 // Callback types describe functions passed to native code. Callback parameters
 // declared as void* or pointer-to-pointer are represented as uintptr words.
+
+// Sqlite3ExecCallback1 is parameter 2 (callback) of sqlite3_exec.
 type Sqlite3ExecCallback1 func(arg0 uintptr, arg1 int32, arg2 uintptr, arg3 uintptr) int32
+
+// Sqlite3BusyHandlerCallback1 is parameter 1 of sqlite3_busy_handler.
 type Sqlite3BusyHandlerCallback1 func(arg0 uintptr, arg1 int32) int32
+
+// Sqlite3SetAuthorizerCallback1 is parameter 1 (xAuth) of sqlite3_set_authorizer.
 type Sqlite3SetAuthorizerCallback1 func(arg0 uintptr, arg1 int32, arg2 string, arg3 string, arg4 string, arg5 string) int32
+
+// Sqlite3TraceCallback1 is parameter 1 (xTrace) of sqlite3_trace.
 type Sqlite3TraceCallback1 func(arg0 uintptr, arg1 string)
+
+// Sqlite3ProfileCallback1 is parameter 1 (xProfile) of sqlite3_profile.
 type Sqlite3ProfileCallback1 func(arg0 uintptr, arg1 string, arg2 uint64)
+
+// Sqlite3TraceV2Callback1 is parameter 2 (xCallback) of sqlite3_trace_v2.
 type Sqlite3TraceV2Callback1 func(arg0 uint32, arg1 uintptr, arg2 uintptr, arg3 uintptr) int32
+
+// Sqlite3ProgressHandlerCallback1 is parameter 2 of sqlite3_progress_handler.
 type Sqlite3ProgressHandlerCallback1 func(arg0 uintptr) int32
+
+// Sqlite3BindBlobCallback1 is parameter 4 of sqlite3_bind_blob.
 type Sqlite3BindBlobCallback1 func(arg0 uintptr)
+
+// Sqlite3BindBlob64Callback1 is parameter 4 of sqlite3_bind_blob64.
 type Sqlite3BindBlob64Callback1 func(arg0 uintptr)
+
+// Sqlite3BindTextCallback1 is parameter 4 of sqlite3_bind_text.
 type Sqlite3BindTextCallback1 func(arg0 uintptr)
+
+// Sqlite3BindText16Callback1 is parameter 4 of sqlite3_bind_text16.
 type Sqlite3BindText16Callback1 func(arg0 uintptr)
+
+// Sqlite3BindText64Callback1 is parameter 4 of sqlite3_bind_text64.
 type Sqlite3BindText64Callback1 func(arg0 uintptr)
+
+// Sqlite3BindPointerCallback1 is parameter 4 of sqlite3_bind_pointer.
 type Sqlite3BindPointerCallback1 func(arg0 uintptr)
+
+// Sqlite3CreateFunctionCallback1 is parameter 5 (xFunc) of sqlite3_create_function.
 type Sqlite3CreateFunctionCallback1 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunctionCallback2 is parameter 6 (xStep) of sqlite3_create_function.
 type Sqlite3CreateFunctionCallback2 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunctionCallback3 is parameter 7 (xFinal) of sqlite3_create_function.
 type Sqlite3CreateFunctionCallback3 func(arg0 unsafe.Pointer)
+
+// Sqlite3CreateFunction16Callback1 is parameter 5 (xFunc) of sqlite3_create_function16.
 type Sqlite3CreateFunction16Callback1 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunction16Callback2 is parameter 6 (xStep) of sqlite3_create_function16.
 type Sqlite3CreateFunction16Callback2 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunction16Callback3 is parameter 7 (xFinal) of sqlite3_create_function16.
 type Sqlite3CreateFunction16Callback3 func(arg0 unsafe.Pointer)
+
+// Sqlite3CreateFunctionV2Callback1 is parameter 5 (xFunc) of sqlite3_create_function_v2.
 type Sqlite3CreateFunctionV2Callback1 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunctionV2Callback2 is parameter 6 (xStep) of sqlite3_create_function_v2.
 type Sqlite3CreateFunctionV2Callback2 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateFunctionV2Callback3 is parameter 7 (xFinal) of sqlite3_create_function_v2.
 type Sqlite3CreateFunctionV2Callback3 func(arg0 unsafe.Pointer)
+
+// Sqlite3CreateFunctionV2Callback4 is parameter 8 (xDestroy) of sqlite3_create_function_v2.
 type Sqlite3CreateFunctionV2Callback4 func(arg0 uintptr)
+
+// Sqlite3CreateWindowFunctionCallback1 is parameter 5 (xStep) of sqlite3_create_window_function.
 type Sqlite3CreateWindowFunctionCallback1 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateWindowFunctionCallback2 is parameter 6 (xFinal) of sqlite3_create_window_function.
 type Sqlite3CreateWindowFunctionCallback2 func(arg0 unsafe.Pointer)
+
+// Sqlite3CreateWindowFunctionCallback3 is parameter 7 (xValue) of sqlite3_create_window_function.
 type Sqlite3CreateWindowFunctionCallback3 func(arg0 unsafe.Pointer)
+
+// Sqlite3CreateWindowFunctionCallback4 is parameter 8 (xInverse) of sqlite3_create_window_function.
 type Sqlite3CreateWindowFunctionCallback4 func(arg0 unsafe.Pointer, arg1 int32, arg2 uintptr)
+
+// Sqlite3CreateWindowFunctionCallback5 is parameter 9 (xDestroy) of sqlite3_create_window_function.
 type Sqlite3CreateWindowFunctionCallback5 func(arg0 uintptr)
+
+// Sqlite3MemoryAlarmCallback1 is parameter 0 of sqlite3_memory_alarm.
 type Sqlite3MemoryAlarmCallback1 func(arg0 uintptr, arg1 int64, arg2 int32)
+
+// Sqlite3SetAuxdataCallback1 is parameter 3 of sqlite3_set_auxdata.
 type Sqlite3SetAuxdataCallback1 func(arg0 uintptr)
+
+// Sqlite3SetClientdataCallback1 is parameter 3 of sqlite3_set_clientdata.
 type Sqlite3SetClientdataCallback1 func(arg0 uintptr)
+
+// Sqlite3ResultBlobCallback1 is parameter 3 of sqlite3_result_blob.
 type Sqlite3ResultBlobCallback1 func(arg0 uintptr)
+
+// Sqlite3ResultBlob64Callback1 is parameter 3 of sqlite3_result_blob64.
 type Sqlite3ResultBlob64Callback1 func(arg0 uintptr)
+
+// Sqlite3ResultTextCallback1 is parameter 3 of sqlite3_result_text.
 type Sqlite3ResultTextCallback1 func(arg0 uintptr)
+
+// Sqlite3ResultText64Callback1 is parameter 3 of sqlite3_result_text64.
 type Sqlite3ResultText64Callback1 func(arg0 uintptr)
+
+// Sqlite3ResultText16Callback1 is parameter 3 of sqlite3_result_text16.
 type Sqlite3ResultText16Callback1 func(arg0 uintptr)
+
+// Sqlite3ResultText16leCallback1 is parameter 3 of sqlite3_result_text16le.
 type Sqlite3ResultText16leCallback1 func(arg0 uintptr)
+
+// Sqlite3ResultText16beCallback1 is parameter 3 of sqlite3_result_text16be.
 type Sqlite3ResultText16beCallback1 func(arg0 uintptr)
+
+// Sqlite3ResultPointerCallback1 is parameter 3 of sqlite3_result_pointer.
 type Sqlite3ResultPointerCallback1 func(arg0 uintptr)
+
+// Sqlite3CreateCollationCallback1 is parameter 4 (xCompare) of sqlite3_create_collation.
 type Sqlite3CreateCollationCallback1 func(arg0 uintptr, arg1 int32, arg2 uintptr, arg3 int32, arg4 uintptr) int32
+
+// Sqlite3CreateCollationV2Callback1 is parameter 4 (xCompare) of sqlite3_create_collation_v2.
 type Sqlite3CreateCollationV2Callback1 func(arg0 uintptr, arg1 int32, arg2 uintptr, arg3 int32, arg4 uintptr) int32
+
+// Sqlite3CreateCollationV2Callback2 is parameter 5 (xDestroy) of sqlite3_create_collation_v2.
 type Sqlite3CreateCollationV2Callback2 func(arg0 uintptr)
+
+// Sqlite3CreateCollation16Callback1 is parameter 4 (xCompare) of sqlite3_create_collation16.
 type Sqlite3CreateCollation16Callback1 func(arg0 uintptr, arg1 int32, arg2 uintptr, arg3 int32, arg4 uintptr) int32
+
+// Sqlite3CollationNeededCallback1 is parameter 2 of sqlite3_collation_needed.
 type Sqlite3CollationNeededCallback1 func(arg0 uintptr, arg1 unsafe.Pointer, arg2 int32, arg3 string)
+
+// Sqlite3CollationNeeded16Callback1 is parameter 2 of sqlite3_collation_needed16.
 type Sqlite3CollationNeeded16Callback1 func(arg0 uintptr, arg1 unsafe.Pointer, arg2 int32, arg3 uintptr)
+
+// Sqlite3CommitHookCallback1 is parameter 1 of sqlite3_commit_hook.
 type Sqlite3CommitHookCallback1 func(arg0 uintptr) int32
+
+// Sqlite3RollbackHookCallback1 is parameter 1 of sqlite3_rollback_hook.
 type Sqlite3RollbackHookCallback1 func(arg0 uintptr)
+
+// Sqlite3AutovacuumPagesCallback1 is parameter 1 of sqlite3_autovacuum_pages.
 type Sqlite3AutovacuumPagesCallback1 func(arg0 uintptr, arg1 string, arg2 uint32, arg3 uint32, arg4 uint32) uint32
+
+// Sqlite3AutovacuumPagesCallback2 is parameter 3 of sqlite3_autovacuum_pages.
 type Sqlite3AutovacuumPagesCallback2 func(arg0 uintptr)
+
+// Sqlite3UpdateHookCallback1 is parameter 1 of sqlite3_update_hook.
 type Sqlite3UpdateHookCallback1 func(arg0 uintptr, arg1 int32, arg2 string, arg3 string, arg4 int64)
+
+// Sqlite3AutoExtensionCallback1 is parameter 0 (xEntryPoint) of sqlite3_auto_extension.
 type Sqlite3AutoExtensionCallback1 func()
+
+// Sqlite3CancelAutoExtensionCallback1 is parameter 0 (xEntryPoint) of sqlite3_cancel_auto_extension.
 type Sqlite3CancelAutoExtensionCallback1 func()
+
+// Sqlite3CreateModuleV2Callback1 is parameter 4 (xDestroy) of sqlite3_create_module_v2.
 type Sqlite3CreateModuleV2Callback1 func(arg0 uintptr)
+
+// Sqlite3UnlockNotifyCallback1 is parameter 1 (xNotify) of sqlite3_unlock_notify.
 type Sqlite3UnlockNotifyCallback1 func(arg0 uintptr, arg1 int32)
+
+// Sqlite3WALHookCallback1 is parameter 1 of sqlite3_wal_hook.
 type Sqlite3WALHookCallback1 func(arg0 uintptr, arg1 unsafe.Pointer, arg2 string, arg3 int32) int32
+
+// Sqlite3PreupdateHookCallback1 is parameter 1 (xPreUpdate) of sqlite3_preupdate_hook.
 type Sqlite3PreupdateHookCallback1 func(arg0 uintptr, arg1 unsafe.Pointer, arg2 int32, arg3 string, arg4 string, arg5 int64, arg6 int64)
+
+// Sqlite3CarrayBindV2Callback1 is parameter 5 (xDel) of sqlite3_carray_bind_v2.
 type Sqlite3CarrayBindV2Callback1 func(arg0 uintptr)
+
+// Sqlite3CarrayBindCallback1 is parameter 5 (xDel) of sqlite3_carray_bind.
 type Sqlite3CarrayBindCallback1 func(arg0 uintptr)
+
+// Sqlite3RtreeGeometryCallbackCallback1 is parameter 2 (xGeom) of sqlite3_rtree_geometry_callback.
 type Sqlite3RtreeGeometryCallbackCallback1 func(arg0 unsafe.Pointer, arg1 int32, arg2 unsafe.Pointer, arg3 *int32) int32
+
+// Sqlite3RtreeQueryCallbackCallback1 is parameter 2 (xQueryFunc) of sqlite3_rtree_query_callback.
 type Sqlite3RtreeQueryCallbackCallback1 func(arg0 unsafe.Pointer) int32
+
+// Sqlite3RtreeQueryCallbackCallback2 is parameter 4 (xDestructor) of sqlite3_rtree_query_callback.
 type Sqlite3RtreeQueryCallbackCallback2 func(arg0 uintptr)
+
+// Sqlite3sessionTableFilterCallback1 is parameter 1 (xFilter) of sqlite3session_table_filter.
 type Sqlite3sessionTableFilterCallback1 func(arg0 uintptr, arg1 string) int32
+
+// Sqlite3changesetApplyCallback1 is parameter 3 (xFilter) of sqlite3changeset_apply.
 type Sqlite3changesetApplyCallback1 func(arg0 uintptr, arg1 string) int32
+
+// Sqlite3changesetApplyCallback2 is parameter 4 (xConflict) of sqlite3changeset_apply.
 type Sqlite3changesetApplyCallback2 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV2Callback1 is parameter 3 (xFilter) of sqlite3changeset_apply_v2.
 type Sqlite3changesetApplyV2Callback1 func(arg0 uintptr, arg1 string) int32
+
+// Sqlite3changesetApplyV2Callback2 is parameter 4 (xConflict) of sqlite3changeset_apply_v2.
 type Sqlite3changesetApplyV2Callback2 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV3Callback1 is parameter 3 (xFilter) of sqlite3changeset_apply_v3.
 type Sqlite3changesetApplyV3Callback1 func(arg0 uintptr, arg1 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV3Callback2 is parameter 4 (xConflict) of sqlite3changeset_apply_v3.
 type Sqlite3changesetApplyV3Callback2 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyStrmCallback1 is parameter 1 (xInput) of sqlite3changeset_apply_strm.
 type Sqlite3changesetApplyStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetApplyStrmCallback2 is parameter 3 (xFilter) of sqlite3changeset_apply_strm.
 type Sqlite3changesetApplyStrmCallback2 func(arg0 uintptr, arg1 string) int32
+
+// Sqlite3changesetApplyStrmCallback3 is parameter 4 (xConflict) of sqlite3changeset_apply_strm.
 type Sqlite3changesetApplyStrmCallback3 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV2StrmCallback1 is parameter 1 (xInput) of sqlite3changeset_apply_v2_strm.
 type Sqlite3changesetApplyV2StrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetApplyV2StrmCallback2 is parameter 3 (xFilter) of sqlite3changeset_apply_v2_strm.
 type Sqlite3changesetApplyV2StrmCallback2 func(arg0 uintptr, arg1 string) int32
+
+// Sqlite3changesetApplyV2StrmCallback3 is parameter 4 (xConflict) of sqlite3changeset_apply_v2_strm.
 type Sqlite3changesetApplyV2StrmCallback3 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV3StrmCallback1 is parameter 1 (xInput) of sqlite3changeset_apply_v3_strm.
 type Sqlite3changesetApplyV3StrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetApplyV3StrmCallback2 is parameter 3 (xFilter) of sqlite3changeset_apply_v3_strm.
 type Sqlite3changesetApplyV3StrmCallback2 func(arg0 uintptr, arg1 unsafe.Pointer) int32
+
+// Sqlite3changesetApplyV3StrmCallback3 is parameter 4 (xConflict) of sqlite3changeset_apply_v3_strm.
 type Sqlite3changesetApplyV3StrmCallback3 func(arg0 uintptr, arg1 int32, arg2 unsafe.Pointer) int32
+
+// Sqlite3changesetConcatStrmCallback1 is parameter 0 (xInputA) of sqlite3changeset_concat_strm.
 type Sqlite3changesetConcatStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetConcatStrmCallback2 is parameter 2 (xInputB) of sqlite3changeset_concat_strm.
 type Sqlite3changesetConcatStrmCallback2 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetConcatStrmCallback3 is parameter 4 (xOutput) of sqlite3changeset_concat_strm.
 type Sqlite3changesetConcatStrmCallback3 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
+
+// Sqlite3changesetInvertStrmCallback1 is parameter 0 (xInput) of sqlite3changeset_invert_strm.
 type Sqlite3changesetInvertStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetInvertStrmCallback2 is parameter 2 (xOutput) of sqlite3changeset_invert_strm.
 type Sqlite3changesetInvertStrmCallback2 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
+
+// Sqlite3changesetStartStrmCallback1 is parameter 1 (xInput) of sqlite3changeset_start_strm.
 type Sqlite3changesetStartStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changesetStartV2StrmCallback1 is parameter 1 (xInput) of sqlite3changeset_start_v2_strm.
 type Sqlite3changesetStartV2StrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3sessionChangesetStrmCallback1 is parameter 1 (xOutput) of sqlite3session_changeset_strm.
 type Sqlite3sessionChangesetStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
+
+// Sqlite3sessionPatchsetStrmCallback1 is parameter 1 (xOutput) of sqlite3session_patchset_strm.
 type Sqlite3sessionPatchsetStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
+
+// Sqlite3changegroupAddStrmCallback1 is parameter 1 (xInput) of sqlite3changegroup_add_strm.
 type Sqlite3changegroupAddStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3changegroupOutputStrmCallback1 is parameter 1 (xOutput) of sqlite3changegroup_output_strm.
 type Sqlite3changegroupOutputStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
+
+// Sqlite3rebaserRebaseStrmCallback1 is parameter 1 (xInput) of sqlite3rebaser_rebase_strm.
 type Sqlite3rebaserRebaseStrmCallback1 func(arg0 uintptr, arg1 uintptr, arg2 *int32) int32
+
+// Sqlite3rebaserRebaseStrmCallback2 is parameter 3 (xOutput) of sqlite3rebaser_rebase_strm.
 type Sqlite3rebaserRebaseStrmCallback2 func(arg0 uintptr, arg1 uintptr, arg2 int32) int32
 
 var Sqlite3Libversion func() string

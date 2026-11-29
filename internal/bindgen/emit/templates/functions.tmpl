@@ -9,7 +9,9 @@ var _ unsafe.Pointer
 
 {{if .Callbacks}}// Callback types describe functions passed to native code. Callback parameters
 // declared as void* or pointer-to-pointer are represented as uintptr words.
-{{range .Callbacks}}type {{.GoName}} {{template "abiSignature" .}}
+{{range .Callbacks}}
+// {{.GoName}} is {{.Doc}}.
+type {{.GoName}} {{template "abiSignature" .}}
 {{end}}
 {{end}}{{range .Functions}}{{if not .IsVariadic}}var {{.GoName}} {{template "abiSignature" .}}
 {{end}}{{end}}{{end}}

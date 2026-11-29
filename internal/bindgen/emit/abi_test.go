@@ -159,6 +159,8 @@ func TestReturnOverride(t *testing.T) {
 		{"foo_get", "char*", "uintptr", "incompatible return override"},
 		{"foo_get", "", "uintptr", "empty C type"},
 		{"foo_get", "void*", "*", "invalid Go type"},
+		{"foo_get", "void*", "1+2", "is not a type"},
+		{"foo_get", "void*", "f()", "is not a type"},
 	} {
 		cfg := Config{ReturnOverrides: map[string]ReturnOverride{tc.name: {From: tc.from, To: tc.to}}}
 		plan, err := PlanRaw(h.Header, cfg, nil)
