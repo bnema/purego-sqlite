@@ -53,9 +53,14 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 		panic(cErr)
 	}
 {{- end}}
-	if {{$.CAPI}}.{{.CVar}} == nil{{if .CopyLength}} || {{.CopyLength}} == nil{{end}} {
+	if {{$.CAPI}}.{{.CVar}} == nil {
 		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CName}}))
 	}
+{{- if .CopyLength}}
+	if {{.CopyLength}} == nil {
+		panic({{$.Helpers.NotAvailable}}({{printf "%q" .CopyLengthC}}))
+	}
+{{- end}}
 {{- end}}
 {{- if .Ctor}}
  if {{$.CAPI}}.{{.Ctor.Dtor}} == nil {
@@ -83,7 +88,7 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 	if !cOK {
 {{- if .Failure}}
 		if {{.Failure}} == nil {
-			panic({{$.Helpers.NotAvailable}}({{printf "%q" $m.CName}}))
+			panic({{$.Helpers.NotAvailable}}({{printf "%q" .FailureCName}}))
 		}
 		{{.Failure}}(cHandle)
 		return

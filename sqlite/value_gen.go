@@ -19,8 +19,11 @@ func (v *Value) Blob() []byte {
 	if cErr != nil {
 		return nil
 	}
-	if capi.Sqlite3ValueBlob == nil || capi.Sqlite3ValueBytes == nil {
+	if capi.Sqlite3ValueBlob == nil {
 		panic(notAvailable("sqlite3_value_blob"))
+	}
+	if capi.Sqlite3ValueBytes == nil {
+		panic(notAvailable("sqlite3_value_bytes"))
 	}
 	cRet := capi.Sqlite3ValueBlob(cHandle)
 	if cRet == nil {
@@ -65,8 +68,11 @@ func (v *Value) Text() string {
 	if cErr != nil {
 		return ""
 	}
-	if capi.Sqlite3ValueText == nil || capi.Sqlite3ValueBytes == nil {
+	if capi.Sqlite3ValueText == nil {
 		panic(notAvailable("sqlite3_value_text"))
+	}
+	if capi.Sqlite3ValueBytes == nil {
+		panic(notAvailable("sqlite3_value_bytes"))
 	}
 	cRet := capi.Sqlite3ValueText(cHandle)
 	if cRet == nil {

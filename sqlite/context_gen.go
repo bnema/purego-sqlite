@@ -26,7 +26,7 @@ func (c *Context) ResultBlob(data []byte) {
 	cArg2, cOK := int32Arg(len(data))
 	if !cOK {
 		if capi.Sqlite3ResultErrorToobig == nil {
-			panic(notAvailable("sqlite3_result_blob"))
+			panic(notAvailable("sqlite3_result_error_toobig"))
 		}
 		capi.Sqlite3ResultErrorToobig(cHandle)
 		return
@@ -59,7 +59,7 @@ func (c *Context) ResultError(msg string) {
 	cArg2, cOK := int32Arg(len(msg))
 	if !cOK {
 		if capi.Sqlite3ResultErrorToobig == nil {
-			panic(notAvailable("sqlite3_result_error"))
+			panic(notAvailable("sqlite3_result_error_toobig"))
 		}
 		capi.Sqlite3ResultErrorToobig(cHandle)
 		return
@@ -140,7 +140,7 @@ func (c *Context) ResultText(text string) {
 	cArg2, cOK := int32Arg(len(text))
 	if !cOK {
 		if capi.Sqlite3ResultErrorToobig == nil {
-			panic(notAvailable("sqlite3_result_text"))
+			panic(notAvailable("sqlite3_result_error_toobig"))
 		}
 		capi.Sqlite3ResultErrorToobig(cHandle)
 		return

@@ -75,7 +75,8 @@ type wrapperParam struct{ Name, Type string }
 // RangeError for Name when Expr reports failure through cOK.
 type wrapperConv struct {
 	Local, Name, Expr string
-	Failure           string
+	Failure           string // helper called on a range failure
+	FailureCName      string
 	Checked           bool
 	Buffer            bool
 	Bool              bool
@@ -105,23 +106,24 @@ type enumGate struct {
 }
 
 type callPlan struct {
-	Enums      []enumCheck
-	Params     []wrapperParam
-	Convs      []wrapperConv
-	Locals     []wrapperParam // zero-valued locals passed by pointer
-	KeepAlive  []string
-	Errmsg     string // *byte local receiving an error message
-	CopyLength string // qualified byte-count accessor for a copied return
-	Call       string // qualified raw call expression
-	Outs       []wrapperOut
-	Result     string // public result type of the return value, empty for void or error
-	IsError    bool
-	IsRC       bool
-	Zero       string // value returned for a closed receiver
-	Return     string // expression of cRet returned for value results
-	ErrFunc    string // error builder for result codes
-	Done       []string
-	Ctor       *wrapperCtor
+	Enums       []enumCheck
+	Params      []wrapperParam
+	Convs       []wrapperConv
+	Locals      []wrapperParam // zero-valued locals passed by pointer
+	KeepAlive   []string
+	Errmsg      string // *byte local receiving an error message
+	CopyLength  string // qualified byte-count accessor for a copied return
+	CopyLengthC string // C name of CopyLength
+	Call        string // qualified raw call expression
+	Outs        []wrapperOut
+	Result      string // public result type of the return value, empty for void or error
+	IsError     bool
+	IsRC        bool
+	Zero        string // value returned for a closed receiver
+	Return      string // expression of cRet returned for value results
+	ErrFunc     string // error builder for result codes
+	Done        []string
+	Ctor        *wrapperCtor
 }
 
 // wrapperCtor returns a constructed handle from a T** out parameter.
@@ -455,7 +457,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, inventory map[string]
 		}
 		return capi + "." + helper.GoName, nil
 	}
-	var lengthFailure string
+	var lengthFailure, lengthFailureC string
 	if b.LengthFailure != "" {
 		if ret != nil || m.IsError {
 			return m, "", fmt.Errorf("%s: length failure helper requires a void wrapper", fn.CName)
@@ -464,7 +466,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, inventory map[string]
 		if err != nil {
 			return m, "", err
 		}
-		lengthFailure = helper
+		lengthFailure, lengthFailureC = helper, b.LengthFailure
 	}
 	m.CVar = raw.GoName
 	public := func(t cmodel.Type, where string) (string, bool, error) {
@@ -509,9 +511,9 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, inventory map[string]
 		local := fmt.Sprintf("cArg%d", li)
 		switch raw.Params[li].GoType {
 		case "int32":
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true, Buffer: w.Helpers.BufferError != "", Failure: lengthFailure})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Int32, name), Checked: true, Buffer: w.Helpers.BufferError != "", Failure: lengthFailure, FailureCName: lengthFailureC})
 		case "uint64":
-			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true, Failure: lengthFailure})
+			m.Convs = append(m.Convs, wrapperConv{Local: local, Name: name, Expr: fmt.Sprintf("%s(len(%s))", w.Helpers.Uint64, name), Checked: true, Failure: lengthFailure, FailureCName: lengthFailureC})
 		default:
 			return "", conversion("length", raw.Params[li].GoType)
 		}
@@ -716,7 +718,7 @@ func lowerWrapper(b classify.Binding, raw loweredFunction, inventory map[string]
 		if err != nil {
 			return m, "", err
 		}
-		m.CopyLength = helper
+		m.CopyLength, m.CopyLengthC = helper, b.CopyReturn
 		switch {
 		case ret.Kind == classify.SizedStrRet && raw.ReturnGoType == "*byte":
 			m.Result, m.Zero, m.Return = "string", `""`, "string(unsafe.Slice(cRet, cLen))"

@@ -51,7 +51,6 @@ const (
 	SQLITE_DETERMINISTIC FunctionFlag = capi.SQLITE_DETERMINISTIC
 	SQLITE_DIRECTONLY    FunctionFlag = capi.SQLITE_DIRECTONLY
 	SQLITE_INNOCUOUS     FunctionFlag = capi.SQLITE_INNOCUOUS
-	SQLITE_SUBTYPE       FunctionFlag = capi.SQLITE_SUBTYPE
 )
 
 type scalarFunction struct {
@@ -102,7 +101,7 @@ func (db *Conn) functionRegistration(name string, nArg int, flags FunctionFlag) 
 	if !ok || n < -1 {
 		return nil, 0, argRangeError("nArg")
 	}
-	if flags & ^(SQLITE_DETERMINISTIC|SQLITE_DIRECTONLY|SQLITE_INNOCUOUS|SQLITE_SUBTYPE) != 0 {
+	if flags & ^(SQLITE_DETERMINISTIC|SQLITE_DIRECTONLY|SQLITE_INNOCUOUS) != 0 {
 		return nil, 0, argRangeError("flags")
 	}
 	if capi.Sqlite3CreateFunctionV2 == nil {
