@@ -165,8 +165,14 @@ callback. `ExecFunc` supplies copied text and uses `nil` for SQL NULL.
 and `SetAuthorizer` install connection callbacks; do not use the same connection
 from these hooks. Never close a connection from one of its callbacks.
 Collation comparators can run on SQLite sorter threads: make them safe for
-concurrent calls and copy any input you retain. Recovered panics are surfaced
-as `*sqlite.CallbackPanicError`, alongside a SQLite error when one occurs.
+concurrent calls and copy any input you retain. A comparator must not panic:
+SQLite cannot fail a comparison, so a write may complete with an inconsistent
+index; run `REINDEX` after fixing it.
+
+Recovered panics are returned as `*sqlite.CallbackPanicError` by the call that
+ran the callback (`Step`, `Exec`, `Prepare`, `Reset`, `Close`, `WALCheckpoint`),
+alongside a SQLite error when one occurs. A panic does not imply a rollback:
+update, rollback and busy callbacks cannot veto the statement.
 
 ### Testing with mocks
 

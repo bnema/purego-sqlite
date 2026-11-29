@@ -182,9 +182,9 @@ func (r *Rows) Close() error {
 	}
 	s.hasRow = false
 	if rc := capi.Sqlite3Reset(s.ptr); rc != capi.SQLITE_OK && r.lastErr == nil {
-		return s.db.lastError(rc)
+		return s.db.withCallbackErr(s.db.lastError(rc))
 	}
-	return nil
+	return s.db.withCallbackErr(nil)
 }
 
 // columnText extracts a string from Sqlite3ColumnText (*byte) return.

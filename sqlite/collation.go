@@ -22,6 +22,12 @@ var collationDestroy = newCallbackOnce[capi.Sqlite3CreateCollationV2Callback2](c
 // The comparator must define a consistent ordering. Its arguments borrow SQLite memory: do not retain them beyond the call
 // unless you copy them (for example with strings.Clone). Do not call back into
 // this Conn from the comparator.
+//
+// The comparator must not panic. SQLite has no error path for comparisons: a
+// recovered panic is reported as a *CallbackPanicError and interrupts the
+// statement, but a short statement can still complete with the comparison
+// treated as equal. If that happens during a write, indexes using the
+// collation may be inconsistent; run REINDEX after fixing the comparator.
 func (db *Conn) CreateCollation(name string, cmp func(a, b string) int) error {
 	ptr, err := db.handle()
 	if err != nil {

@@ -59,7 +59,39 @@ func TestGoCollation(t *testing.T) {
 	var p *CallbackPanicError
 	require.ErrorAs(t, err, &p)
 	require.ErrorIs(t, err, cause)
-	require.ErrorIs(t, err, ErrInterrupt)
+}
+
+// A comparator panic during a write is reported, even when the statement completes.
+func TestGoCollationPanicDuringWrite(t *testing.T) {
+	db, err := Open(":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+	var fail atomic.Bool
+	cause := errors.New("comparison failed")
+	require.NoError(t, db.CreateCollation("c", func(a, b string) int {
+		if fail.Load() {
+			panic(cause)
+		}
+		return strings.Compare(a, b)
+	}))
+	_, err = db.Exec("CREATE TABLE t(v TEXT COLLATE c); CREATE INDEX i ON t(v); INSERT INTO t VALUES('b'), ('d'), ('f')")
+	require.NoError(t, err)
+	fail.Store(true)
+	_, err = db.Exec("INSERT INTO t VALUES(?)", "a")
+	var p *CallbackPanicError
+	require.ErrorAs(t, err, &p)
+	require.ErrorIs(t, err, cause)
+	require.Equal(t, collationCallbackName, p.Where)
+	fail.Store(false)
+	_, err = db.Exec("REINDEX c")
+	require.NoError(t, err)
+	var check string
+	rows, err := db.Query("PRAGMA integrity_check")
+	require.NoError(t, err)
+	require.True(t, rows.Next())
+	require.NoError(t, rows.Scan(&check))
+	require.NoError(t, rows.Close())
+	require.Equal(t, "ok", check)
 }
 
 func TestGoCollationScale(t *testing.T) {

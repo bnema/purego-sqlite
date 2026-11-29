@@ -62,6 +62,71 @@ func TestConnectionHooks(t *testing.T) {
 	require.NoError(t, db.Close())
 }
 
+// Panics from callbacks outside Step must surface on the call that ran them.
+func TestCallbackPanicAttribution(t *testing.T) {
+	cause := errors.New("hook failed")
+	open := func(t *testing.T) *Conn {
+		t.Helper()
+		db, err := Open(":memory:")
+		require.NoError(t, err)
+		_, err = db.Exec("CREATE TABLE t(v)")
+		require.NoError(t, err)
+		return db
+	}
+	assertPanic := func(t *testing.T, err error) {
+		t.Helper()
+		var p *CallbackPanicError
+		require.ErrorAs(t, err, &p)
+		require.ErrorIs(t, err, cause)
+	}
+
+	t.Run("exec leaves statement idle", func(t *testing.T) {
+		db := open(t)
+		defer db.Close()
+		require.NoError(t, db.UpdateHook(func(int, string, string, int64) { panic(cause) }))
+		s, err := db.Prepare("INSERT INTO t VALUES(1), (2) RETURNING v")
+		require.NoError(t, err)
+		defer s.Close()
+		_, err = s.Exec()
+		assertPanic(t, err)
+		require.False(t, s.Busy())
+		require.True(t, db.Autocommit())
+		_, err = db.Prepare("SELECT 1")
+		require.NoError(t, err)
+	})
+
+	t.Run("reset", func(t *testing.T) {
+		db := open(t)
+		defer db.Close()
+		require.NoError(t, db.CommitHook(func() bool { panic(cause) }))
+		s, err := db.Prepare("INSERT INTO t VALUES(1)")
+		require.NoError(t, err)
+		defer s.Close()
+		_, err = s.Step()
+		assertPanic(t, err)
+		require.NoError(t, db.CommitHook(nil))
+		var other *CallbackPanicError
+		err = s.Reset()
+		require.False(t, errors.As(err, &other), "panic reported twice: %v", err)
+		_, err = db.Prepare("SELECT 1")
+		require.NoError(t, err)
+	})
+
+	t.Run("close", func(t *testing.T) {
+		db := open(t)
+		require.NoError(t, db.RollbackHook(func() { panic(cause) }))
+		_, err := db.Exec("BEGIN; INSERT INTO t VALUES(1)")
+		require.NoError(t, err)
+		called := false
+		require.NoError(t, db.RollbackHook(func() { called = true; panic(cause) }))
+		err = db.Close()
+		if !called {
+			t.Skip("this SQLite does not run the rollback hook on close")
+		}
+		assertPanic(t, err)
+	})
+}
+
 func TestHookPanics(t *testing.T) {
 	for _, kind := range []string{"commit", "rollback", "update", "progress", "authorizer"} {
 		t.Run(kind, func(t *testing.T) {

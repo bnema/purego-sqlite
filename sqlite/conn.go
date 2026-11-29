@@ -213,7 +213,7 @@ func (db *Conn) Close() error {
 	}
 	rc := capi.Sqlite3CloseV2(db.ptr)
 	if rc != capi.SQLITE_OK {
-		return db.lastError(rc)
+		return db.withCallbackErr(db.lastError(rc))
 	}
 	for kind := range db.ownedHooks {
 		db.releaseHook(kind)
@@ -224,7 +224,8 @@ func (db *Conn) Close() error {
 		aggregateInstances.remove(id)
 	}
 	db.ownedAggregates = nil
-	return nil
+	// Hooks such as the rollback hook can run during close.
+	return db.withCallbackErr(nil)
 }
 
 // lastError creates an Error from the last SQLite error on this connection.

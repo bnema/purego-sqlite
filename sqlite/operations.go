@@ -80,6 +80,8 @@ func (db *Conn) WALCheckpoint(schema string, mode int) (logFrames, checkpointed 
 			err = db.lastError(rc)
 		}
 	}
+	// The busy handler can run during a checkpoint.
+	err = db.withCallbackErr(err)
 	if schema == "" {
 		return -1, -1, err
 	}

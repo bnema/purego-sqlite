@@ -69,9 +69,9 @@ func (s *Stmt) Reset() error {
 	}
 	s.hasRow = false
 	if rc := capi.Sqlite3Reset(ptr); rc != capi.SQLITE_OK {
-		return s.lastError(rc)
+		return s.db.withCallbackErr(s.lastError(rc))
 	}
-	return nil
+	return s.db.withCallbackErr(nil)
 }
 
 // ClearBindings sets all bind parameters to NULL.
@@ -97,7 +97,10 @@ func (s *Stmt) Exec(args ...any) (*Result, error) {
 	for {
 		row, err := s.step(s.ptr)
 		if err != nil {
-			return nil, err
+			// Leave the statement idle even when only a callback failed. The
+			// reset repeats the step error, so only new callback errors are added.
+			capi.Sqlite3Reset(s.ptr)
+			return nil, s.db.withCallbackErr(err)
 		}
 		if !row || readOnly {
 			break
@@ -147,9 +150,9 @@ func (s *Stmt) Close() error {
 	rc := capi.Sqlite3Finalize(s.ptr)
 	s.ptr = nil
 	if rc != capi.SQLITE_OK {
-		return s.db.lastError(rc)
+		return s.db.withCallbackErr(s.db.lastError(rc))
 	}
-	return nil
+	return s.db.withCallbackErr(nil)
 }
 
 // bind binds arguments to the prepared statement. SQLite uses 1-based indices.
