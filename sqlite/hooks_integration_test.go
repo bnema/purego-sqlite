@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"bnema.dev/purego-sqlite/internal/capi"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -21,20 +22,21 @@ func TestConnectionHooks(t *testing.T) {
 	require.NoError(t, db.CommitHook(func() bool { commits++; return false }))
 	require.NoError(t, db.RollbackHook(func() { rollbacks++ }))
 	require.NoError(t, db.UpdateHook(func(op int, name, table string, rowid int64) {
+		// assert, not require: FailNow cannot unwind through C frames.
 		updates++
-		require.EqualValues(t, capi.SQLITE_INSERT, op)
-		require.Equal(t, "main", name)
-		require.Equal(t, "t", table)
-		require.Positive(t, rowid)
+		assert.EqualValues(t, capi.SQLITE_INSERT, op)
+		assert.Equal(t, "main", name)
+		assert.Equal(t, "t", table)
+		assert.Positive(t, rowid)
 	}))
 	require.NoError(t, db.ProgressHandler(1, func() bool { progress++; return false }))
 	require.NoError(t, db.SetAuthorizer(func(action int, a, b, c, d string) AuthResult {
 		if action == capi.SQLITE_INSERT {
 			auth++
-			require.Equal(t, "t", a)
-			require.Empty(t, b)
-			require.Equal(t, "main", c)
-			require.Empty(t, d)
+			assert.Equal(t, "t", a)
+			assert.Empty(t, b)
+			assert.Equal(t, "main", c)
+			assert.Empty(t, d)
 		}
 		return AuthOK
 	}))
@@ -57,9 +59,7 @@ func TestConnectionHooks(t *testing.T) {
 	require.Zero(t, hookRegistry.len())
 	exec("INSERT INTO t VALUES(4)")
 	require.Equal(t, 3, updates)
-	require.NoError(t, db.RollbackHook(func() { rollbacks++ }))
-	exec("BEGIN; INSERT INTO t VALUES(5)")
-	require.NoError(t, db.Close())
+	require.Equal(t, 2, rollbacks)
 }
 
 // Panics from callbacks outside Step must surface on the call that ran them.

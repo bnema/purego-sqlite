@@ -16,6 +16,17 @@ func TestCallbackScope(t *testing.T) {
 	stub(t, &capi.Sqlite3ValueInt64, func(unsafe.Pointer) int64 { return 42 })
 	require.EqualValues(t, 42, v.Int64())
 	scope.invalidate()
+	// An ended scope must not reach SQLite.
+	fail := func(name string) func() { return func() { t.Fatalf("%s called on an ended scope", name) } }
+	stub(t, &capi.Sqlite3ResultInt64, func(unsafe.Pointer, int64) { fail("result_int64")() })
+	stub(t, &capi.Sqlite3ResultDouble, func(unsafe.Pointer, float64) { fail("result_double")() })
+	stub(t, &capi.Sqlite3ResultNull, func(unsafe.Pointer) { fail("result_null")() })
+	stub(t, &capi.Sqlite3ResultText, func(unsafe.Pointer, string, int32, uintptr) { fail("result_text")() })
+	stub(t, &capi.Sqlite3ResultBlob, func(unsafe.Pointer, unsafe.Pointer, int32, uintptr) { fail("result_blob")() })
+	stub(t, &capi.Sqlite3ResultError, func(unsafe.Pointer, string, int32) { fail("result_error")() })
+	stub(t, &capi.Sqlite3ResultErrorCode, func(unsafe.Pointer, int32) { fail("result_error_code")() })
+	stub(t, &capi.Sqlite3ResultErrorNomem, func(unsafe.Pointer) { fail("result_error_nomem")() })
+	stub(t, &capi.Sqlite3ResultErrorToobig, func(unsafe.Pointer) { fail("result_error_toobig")() })
 	for _, v := range []*Value{v, {}, nil} {
 		require.Zero(t, v.Type())
 		require.Zero(t, v.NumericType())

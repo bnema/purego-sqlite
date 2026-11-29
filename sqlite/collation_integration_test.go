@@ -99,7 +99,16 @@ func TestGoCollationThreadedSort(t *testing.T) {
 	db, err := Open(filepath.Join(t.TempDir(), "sort.db"))
 	require.NoError(t, err)
 	defer db.Close()
-	_, err = db.Exec(`PRAGMA threads=4; PRAGMA temp_store=FILE; PRAGMA cache_size=-1024;
+	var threads int
+	rows, err := db.Query("PRAGMA threads=4")
+	require.NoError(t, err)
+	require.True(t, rows.Next())
+	require.NoError(t, rows.Scan(&threads))
+	require.NoError(t, rows.Close())
+	if threads == 0 {
+		t.Skip("SQLite was built without sorter worker threads")
+	}
+	_, err = db.Exec(`PRAGMA temp_store=FILE; PRAGMA cache_size=-1024;
  CREATE TABLE t(v); WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<200000)
  INSERT INTO t SELECT printf('%06d',200001-i)||hex(randomblob(64)) FROM n;`)
 	require.NoError(t, err)
