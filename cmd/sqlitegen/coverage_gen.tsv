@@ -1,4 +1,4 @@
-# safe=92 raw=139 skipped=136 unsupported=3 total=370 wrapped=92
+# safe=92 raw=131 skipped=144 unsupported=3 total=370 wrapped=92
 c_name	status	go_symbol	wrapper	reason
 sqlite3_activate_cerod	skipped			SEE-only
 sqlite3_aggregate_context	skipped			aggregate state is managed in Go
@@ -32,7 +32,7 @@ sqlite3_blob_open	safe	Conn.BlobOpen	yes
 sqlite3_blob_read	safe	Blob.Read	yes	
 sqlite3_blob_reopen	safe	Blob.Reopen	yes	
 sqlite3_blob_write	safe	Blob.Write	yes	
-sqlite3_busy_handler	raw			callback
+sqlite3_busy_handler	skipped			hand-written
 sqlite3_busy_timeout	skipped			hand-written
 sqlite3_cancel_auto_extension	skipped			process-global callbacks deferred
 sqlite3_carray_bind	skipped			array payload ownership deferred
@@ -65,7 +65,7 @@ sqlite3_column_text	skipped			row accessor: use Rows.Scan
 sqlite3_column_text16	skipped			row accessor: use Rows.Scan
 sqlite3_column_type	skipped			row accessor: use Rows.Scan
 sqlite3_column_value	skipped			row accessor: use Rows.Scan
-sqlite3_commit_hook	raw			callback
+sqlite3_commit_hook	skipped			hand-written
 sqlite3_compileoption_get	safe	CompileOptionGet	yes	
 sqlite3_compileoption_used	safe	CompileOptionUsed	yes	
 sqlite3_complete	skipped			hand-written
@@ -74,11 +74,11 @@ sqlite3_config	skipped			variadic
 sqlite3_context_db_handle	skipped			native callback connection handle is not exposed
 sqlite3_create_collation	skipped			legacy registration without destructor
 sqlite3_create_collation16	skipped			UTF-16 callbacks deferred
-sqlite3_create_collation_v2	raw			unclaimed-param:1:const char*
+sqlite3_create_collation_v2	skipped			hand-written
 sqlite3_create_filename	raw			unclaimed-param:0:const char*
 sqlite3_create_function	skipped			legacy registration without destructor
 sqlite3_create_function16	skipped			UTF-16 callbacks deferred
-sqlite3_create_function_v2	raw			unclaimed-param:1:const char*
+sqlite3_create_function_v2	skipped			hand-written
 sqlite3_create_module	skipped			virtual table callbacks deferred
 sqlite3_create_module_v2	skipped			virtual table callbacks deferred
 sqlite3_create_window_function	skipped			window callbacks deferred
@@ -172,7 +172,7 @@ sqlite3_preupdate_hook	skipped			connection callbacks deferred
 sqlite3_preupdate_new	raw			unclaimed-param:2:sqlite3_value**
 sqlite3_preupdate_old	raw			unclaimed-param:2:sqlite3_value**
 sqlite3_profile	skipped			trace and profiling callbacks deferred
-sqlite3_progress_handler	raw			callback
+sqlite3_progress_handler	skipped			hand-written
 sqlite3_randomness	raw			unclaimed-param:1:void*
 sqlite3_realloc	raw			unclaimed-param:0:void*
 sqlite3_realloc64	raw			unclaimed-param:0:void*
@@ -201,11 +201,11 @@ sqlite3_result_text64	skipped			result payload ownership deferred
 sqlite3_result_value	skipped			forwarding native values is not exposed
 sqlite3_result_zeroblob	skipped			use Context.ResultZeroBlob64
 sqlite3_result_zeroblob64	safe	Context.ResultZeroBlob64	yes	
-sqlite3_rollback_hook	raw			callback
+sqlite3_rollback_hook	skipped			hand-written
 sqlite3_rtree_geometry_callback	skipped			virtual table callbacks deferred
 sqlite3_rtree_query_callback	skipped			virtual table callbacks deferred
 sqlite3_serialize	raw			unclaimed-param:1:const char*
-sqlite3_set_authorizer	raw			callback
+sqlite3_set_authorizer	skipped			hand-written
 sqlite3_set_auxdata	skipped			auxiliary payload ownership deferred
 sqlite3_set_clientdata	skipped			auxiliary payload ownership deferred
 sqlite3_set_errmsg	raw			unclaimed-param:2:const char*
@@ -264,7 +264,7 @@ sqlite3_trace_v2	skipped			trace and profiling callbacks deferred
 sqlite3_transfer_bindings	skipped			deprecated
 sqlite3_txn_state	safe	Conn.TxnState	yes	
 sqlite3_unlock_notify	skipped			connection callbacks deferred
-sqlite3_update_hook	raw			callback
+sqlite3_update_hook	skipped			hand-written
 sqlite3_uri_boolean	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_int64	raw			unclaimed-param:0:sqlite3_filename
 sqlite3_uri_key	raw			unclaimed-param:0:sqlite3_filename

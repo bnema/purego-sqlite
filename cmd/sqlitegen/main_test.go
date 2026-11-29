@@ -80,7 +80,7 @@ func TestGeneratedFiles(t *testing.T) {
 
 // maxUnclassified counts unsupported declarations and undecided bindings.
 // Lower it whenever the generator resolves more declarations.
-const maxUnclassified = 136
+const maxUnclassified = 134
 
 func TestCoverageRatchet(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", coverageReport))
@@ -99,6 +99,10 @@ func TestCoverageRatchet(t *testing.T) {
 		}
 		if fields[1] == "unsupported" || classify.Unclassified(fields[4]) {
 			unclassified++
+		}
+		// Each callback API needs a hand-written wrapper or a skip reason.
+		if fields[4] == "callback" {
+			t.Errorf("%s: callback API is neither hand-written nor skipped", fields[0])
 		}
 	}
 	if unclassified != maxUnclassified {
