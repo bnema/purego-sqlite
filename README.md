@@ -173,9 +173,10 @@ SQLite cannot fail a comparison, so a write may complete with an inconsistent
 index; run `REINDEX` after fixing it.
 
 Recovered panics are returned as `*sqlite.CallbackPanicError` by the call that
-ran the callback (`Step`, `Exec`, `Prepare`, `Reset`, `Close`, `WALCheckpoint`),
-alongside a SQLite error when one occurs. A panic does not imply a rollback:
-update, rollback and busy callbacks cannot veto the statement.
+ran the callback, such as `Step`, `Exec`, `Prepare`, `Reset`, `Close`,
+`Backup.Step` or the blob methods, alongside a SQLite error when one occurs. A
+panic does not imply a rollback: update, rollback and busy callbacks cannot
+veto the statement.
 
 ### Testing with mocks
 

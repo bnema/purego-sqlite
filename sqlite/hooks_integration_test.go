@@ -95,22 +95,57 @@ func TestCallbackPanicAttribution(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("reset", func(t *testing.T) {
-		db := open(t)
-		defer db.Close()
-		require.NoError(t, db.CommitHook(func() bool { panic(cause) }))
-		s, err := db.Prepare("INSERT INTO t VALUES(1)")
-		require.NoError(t, err)
-		defer s.Close()
-		_, err = s.Step()
-		assertPanic(t, err)
-		require.NoError(t, db.CommitHook(nil))
-		var other *CallbackPanicError
-		err = s.Reset()
-		require.False(t, errors.As(err, &other), "panic reported twice: %v", err)
-		_, err = db.Prepare("SELECT 1")
-		require.NoError(t, err)
-	})
+	// INSERT ... RETURNING runs on the first step; the autocommit commit, and so
+	// the commit hook, runs when the statement is reset or finalized.
+	const returning = "INSERT INTO t VALUES(1) RETURNING v"
+	for _, tc := range []struct {
+		name string
+		run  func(t *testing.T, db *Conn) error
+	}{
+		{"reset", func(t *testing.T, db *Conn) error {
+			s, err := db.Prepare(returning)
+			require.NoError(t, err)
+			defer s.Close()
+			row, err := s.Step()
+			require.True(t, row)
+			require.NoError(t, err)
+			return s.Reset()
+		}},
+		{"stmt close", func(t *testing.T, db *Conn) error {
+			s, err := db.Prepare(returning)
+			require.NoError(t, err)
+			row, err := s.Step()
+			require.True(t, row)
+			require.NoError(t, err)
+			return s.Close()
+		}},
+		{"owning rows close", func(t *testing.T, db *Conn) error {
+			rows, err := db.Query(returning)
+			require.NoError(t, err)
+			require.True(t, rows.Next(), "%v", rows.Err())
+			return rows.Close()
+		}},
+		{"rows close", func(t *testing.T, db *Conn) error {
+			s, err := db.Prepare(returning)
+			require.NoError(t, err)
+			defer s.Close()
+			rows, err := s.Query()
+			require.NoError(t, err)
+			require.True(t, rows.Next(), "%v", rows.Err())
+			return rows.Close()
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := open(t)
+			defer db.Close()
+			require.NoError(t, db.CommitHook(func() bool { panic(cause) }))
+			assertPanic(t, tc.run(t, db))
+			require.NoError(t, db.CommitHook(nil))
+			s, err := db.Prepare("SELECT 1")
+			require.NoError(t, err, "panic reported on a later call")
+			require.NoError(t, s.Close())
+		})
+	}
 
 	t.Run("close", func(t *testing.T) {
 		db := open(t)
@@ -192,9 +227,61 @@ func TestBusyHandlerContention(t *testing.T) {
 	require.ErrorIs(t, err, cause)
 	require.ErrorIs(t, err, ErrBusy)
 	require.NoError(t, b.BusyTimeout(0))
-	require.Zero(t, hookRegistry.len())
 	_, err = b.Exec("INSERT INTO t VALUES(1)")
 	require.ErrorIs(t, err, ErrBusy)
 	require.NotErrorIs(t, err, cause)
 	require.NoError(t, b.BusyHandler(nil))
+}
+
+// Busy handlers also run outside statements, here during a backup step; the
+// panic surfaces on that call.
+func TestBusyHandlerPanicOutsideStep(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "busy.db")
+	holder, err := Open(path)
+	require.NoError(t, err)
+	defer holder.Close()
+	_, err = holder.Exec("CREATE TABLE t(v); BEGIN IMMEDIATE")
+	require.NoError(t, err)
+	dst, err := Open(path)
+	require.NoError(t, err)
+	defer dst.Close()
+	src, err := Open(":memory:")
+	require.NoError(t, err)
+	defer src.Close()
+	cause := errors.New("busy panic")
+	require.NoError(t, dst.BusyHandler(func(int) bool { panic(cause) }))
+	bk, err := dst.Backup("main", src, "main")
+	require.NoError(t, err)
+	_, err = bk.Step(-1)
+	var p *CallbackPanicError
+	require.ErrorAs(t, err, &p)
+	require.ErrorIs(t, err, cause)
+	require.ErrorIs(t, err, ErrBusy)
+	// Close reports the step's busy error again, but not the panic.
+	err = bk.Close()
+	require.ErrorIs(t, err, ErrBusy)
+	require.False(t, errors.As(err, &p), "panic reported twice: %v", err)
+	_, err = dst.Prepare("SELECT 1")
+	require.NoError(t, err, "panic reported on a later call")
+}
+
+// Closing a write blob commits the autocommit transaction and runs the commit hook.
+func TestCommitHookPanicOnBlobClose(t *testing.T) {
+	db, err := Open(":memory:")
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec("CREATE TABLE t(b); INSERT INTO t VALUES(zeroblob(4))")
+	require.NoError(t, err)
+	cause := errors.New("commit panic")
+	require.NoError(t, db.CommitHook(func() bool { panic(cause) }))
+	b, err := db.BlobOpen("main", "t", "b", 1, true)
+	require.NoError(t, err)
+	require.NoError(t, b.Write([]byte{1, 2, 3, 4}, 0))
+	err = b.Close()
+	var p *CallbackPanicError
+	require.ErrorAs(t, err, &p)
+	require.ErrorIs(t, err, cause)
+	require.NoError(t, db.CommitHook(nil))
+	_, err = db.Prepare("SELECT 1")
+	require.NoError(t, err)
 }

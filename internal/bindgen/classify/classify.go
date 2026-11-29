@@ -92,6 +92,7 @@ type Binding struct {
 	Doc              string
 	UnrecordedErrors bool
 	CheckedArgs      bool
+	RunsCallbacks    bool
 	Func             cmodel.Function
 	Status           Status
 	Reason           string
@@ -231,6 +232,7 @@ func (c classifier) classify(fn cmodel.Function) Binding {
 	b.CopyReturn, b.LengthFailure = ann.CopyReturn, ann.LengthFailure
 	b.UnrecordedErrors = ann.UnrecordedErrors
 	b.CheckedArgs = ann.CheckedArgs
+	b.RunsCallbacks = ann.RunsCallbacks
 	b.Enum, b.EnumSince = ann.Enum, ann.EnumSince
 	if ret.Kind != 0 {
 		b.Results = append(b.Results, ret)

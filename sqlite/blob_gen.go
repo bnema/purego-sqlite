@@ -24,9 +24,9 @@ func (b *Blob) Reopen(rowID int64) error {
 	}
 	cRC := capi.Sqlite3BlobReopen(cHandle, rowID)
 	if cRC != capi.SQLITE_OK {
-		return b.lastError(cRC)
+		return b.withCallbackErr(b.lastError(cRC))
 	}
-	return nil
+	return b.withCallbackErr(nil)
 }
 
 // Bytes calls sqlite3_blob_bytes.
@@ -63,9 +63,9 @@ func (b *Blob) Read(buf []byte, offset int) error {
 	cRC := capi.Sqlite3BlobRead(cHandle, cArg1, cArg2, cArg3)
 	runtime.KeepAlive(buf)
 	if cRC != capi.SQLITE_OK {
-		return b.lastError(cRC)
+		return b.withCallbackErr(b.lastError(cRC))
 	}
-	return nil
+	return b.withCallbackErr(nil)
 }
 
 // Write calls sqlite3_blob_write. It transfers the entire buffer at offset; it does not implement io.ReaderAt or io.WriterAt. A nil data passes NULL; an empty non-nil data passes an empty buffer.
@@ -89,7 +89,7 @@ func (b *Blob) Write(data []byte, offset int) error {
 	cRC := capi.Sqlite3BlobWrite(cHandle, cArg1, cArg2, cArg3)
 	runtime.KeepAlive(data)
 	if cRC != capi.SQLITE_OK {
-		return b.lastError(cRC)
+		return b.withCallbackErr(b.lastError(cRC))
 	}
-	return nil
+	return b.withCallbackErr(nil)
 }

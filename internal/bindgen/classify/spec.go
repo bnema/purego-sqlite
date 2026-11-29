@@ -60,6 +60,7 @@ type Annotation struct {
 	Doc              string         // extra public wrapper documentation
 	UnrecordedErrors bool           // result codes are not recorded on the error source
 	CheckedArgs      bool           // reject arguments that do not fit the ABI, even for value results
+	RunsCallbacks    bool           // the call can run user callbacks; pass its error through WrapperHelpers.Callback
 	Return           IntReturnKind
 	DoneCodes        []string // result-code constants meaning success with completion, e.g. FOO_DONE
 	Nullable         []int

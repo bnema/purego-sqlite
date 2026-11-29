@@ -95,6 +95,8 @@ func (db *Conn) CommitHook(fn func() bool) error {
 
 // RollbackHook installs a rollback callback; nil disables it.
 // Do not use or modify this Conn from the callback (see sqlite3_rollback_hook).
+// It is not called for a rollback that a deferred Close performs after the
+// last statement is finalized.
 func (db *Conn) RollbackHook(fn func()) error {
 	return setHook(db, rollbackHook, "sqlite3_rollback_hook", fn, fn != nil, rollbackCallback, hookInstaller(capi.Sqlite3RollbackHook))
 }

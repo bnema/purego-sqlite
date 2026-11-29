@@ -42,6 +42,12 @@ func (dst *Conn) Backup(dstName string, src *Conn, srcName string) (*Backup, err
 	return &Backup{dst: dst, src: src, ptr: ptr}, nil
 }
 
+// withCallbackErr adds callback errors from either connection; a backup step
+// can run the busy handler of the source or the destination.
+func (bk *Backup) withCallbackErr(err error) error {
+	return bk.src.withCallbackErr(bk.dst.withCallbackErr(err))
+}
+
 // handle returns the open sqlite3_backup* handle while both connections are open.
 func (bk *Backup) handle() (unsafe.Pointer, error) {
 	if bk == nil || bk.ptr == nil || bk.dst == nil || bk.dst.ptr == nil || bk.src == nil || bk.src.ptr == nil {

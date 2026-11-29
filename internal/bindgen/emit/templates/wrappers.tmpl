@@ -118,31 +118,39 @@ func {{if .Recv}}({{.Recv.Var}} *{{.Recv.GoType}}) {{end}}{{.GoName}}({{range $i
 {{- if .IsRC}}
 {{- if .Ctor}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
-		cErr := {{.ErrFunc}}(cRC)
+		cErr := {{.CallbackErr (printf "%s(cRC)" .ErrFunc)}}
 		if {{.Ctor.Local}} != nil && {{$.CAPI}}.{{.Ctor.Dtor}} != nil {
 			{{$.CAPI}}.{{.Ctor.Dtor}}({{.Ctor.Local}})
 		}
 		return nil, cErr
 	}
+{{- if .Callback}}
+	if cErr := {{.Callback}}(nil); cErr != nil {
+		if {{$.CAPI}}.{{.Ctor.Dtor}} != nil {
+			{{$.CAPI}}.{{.Ctor.Dtor}}({{.Ctor.Local}})
+		}
+		return nil, cErr
+	}
+{{- end}}
 	return {{.Ctor.Construct}}, nil
 {{- else if .Errmsg}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
-		return {{$.Helpers.Errmsg}}({{.ErrFunc}}(cRC), {{.Errmsg}})
+		return {{.CallbackErr (printf "%s(%s(cRC), %s)" $.Helpers.Errmsg .ErrFunc .Errmsg)}}
 	}
-	return {{$.Helpers.Errmsg}}(nil, {{.Errmsg}})
+	return {{.CallbackErr (printf "%s(nil, %s)" $.Helpers.Errmsg .Errmsg)}}
 {{- else if .Done}}
 	switch cRC {
 	case {{$.CAPI}}.{{$.SuccessCode}}:
-		return {{.OutReturn "false" "nil"}}
+		return {{.OutReturn "false" (.CallbackErr "nil")}}
 	case {{range $i, $c := .Done}}{{if $i}}, {{end}}{{$.CAPI}}.{{$c}}{{end}}:
-		return {{.OutReturn "true" "nil"}}
+		return {{.OutReturn "true" (.CallbackErr "nil")}}
 	}
-	return {{.ZeroReturn (printf "%s(cRC)" .ErrFunc)}}
+	return {{.ZeroReturn (.CallbackErr (printf "%s(cRC)" .ErrFunc))}}
 {{- else}}
 	if cRC != {{$.CAPI}}.{{$.SuccessCode}} {
-		return {{.ZeroReturn (printf "%s(cRC)" .ErrFunc)}}
+		return {{.ZeroReturn (.CallbackErr (printf "%s(cRC)" .ErrFunc))}}
 	}
-	return {{.OutReturn "" "nil"}}
+	return {{.OutReturn "" (.CallbackErr "nil")}}
 {{- end}}
 {{- else if .IsError}}
 	return {{if .Return}}{{.Return}}, {{end}}nil

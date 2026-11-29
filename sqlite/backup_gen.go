@@ -27,11 +27,11 @@ func (bk *Backup) Step(pages int) (done bool, err error) {
 	cRC := capi.Sqlite3BackupStep(cHandle, cArg1)
 	switch cRC {
 	case capi.SQLITE_OK:
-		return false, nil
+		return false, bk.withCallbackErr(nil)
 	case capi.SQLITE_DONE:
-		return true, nil
+		return true, bk.withCallbackErr(nil)
 	}
-	return false, staticError(cRC)
+	return false, bk.withCallbackErr(staticError(cRC))
 }
 
 // Remaining calls sqlite3_backup_remaining.

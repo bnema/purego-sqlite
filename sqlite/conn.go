@@ -205,6 +205,11 @@ func (db *Conn) Interrupt() {
 
 // Close closes the database connection. Callbacks must not call Close or
 // Interrupt on this Conn during Close: both methods take the close mutex.
+//
+// A *CallbackPanicError from Close reports a callback that panicked during
+// close; the connection is closed nonetheless. Close statements first: with
+// open statements SQLite defers the close, and callbacks such as the rollback
+// hook are released before that deferred close runs them.
 func (db *Conn) Close() error {
 	db.interruptMu.Lock()
 	defer db.interruptMu.Unlock()

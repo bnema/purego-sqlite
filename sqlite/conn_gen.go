@@ -300,9 +300,9 @@ func (db *Conn) LoadExtension(path string, entryPoint string) error {
 	cRC := capi.Sqlite3LoadExtension(cHandle, path, cArg2, unsafe.Pointer(&cArg3))
 	runtime.KeepAlive(cArg2)
 	if cRC != capi.SQLITE_OK {
-		return withErrmsg(staticError(cRC), cArg3)
+		return db.withCallbackErr(withErrmsg(staticError(cRC), cArg3))
 	}
-	return withErrmsg(nil, cArg3)
+	return db.withCallbackErr(withErrmsg(nil, cArg3))
 }
 
 // BlobOpen calls sqlite3_blob_open.
@@ -324,8 +324,14 @@ func (db *Conn) BlobOpen(schema string, table string, column string, rowID int64
 	var cArg6 unsafe.Pointer
 	cRC := capi.Sqlite3BlobOpen(cHandle, schema, table, column, rowID, cArg5, unsafe.Pointer(&cArg6))
 	if cRC != capi.SQLITE_OK {
-		cErr := db.lastError(cRC)
+		cErr := db.withCallbackErr(db.lastError(cRC))
 		if cArg6 != nil && capi.Sqlite3BlobClose != nil {
+			capi.Sqlite3BlobClose(cArg6)
+		}
+		return nil, cErr
+	}
+	if cErr := db.withCallbackErr(nil); cErr != nil {
+		if capi.Sqlite3BlobClose != nil {
 			capi.Sqlite3BlobClose(cArg6)
 		}
 		return nil, cErr
@@ -426,9 +432,9 @@ func (db *Conn) DBCacheFlush() error {
 	}
 	cRC := capi.Sqlite3DBCacheflush(cHandle)
 	if cRC != capi.SQLITE_OK {
-		return staticError(cRC)
+		return db.withCallbackErr(staticError(cRC))
 	}
-	return nil
+	return db.withCallbackErr(nil)
 }
 
 // SystemErrno calls sqlite3_system_errno.

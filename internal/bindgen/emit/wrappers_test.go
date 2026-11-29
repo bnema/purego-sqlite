@@ -52,7 +52,7 @@ FOO_API int foo_item_size(foo_item*);
 		Annotations: map[string]classify.Annotation{
 			"foo_find": {Nullable: []int{2}, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.StrIn}}},
 			"foo_name": {OwnedReturn: classify.Borrowed},
-			"foo_load": {Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.ErrmsgOut}}},
+			"foo_load": {RunsCallbacks: true, Params: map[int]classify.ParamClaim{1: {Kind: classify.StrIn}, 2: {Kind: classify.ErrmsgOut}}},
 			"foo_dump": {OwnedReturn: classify.Free},
 		},
 		StripPrefixes: []string{"foo_"},
@@ -81,6 +81,11 @@ FOO_API int foo_item_size(foo_item*);
 			Load: "load", NotAvailable: "notAvailable", Int32: "toInt32", Clamp: "clamp", RangeError: "rangeError",
 			Nullable: "cstr", PtrString: "gostr", AddrString: "gostrAddr", OwnedString: "owned", Errmsg: "withMsg"},
 	}
+	// A call that can run callbacks needs the receiver's callback helper.
+	if _, err := GenerateWrappers(t.TempDir(), h.Header, cfg, bindings, w, nil); err == nil || !strings.Contains(err.Error(), "Callback helper") {
+		t.Fatalf("expected missing callback helper error, got %v", err)
+	}
+	w.Helpers.Callback = "withCB"
 	root := t.TempDir()
 	pending, err := GenerateWrappers(root, h.Header, cfg, bindings, w, nil)
 	if err != nil {
@@ -118,7 +123,7 @@ FOO_API int foo_item_size(foo_item*);
 		"return owned(cRet)",
 		"func (db *DB) Load(path string) error {",
 		"var cArg2 *byte\n\tcRC := foocapi.FooLoad(cHandle, path, unsafe.Pointer(&cArg2))",
-		"return withMsg(db.lastError(cRC), cArg2)\n\t}\n\treturn withMsg(nil, cArg2)",
+		"return db.withCB(withMsg(db.lastError(cRC), cArg2))\n\t}\n\treturn db.withCB(withMsg(nil, cArg2))",
 		"import (\n\t\"runtime\"\n\t\"unsafe\"\n\n\t\"example.org/foo/internal/foocapi\"\n)",
 	} {
 		if !strings.Contains(string(db), want) {

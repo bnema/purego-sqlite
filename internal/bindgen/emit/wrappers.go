@@ -64,6 +64,7 @@ type WrapperHelpers struct {
 	Transient    string // uintptr destructor constant telling C to copy input bytes
 	BytesPtr     string // func([]byte) unsafe.Pointer: nil for a nil slice, a static byte for an empty one
 	Uint64       string // func(int) (uint64, bool) range-checked conversion
+	Callback     string // method (err error) error on each receiver adding errors raised by callbacks during the call
 }
 
 // Reserved local names in generated bodies; cArg<N> locals are reserved per call.
@@ -122,6 +123,7 @@ type callPlan struct {
 	Zero        string // value returned for a closed receiver
 	Return      string // expression of cRet returned for value results
 	ErrFunc     string // error builder for result codes
+	Callback    string // qualified callback error helper wrapping every returned error, empty if none
 	Done        []string
 	Ctor        *wrapperCtor
 }
@@ -193,6 +195,15 @@ func (m wrapperMethod) ZeroReturn(err string) string {
 		parts = append(parts, err)
 	}
 	return strings.Join(parts, ", ")
+}
+
+// CallbackErr wraps the error expression err with the callback error helper
+// when the call can run user callbacks.
+func (m wrapperMethod) CallbackErr(err string) string {
+	if m.Callback == "" {
+		return err
+	}
+	return m.Callback + "(" + err + ")"
 }
 
 // OutReturn lists done (when non-empty), the out values, then err.
@@ -744,6 +755,9 @@ func lowerWrapperResult(m wrapperMethod, b classify.Binding, raw loweredFunction
 	if m.Ctor != nil && (len(m.Outs) > 0 || len(b.DoneCodes) > 0) {
 		return m, "pending-marshal:outHandle-with-results", nil
 	}
+	if b.RunsCallbacks && !isRC {
+		return m, "", fmt.Errorf("%s: callback errors require a result-code return", fn.CName)
+	}
 	m.Done = b.DoneCodes
 
 	switch {
@@ -754,6 +768,12 @@ func lowerWrapperResult(m wrapperMethod, b classify.Binding, raw loweredFunction
 			m.ErrFunc = m.Recv.Var + "." + w.Helpers.LastError
 		} else {
 			m.ErrFunc = w.Helpers.StaticError
+		}
+		if b.RunsCallbacks {
+			if m.Recv == nil || w.Helpers.Callback == "" {
+				return m, "", fmt.Errorf("%s: callback errors require a receiver and a Callback helper", fn.CName)
+			}
+			m.Callback = m.Recv.Var + "." + w.Helpers.Callback
 		}
 	case ret.Kind == classify.BoolInt:
 		m.Result, m.Zero, m.Return = "bool", "false", "cRet != 0"

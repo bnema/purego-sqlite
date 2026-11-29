@@ -30,6 +30,8 @@ func (b *Blob) lastError(rc int32) error {
 	return b.db.lastError(rc)
 }
 
+func (b *Blob) withCallbackErr(err error) error { return b.db.withCallbackErr(err) }
+
 // Close closes the blob handle. Closing a closed Blob returns nil.
 func (b *Blob) Close() error {
 	if b == nil || b.ptr == nil {
@@ -37,8 +39,9 @@ func (b *Blob) Close() error {
 	}
 	rc := capi.Sqlite3BlobClose(b.ptr)
 	b.ptr = nil
+	// Closing can commit an autocommit write, which runs commit hooks.
 	if rc != capi.SQLITE_OK {
-		return b.db.lastError(rc)
+		return b.db.withCallbackErr(b.db.lastError(rc))
 	}
-	return nil
+	return b.db.withCallbackErr(nil)
 }
