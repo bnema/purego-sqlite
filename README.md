@@ -80,7 +80,7 @@ return rows.Err()
 
 | Area | Supported |
 |---|---|
-| Connections | `Open`, `OpenFlags` (flags, VFS, `file:` URIs), `Close`, `Interrupt`, limits, status counters |
+| Connections | `Open` (paths and `file:` URIs), `OpenFlags` (flags and VFS), `Close`, `Interrupt`, limits, status counters |
 | Statements | Prepare, bind, step, scan, reset, column metadata, expanded and normalized SQL |
 | Errors | Typed errors with `errors.Is` / `errors.As`, primary and extended codes |
 | Transactions | Through SQL, autocommit and transaction state |
@@ -92,7 +92,8 @@ return rows.Err()
 | `database/sql` | Driver with context cancellation and `time.Time` decoding |
 | Testing | Mockable interfaces and generated mocks |
 
-Not supported yet:
+Main features not supported yet (`cmd/sqlitegen/coverage_gen.tsv` lists the
+status of every C function):
 
 - Window functions written in Go (SQL window functions work)
 - Virtual tables and R*Tree callbacks
@@ -113,10 +114,14 @@ VFS name (`""` for the default).
 
 ### Run statements
 
+`conn.Exec` returns a `*sqlite.Result` (`LastInsertId`, `RowsAffected`),
+`conn.Query` returns `*sqlite.Rows`, and `conn.Prepare` returns `*sqlite.Stmt`.
+
 - `conn.Exec(sql)` without arguments can run several statements at once
   (a script).
 - `conn.Exec(sql, args...)` and `conn.Query(sql, args...)` prepare a single
-  statement. You must pass exactly one argument per `?`.
+  statement. The number of arguments must equal the statement's
+  `NumInput()` (usually one per `?`).
 
 To reuse a statement, prepare it once and bind values yourself. Bind indices
 start at **1**, column indices at **0**.
@@ -168,8 +173,8 @@ such as `ErrConstraintPrimaryKey`, `ErrConstraintUnique` or
 `ErrConstraintNotNull` match only their extended code.
 
 If the installed SQLite lacks a function, the call returns an error matching
-`sqlite.ErrNotAvailable`. Methods that cannot return an error panic in that
-case.
+`sqlite.ErrNotAvailable`. Functions and methods that cannot return an error
+panic in that case, and also when `libsqlite3.so` fails to load.
 
 ### Read and write blobs
 
@@ -268,9 +273,23 @@ conn.SetAuthorizer(func(action int, a1, a2, a3, a4 string) sqlite.AuthResult {
 ```
 
 Each of these returns an error. Also available: `BusyHandler`, `CommitHook`
-(return `true` to cancel the commit), `RollbackHook`, `ProgressHandler`
-(return `true` to interrupt), and `ExecFunc` to visit rows from a script.
-Passing `nil` removes a hook. `BusyTimeout` replaces any `BusyHandler`.
+(return `true` to cancel the commit), `RollbackHook` and `ProgressHandler`
+(return `true` to interrupt). Passing `nil` removes a hook. `BusyTimeout`
+replaces any `BusyHandler`.
+
+### Visit rows from a script
+
+`ExecFunc` runs one or more statements and calls your function for each row.
+Values are copied text, `nil` means SQL NULL, and returning `true` stops
+execution with `sqlite.ErrAbort`. Text and blobs stop at their first NUL byte:
+use `Query` to read them in full.
+
+```go
+err := conn.ExecFunc("SELECT id, name FROM users", func(columns []string, values []*string) bool {
+    fmt.Println(columns, *values[0])
+    return false // keep going
+})
+```
 
 ### Callback rules
 
@@ -278,7 +297,8 @@ Passing `nil` removes a hook. `BusyTimeout` replaces any `BusyHandler`.
   `Blob()` return copies you can keep.
 - Do not use the connection from inside a hook, and never close it there.
 - Collations can run on several SQLite threads at once: make them safe for
-  concurrent use.
+  concurrent use. Their strings borrow SQLite memory: copy them
+  (`strings.Clone`) if you keep them.
 - A panic in a callback is recovered and returned as a
   `*sqlite.CallbackPanicError` by the call that triggered it (`Step`, `Exec`,
   `Close`, …). It does not roll back the transaction.
