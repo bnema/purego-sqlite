@@ -1,98 +1,125 @@
 # purego-sqlite
 
-Go bindings for [SQLite](https://sqlite.org/) via [purego](https://github.com/bnema/purego) instead of cgo.
-
-Linux only. `CGO_ENABLED=0`.
+Use SQLite from Go without cgo. The library loads the system `libsqlite3.so`
+at runtime through [purego](https://github.com/bnema/purego), so builds work
+with `CGO_ENABLED=0`.
 
 > [!WARNING]
-> This library is early stage. The `database/sql` driver covers common operations, and the public API may change.
+> Early stage (`v0.x`). Linux only. The public API may change.
 
-## Architecture
+## Install
 
-`sqlitegen` generates purego function bindings and variadic wrappers in
-`internal/capi` from the vendored `sqlite3.h`. These bindings are not a public API.
-The `sqlite` package loads the
-SQLite shared library once and calls those bindings directly. It exposes
-concrete connection, statement, row, and result types.
+```
+go get bnema.dev/purego-sqlite
+```
 
-The `database/sql` adapter uses `sqlite/sqliteiface`, which provides mockable
-interfaces for the same operations. Mockery generates their implementations
-for tests in `sqlite/mocks`.
+Requirements:
 
-## Usage
+- Go 1.27+
+- `libsqlite3.so` or `libsqlite3.so.0` installed on the system
+- Optional: `SQLITE_LIB_PATH=/custom/path/libsqlite3.so` loads only that file
 
-### database/sql driver
+## Quick start
+
+The package offers two ways to use SQLite:
+
+| Package | Use it when |
+|---|---|
+| `driver` | You want the standard `database/sql` API |
+| `sqlite` | You need SQLite features such as Go SQL functions, hooks, blobs or backups |
+
+### With `database/sql`
 
 ```go
 import (
     "database/sql"
+
     _ "bnema.dev/purego-sqlite/driver"
 )
 
-db, err := sql.Open("sqlite3", "./my.db")
+db, err := sql.Open("sqlite3", "./app.db")
 ```
 
-`QueryContext`, `ExecContext`, `PrepareContext`, and `BeginTx` use direct
-SQLite paths. Cancelling a context interrupts only its active operation; the
-connection remains safe to reuse after rows are closed or exhausted.
+The `Context` methods (`QueryContext`, `ExecContext`, `PrepareContext`,
+`BeginTx`) support cancellation. Cancelling a context interrupts only the
+running operation, so the connection stays usable.
 
-### Direct API
+The driver registers as `sqlite3`, the same name as `mattn/go-sqlite3`. Do not
+import both in one binary.
 
-`sqlite.Open` opens a database read-write, creating it if needed, and accepts
-SQLite `file:` URIs such as `file:app.db?mode=ro` for read-only access.
-`sqlite.OpenFlags(dsn, flags, vfs)` takes explicit `SQLITE_OPEN_*` flags and an
-optional VFS name (`""` selects the default).
-
-`sqlite.Open` returns a `*sqlite.Conn`. Its methods return concrete types:
-`Prepare` returns `*sqlite.Stmt`, `Query` returns `*sqlite.Rows`, and `Exec`
-returns `*sqlite.Result`.
-
-`Stmt.Exec` and `Stmt.Query` require exactly `Stmt.NumInput()` arguments.
-`Conn.Query` and `Conn.Exec` with arguments enforce the same count for the
-prepared statement. Zero-argument `Conn.Exec` uses `sqlite3_exec` and can run
-multi-statement scripts.
+### With the direct API
 
 ```go
 import "bnema.dev/purego-sqlite/sqlite"
 
-conn, err := sqlite.Open("./my.db")
+conn, err := sqlite.Open("./app.db")
 if err != nil {
     return err
 }
 defer conn.Close()
+
+if _, err := conn.Exec("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT)"); err != nil {
+    return err
+}
 
 rows, err := conn.Query("SELECT name FROM users WHERE id = ?", 42)
 if err != nil {
     return err
 }
 defer rows.Close()
-// Iterate with rows.Next and rows.Scan, then check rows.Err.
+for rows.Next() {
+    var name string
+    if err := rows.Scan(&name); err != nil {
+        return err
+    }
+}
+return rows.Err()
 ```
 
-#### Errors and handle lifetime
+## Features
 
-Use `errors.Is` with SQLite sentinels. `sqlite.ErrConstraint` matches any
-constraint failure; `sqlite.ErrConstraintUnique` matches only the extended
-UNIQUE code. Use `errors.As` to inspect `*sqlite.Error` for the message and codes.
+| Area | Supported |
+|---|---|
+| Connections | `Open`, `OpenFlags` (flags, VFS, `file:` URIs), `Close`, `Interrupt`, limits, status counters |
+| Statements | Prepare, bind, step, scan, reset, column metadata, expanded and normalized SQL |
+| Errors | Typed errors with `errors.Is` / `errors.As`, primary and extended codes |
+| Transactions | Through SQL, autocommit and transaction state |
+| Blobs | Incremental read, write and reopen |
+| Backup | Online backup, all at once or in steps |
+| WAL | `WALCheckpoint`, `WALAutoCheckpoint` |
+| Extensions | `EnableLoadExtensionAPI`, `LoadExtension` |
+| Go callbacks | Scalar functions, aggregates, collations, `ExecFunc`, busy handler, commit / rollback / update hooks, progress handler, authorizer |
+| `database/sql` | Driver with context cancellation and `time.Time` decoding |
+| Testing | Mockable interfaces and generated mocks |
 
-When an optional symbol is absent, generated wrappers with an `error` result
-return an error matching `sqlite.ErrNotAvailable`. Wrappers without an `error`
-result panic with that error. Package functions without an `error` result also
-panic if the SQLite library fails to load or initialize its bindings.
+Not supported yet:
 
-On closed receivers, generated wrappers return `ErrMisuse` when they return an
-error, and otherwise return zero values or do nothing. Direct statement and
-connection execution methods also return `ErrMisuse` on closed receivers.
-Close rows and statements before their connection, and close blobs and backups
-before their connections. Do not use a connection or its handles concurrently;
-`Conn.Interrupt` is the exception and may run from another goroutine.
+- Window functions written in Go (SQL window functions work)
+- Virtual tables and R*Tree callbacks
+- `trace_v2`, `wal_hook`, `preupdate_hook`, `unlock_notify`
+- Session and changeset extension
+- `serialize` / `deserialize`, snapshots
+- UTF-16 APIs (Go strings are UTF-8)
 
-#### Bind and step a statement
+## Direct API guide
 
-Bind indices start at 1; column indices start at 0. `Step` returns `true` when a
-row is ready and `false, nil` when the statement is done. `Reset` prepares the
-statement for reuse without changing its bindings; `ClearBindings` sets them all
-to NULL. `Exec` and `Query` bind their own arguments instead.
+### Open a database
+
+`sqlite.Open(dsn)` opens read-write and creates the file if needed. It accepts
+`file:` URIs, for example `file:app.db?mode=ro` for read-only access.
+
+`sqlite.OpenFlags(dsn, flags, vfs)` takes explicit `SQLITE_OPEN_*` flags and a
+VFS name (`""` for the default).
+
+### Run statements
+
+- `conn.Exec(sql)` without arguments can run several statements at once
+  (a script).
+- `conn.Exec(sql, args...)` and `conn.Query(sql, args...)` prepare a single
+  statement. You must pass exactly one argument per `?`.
+
+To reuse a statement, prepare it once and bind values yourself. Bind indices
+start at **1**, column indices at **0**.
 
 ```go
 stmt, err := conn.Prepare("SELECT ?")
@@ -100,27 +127,58 @@ if err != nil {
     return err
 }
 defer stmt.Close()
+
 if err := stmt.BindText(1, "hello"); err != nil {
     return err
 }
-if row, err := stmt.Step(); err != nil {
+row, err := stmt.Step() // true: a row is ready, false: done
+if err != nil {
     return err
-} else if row {
+}
+if row {
     var value string
     if err := stmt.Scan(&value); err != nil {
         return err
     }
-    // value == "hello"
 }
 ```
 
-#### Incremental blob I/O
+`Reset` lets you run the statement again with the same bindings.
+`ClearBindings` sets every parameter back to NULL.
 
-Given `files(id INTEGER PRIMARY KEY, data BLOB)` with a four-byte `zeroblob(4)`
-at row 1, open the blob for writing and write at byte offset 0. Blob reads and
-writes do not resize it.
+### Handle errors
 
 ```go
+_, err := conn.Exec("INSERT INTO users(id, name) VALUES (1, 'a')")
+switch {
+case errors.Is(err, sqlite.ErrConstraintPrimaryKey):
+    // duplicate primary key
+case errors.Is(err, sqlite.ErrBusy):
+    // database locked by another connection, retry later
+}
+
+var sqlErr *sqlite.Error
+if errors.As(err, &sqlErr) {
+    // sqlErr has the SQLite message and codes
+}
+```
+
+`sqlite.ErrConstraint` matches every constraint error. Specific sentinels
+such as `ErrConstraintPrimaryKey`, `ErrConstraintUnique` or
+`ErrConstraintNotNull` match only their extended code.
+
+If the installed SQLite lacks a function, the call returns an error matching
+`sqlite.ErrNotAvailable`. Methods that cannot return an error panic in that
+case.
+
+### Read and write blobs
+
+Open a blob in place and read or write bytes without loading the whole value.
+Reads and writes cannot change the blob size: create it first with
+`zeroblob(n)`.
+
+```go
+// files(id INTEGER PRIMARY KEY, data BLOB), row 1 holds zeroblob(4)
 blob, err := conn.BlobOpen("main", "files", "data", 1, true)
 if err != nil {
     return err
@@ -129,12 +187,10 @@ writeErr := blob.Write([]byte("data"), 0)
 return errors.Join(writeErr, blob.Close())
 ```
 
-#### Online backup
+### Back up a database
 
-With separate open connections `src` and `dst`, copy all pages using `Step(-1)`.
-Use a positive page count for batches and retry later on `ErrBusy` or
-`ErrLocked`. Do not use the destination for other operations until the backup
-closes.
+Copy `src` into `dst` while `src` stays in use. `Step(-1)` copies everything;
+a positive number copies that many pages per step.
 
 ```go
 backup, err := dst.Backup("main", src, "main")
@@ -144,7 +200,7 @@ if err != nil {
 for {
     done, err := backup.Step(-1)
     if errors.Is(err, sqlite.ErrBusy) || errors.Is(err, sqlite.ErrLocked) {
-        time.Sleep(10 * time.Millisecond) // bound retries with a deadline in production
+        time.Sleep(10 * time.Millisecond) // add a deadline in production
         continue
     }
     if err != nil || done {
@@ -153,195 +209,185 @@ for {
 }
 ```
 
-### Callbacks
+Do not use `dst` for anything else until the backup is closed.
 
-On a direct `*sqlite.Conn`, use `CreateFunction` and `CreateAggregate` to
-register Go SQL functions, `CreateCollation` to customize text ordering, and
-`ExecFunc` to visit rows from one or more SQL statements (return `true` to
-abort). Function `Context` and `Value` handles are valid only during the
-callback. Aggregates cannot be used as window functions. `ExecFunc` supplies
-copied text, stops each value at its first NUL byte, and uses `nil` for SQL
-NULL.
+## Go callbacks
 
-`BusyHandler`, `CommitHook`, `RollbackHook`, `UpdateHook`, `ProgressHandler`,
-and `SetAuthorizer` install connection callbacks; do not use the same connection
-from these hooks. Never close a connection from one of its callbacks.
-`BusyTimeout` replaces a handler set with `BusyHandler`.
-Collation comparators can run on SQLite sorter threads: make them safe for
-concurrent calls and copy any input you retain. A comparator must not panic:
-SQLite cannot fail a comparison, so a write may complete with an inconsistent
-index; run `REINDEX` after fixing it.
+These let SQLite call your Go code. They are available on `*sqlite.Conn`.
 
-Recovered panics are returned as `*sqlite.CallbackPanicError` by the call that
-ran the callback, such as `Step`, `Exec`, `Prepare`, `Reset`, `Close`,
-`Backup.Step` or the blob methods, alongside a SQLite error when one occurs. A
-panic does not imply a rollback: update, rollback and busy callbacks cannot
-veto the statement.
-
-### Testing with mocks
-
-Accept `sqliteiface.DB` when you need a mockable database dependency. Pass
-`sqliteiface.Wrap(conn)` for a live `*sqlite.Conn`, or pass a generated mock
-from `sqlite/mocks` in tests without loading `libsqlite3.so`.
-
-**Step 1: Accept the interface in your code**
+### SQL functions
 
 ```go
-package userrepo
+// SELECT double(21) returns 42
+err := conn.CreateFunction("double", 1, sqlite.SQLITE_DETERMINISTIC,
+    func(ctx *sqlite.Context, args []*sqlite.Value) {
+        ctx.ResultInt64(args[0].Int64() * 2)
+    })
+```
 
-import (
-    "fmt"
+The arity is the number of arguments (`-1` accepts any number). Passing `nil`
+instead of a function removes it.
 
-    "bnema.dev/purego-sqlite/sqlite/sqliteiface"
-)
+### Aggregates
 
-type UserRepo struct {
-    db sqliteiface.DB
-}
+An aggregate receives one `Step` per row and one `Final` at the end.
+`CreateAggregate` takes a factory, because SQLite needs a fresh instance per
+query and per group.
 
-func New(db sqliteiface.DB) *UserRepo {
-    return &UserRepo{db: db}
-}
+```go
+type sum struct{ total int64 }
 
-func (r *UserRepo) GetName(id int) (name string, err error) {
-    rows, err := r.db.Query("SELECT name FROM users WHERE id = ?", id)
+func (s *sum) Step(_ *sqlite.Context, args []*sqlite.Value) { s.total += args[0].Int64() }
+func (s *sum) Final(ctx *sqlite.Context)                    { ctx.ResultInt64(s.total) }
+
+// SELECT mysum(price) FROM items
+err := conn.CreateAggregate("mysum", 1, 0, func() sqlite.Aggregate { return &sum{} })
+```
+
+### Collations
+
+```go
+// ORDER BY name COLLATE nocase_go
+err := conn.CreateCollation("nocase_go", func(a, b string) int {
+    return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+})
+```
+
+### Hooks
+
+```go
+conn.BusyTimeout(5000) // wait up to 5 s when the database is locked
+
+conn.UpdateHook(func(op int, db, table string, rowid int64) {
+    log.Printf("row %d changed in %s", rowid, table)
+})
+
+conn.SetAuthorizer(func(action int, a1, a2, a3, a4 string) sqlite.AuthResult {
+    return sqlite.AuthOK // or AuthDeny, AuthIgnore
+})
+```
+
+Each of these returns an error. Also available: `BusyHandler`, `CommitHook`
+(return `true` to cancel the commit), `RollbackHook`, `ProgressHandler`
+(return `true` to interrupt), and `ExecFunc` to visit rows from a script.
+Passing `nil` removes a hook. `BusyTimeout` replaces any `BusyHandler`.
+
+### Callback rules
+
+- `Context` and `Value` are valid only during the callback. `Text()` and
+  `Blob()` return copies you can keep.
+- Do not use the connection from inside a hook, and never close it there.
+- Collations can run on several SQLite threads at once: make them safe for
+  concurrent use.
+- A panic in a callback is recovered and returned as a
+  `*sqlite.CallbackPanicError` by the call that triggered it (`Step`, `Exec`,
+  `Close`, …). It does not roll back the transaction.
+- A collation must not panic: SQLite cannot fail a comparison, so an index
+  may end up inconsistent. Run `REINDEX` after fixing the comparator.
+- Aggregates cannot be used as window functions.
+
+## Rules for connections and handles
+
+- Do not use one connection from several goroutines at the same time.
+  `Conn.Interrupt` is the exception.
+- Close rows, statements, blobs and backups before their connection.
+- Methods on a closed handle return `sqlite.ErrMisuse`, or do nothing when
+  they have no error result.
+
+## Testing with mocks
+
+Depend on `sqliteiface.DB` instead of `*sqlite.Conn`. In production, pass
+`sqliteiface.Wrap(conn)`. In tests, pass a mock from `sqlite/mocks`. Tests
+that use mocks do not need `libsqlite3.so`.
+
+```go
+type UserRepo struct{ db sqliteiface.DB }
+
+func (r *UserRepo) Count() (n int64, err error) {
+    rows, err := r.db.Query("SELECT count(*) FROM users")
     if err != nil {
-        return "", err
+        return 0, err
     }
-    defer func() {
-        if closeErr := rows.Close(); err == nil && closeErr != nil {
-            name, err = "", closeErr
-        }
-    }()
+    defer func() { err = errors.Join(err, rows.Close()) }()
     if !rows.Next() {
-        if err := rows.Err(); err != nil {
-            return "", err
-        }
-        return "", fmt.Errorf("user %d not found", id)
+        return 0, rows.Err()
     }
-    if err := rows.Scan(&name); err != nil {
-        return "", err
-    }
-    return name, nil
+    err = rows.Scan(&n)
+    return n, err
 }
 ```
 
-In production, construct the repository with `userrepo.New(sqliteiface.Wrap(conn))`.
-
-**Step 2: Mock it in tests**
-
 ```go
-package userrepo_test
+func TestCount(t *testing.T) {
+    db := mocks.NewMockDB(t)
+    rows := mocks.NewMockRows(t)
 
-import (
-    "errors"
-    "testing"
-
-    "example.com/myapp/userrepo"
-    "bnema.dev/purego-sqlite/sqlite/mocks"
-    "github.com/stretchr/testify/mock"
-    "github.com/stretchr/testify/require"
-)
-
-func TestGetName(t *testing.T) {
-    t.Run("success", func(t *testing.T) { testGetName(t, nil) })
-    t.Run("close failure", func(t *testing.T) { testGetName(t, errors.New("close failed")) })
-}
-
-func testGetName(t *testing.T, closeErr error) {
-    mockDB := mocks.NewMockDB(t)
-    mockRows := mocks.NewMockRows(t)
-
-    // Set up the call chain
-    mockDB.EXPECT().
-        Query("SELECT name FROM users WHERE id = ?", []any{42}).
-        Return(mockRows, nil)
-    mockRows.EXPECT().Next().Return(true)
-    mockRows.EXPECT().Scan(mock.Anything).RunAndReturn(func(dest ...any) error {
-        *(dest[0].(*string)) = "Alice"
+    db.EXPECT().Query("SELECT count(*) FROM users").Return(rows, nil)
+    rows.EXPECT().Next().Return(true)
+    rows.EXPECT().Scan(mock.Anything).RunAndReturn(func(dest ...any) error {
+        *(dest[0].(*int64)) = 3
         return nil
     })
-    mockRows.EXPECT().Close().Return(closeErr)
+    rows.EXPECT().Close().Return(nil)
 
-    // Test
-    repo := userrepo.New(mockDB)
-    name, err := repo.GetName(42)
-    if closeErr != nil {
-        require.ErrorIs(t, err, closeErr)
-        require.Empty(t, name)
-    } else {
-        require.NoError(t, err)
-        require.Equal(t, "Alice", name)
-    }
+    n, err := (&UserRepo{db: db}).Count()
+    require.NoError(t, err)
+    require.Equal(t, int64(3), n)
 }
 ```
 
-**Available mocks** in `bnema.dev/purego-sqlite/sqlite/mocks`:
+Available mocks: `MockDB`, `MockStmt`, `MockRows`, `MockResult`.
 
-| Mock | Interface | Key methods |
-|---|---|---|
-| `MockDB` | `sqliteiface.DB` | `Prepare`, `Exec`, `Query`, `Interrupt`, `Close` |
-| `MockStmt` | `sqliteiface.Stmt` | `Exec`, `Query`, `NumInput`, `Close` |
-| `MockRows` | `sqliteiface.Rows` | `Next`, `Scan`, `Columns`, `ColumnDeclTypes`, `Err`, `Close` |
-| `MockResult` | `sqliteiface.Result` | `LastInsertId`, `RowsAffected` |
+## `database/sql` value decoding
 
-All mocks support `.EXPECT()` for type-safe expectations and `.On()`/`.Return()` for classic testify style.
+The driver returns `time.Time` only for columns declared as `DATE`,
+`DATETIME` or `TIMESTAMP`. Dates stored in `TEXT` columns, and expressions
+without a declared type, keep their SQLite type.
 
-> **Note:** The driver registers as `sqlite3`, the same name as mattn/go-sqlite3.
-> Do not import both in the same binary.
+## Contributing
 
-## Requirements
+### How it works
 
-- Go 1.27+
-- SQLite runtime library: `libsqlite3.so` or the common versioned SONAME `libsqlite3.so.0`
-- Optional strict override path: `SQLITE_LIB_PATH=/custom/path/libsqlite3.so` (when set, no default names are tried)
+`cmd/sqlitegen` reads the vendored `sqlite3.h` and generates:
 
-## Building
+- `internal/capi`: low-level purego bindings for each C function (internal)
+- `sqlite/*_gen.go`: the safe Go methods, error handling and callback glue
+
+`cmd/sqlitegen/spec.go` controls how each C function is exposed, and
+`coverage_gen.tsv` lists the status of every function.
+
+### Build and test
 
 ```
 CGO_ENABLED=0 go build ./...
 CGO_ENABLED=0 go test ./...
+go test -tags integration ./...   # needs libsqlite3.so
 ```
 
-Integration tests need `libsqlite3.so`:
-
-```
-go test -tags integration ./...
-```
-
-### Row decoding
-
-The `database/sql` driver returns `time.Time` values only for result columns
-whose SQLite declared type is `DATE`, `DATETIME`, or `TIMESTAMP`.
-Date-shaped values in ordinary `TEXT` columns remain strings. Expressions and
-columns without a declared type likewise remain their SQLite storage type.
-
-## Regenerating bindings
+### Regenerate
 
 ```
 go generate ./...
 ```
 
-This uses `cmd/sqlitegen/sqlite3.h` and Mockery v3.9.2. To generate bindings
-against a different header, pass it explicitly:
+This uses the vendored header and Mockery v3.9.2. To use another header:
 
 ```
 go run ./cmd/sqlitegen --header /path/sqlite3.h
 ```
 
-When invoked directly without an override, `sqlitegen` uses the embedded header.
-
-## Project layout
+### Layout
 
 ```
-sqlite/              concrete SQLite API
-  sqliteiface/       mockable interfaces and live connection adapter
-  mocks/             generated mocks for sqliteiface
-driver/              database/sql adapter
+sqlite/              public Go API
+  sqliteiface/       mockable interfaces
+  mocks/             generated mocks
+driver/              database/sql driver
 internal/
   capi/              generated purego bindings
-  loader/            SQLite shared library loader
-cmd/sqlitegen/       binding generator and vendored header
+  bindgen/           reusable generator core
+  loader/            shared library loader
+cmd/sqlitegen/       generator, SQLite spec and vendored header
 integration/         database/sql integration tests
 ```
 
