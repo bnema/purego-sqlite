@@ -19,6 +19,7 @@ type registry[T any] struct {
 func (r *registry[T]) add(v T) uintptr {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	// IDs are never reused. 64-bit targets cannot exhaust them in practice.
 	if r.last == uint64(^uintptr(0)) {
 		panic("sqlite3: callback registry IDs exhausted")
 	}

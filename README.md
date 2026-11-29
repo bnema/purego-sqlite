@@ -159,11 +159,14 @@ On a direct `*sqlite.Conn`, use `CreateFunction` and `CreateAggregate` to
 register Go SQL functions, `CreateCollation` to customize text ordering, and
 `ExecFunc` to visit rows from one or more SQL statements (return `true` to
 abort). Function `Context` and `Value` handles are valid only during the
-callback. `ExecFunc` supplies copied text and uses `nil` for SQL NULL.
+callback. Aggregates cannot be used as window functions. `ExecFunc` supplies
+copied text, stops each value at its first NUL byte, and uses `nil` for SQL
+NULL.
 
 `BusyHandler`, `CommitHook`, `RollbackHook`, `UpdateHook`, `ProgressHandler`,
 and `SetAuthorizer` install connection callbacks; do not use the same connection
 from these hooks. Never close a connection from one of its callbacks.
+`BusyTimeout` replaces a handler set with `BusyHandler`.
 Collation comparators can run on SQLite sorter threads: make them safe for
 concurrent calls and copy any input you retain. A comparator must not panic:
 SQLite cannot fail a comparison, so a write may complete with an inconsistent

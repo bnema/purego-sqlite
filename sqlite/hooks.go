@@ -59,8 +59,8 @@ func (db *Conn) BusyHandler(fn func(count int) bool) error {
 	return setHook(db, busyHook, "sqlite3_busy_handler", fn, fn != nil, busyCallback, capi.Sqlite3BusyHandler)
 }
 
-// BusyTimeout replaces the busy handler with SQLite's timed retry policy.
-// A nonpositive timeout disables the handler.
+// BusyTimeout replaces the busy handler, including one set by BusyHandler,
+// with SQLite's timed retry policy. A nonpositive timeout disables the handler.
 func (db *Conn) BusyTimeout(ms int) error {
 	ptr, err := db.handle()
 	if err != nil {

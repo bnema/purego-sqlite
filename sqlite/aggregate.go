@@ -35,6 +35,7 @@ var aggregateDestroy = newCallbackOnce[capi.Sqlite3CreateFunctionV2Callback4](ag
 // CreateAggregate registers a UTF-8 SQL aggregate. newAgg must return a fresh
 // instance per invocation (including each group). Pass nil to remove the
 // function for this name and arity; -1 accepts any number of arguments.
+// The aggregate cannot be used as a window function.
 func (db *Conn) CreateAggregate(name string, nArg int, flags FunctionFlag, newAgg func() Aggregate) error {
 	ptr, n, err := db.functionRegistration(name, nArg, flags)
 	if err != nil {
@@ -107,9 +108,9 @@ func callAggregateStep(ptr unsafe.Pointer, argc int32, argv uintptr) {
 }
 
 func callAggregateFinal(ptr unsafe.Pointer) {
-	// sqlite3.h:6270–6294 describes normal and empty-input finalization. It
-	// does not explicitly promise xFinal on reset/finalize; the integration
-	// tests verify cleanup on both paths and when a step aborts the statement.
+	// The sqlite3_aggregate_context docs describe normal and empty-input
+	// finalization but do not promise xFinal on reset or finalize. Integration
+	// tests verify cleanup on both paths, and Conn.Close drops any leftovers.
 	slot := (*uintptr)(capi.Sqlite3AggregateContext(ptr, 0))
 	var agg Aggregate
 	if slot != nil && *slot != 0 {

@@ -15,7 +15,8 @@ var execCallbacks registry[execCallbackEntry]
 var execCallback = newCallbackOnce[capi.Sqlite3ExecCallback1](callExec)
 
 // ExecFunc executes semicolon-separated SQL statements and calls fn for each
-// result row. Values are SQLite's NUL-terminated text representations; a nil
+// result row. Values are SQLite's NUL-terminated text representations, so text
+// and BLOBs stop at their first NUL byte; use Query to read them in full. A nil
 // value denotes SQL NULL. Columns and values are copied and may be retained.
 // Returning true aborts execution with ErrAbort. A nil fn discards rows.
 //
